@@ -135,6 +135,23 @@ impl Files {
     }
 }
 
+/// Brings the folder of an earlier app ID along. Never replaces what the new ID already has.
+pub fn adopt(old: &Path, new: &Path) -> Result<()> {
+    if !old.exists() {
+        return Ok(());
+    }
+    // Only goes if it is empty. Tauri makes an empty one even when a test uses its own folder.
+    let _ = fs::remove_dir(new);
+    if new.exists() {
+        return Ok(());
+    }
+    fs::rename(old, new).map_err(|e| {
+        let what =
+            "Your settings could not be moved. Quit any other WordTaxi, then start it again.";
+        Error::new(e.kind(), format!("{what}\n\n{}: {e}", old.display()))
+    })
+}
+
 /// Missing files give the defaults. Damaged ones are an error, never silently replaced.
 fn read<T: DeserializeOwned + Default>(
     path: &Path,
@@ -232,6 +249,29 @@ mod tests {
         assert!(!raw.windows(6).any(|w| w == b"secret"));
         assert_eq!(files.secrets().unwrap().keys, secrets.keys);
         fs::remove_dir_all(&files.folder).unwrap();
+    }
+
+    #[test]
+    fn the_folder_of_the_old_id_moves_once() {
+        let (old, new) = (files("old-id"), files("new-id"));
+        adopt(&old.folder, &new.folder).unwrap();
+        assert!(!new.folder.exists(), "a first start has nothing to move");
+
+        let mine = Settings {
+            my_language: "Spanish".into(),
+            ..Settings::default()
+        };
+        old.save_settings(&mine).unwrap();
+        fs::create_dir(&new.folder).unwrap();
+        adopt(&old.folder, &new.folder).unwrap();
+        assert_eq!(new.settings().unwrap(), mine);
+        assert!(!old.folder.exists());
+
+        old.save_settings(&Settings::default()).unwrap();
+        adopt(&old.folder, &new.folder).unwrap();
+        assert_eq!(new.settings().unwrap(), mine, "newer settings stay");
+        fs::remove_dir_all(&old.folder).unwrap();
+        fs::remove_dir_all(&new.folder).unwrap();
     }
 
     #[test]
