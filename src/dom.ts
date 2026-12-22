@@ -1,3 +1,5 @@
+import { any, has } from './i18n';
+
 type Child = Node | string | false | null | undefined;
 
 /** Makes an element. Properties that start with "on" become listeners. */
@@ -44,13 +46,15 @@ export function icon(name: keyof typeof icons) {
   return svg;
 }
 
-/** Keeps someone's words in their own direction, such as Hebrew, inside a sentence in English. */
+/** Keeps someone's words in their own direction, such as Hebrew inside a sentence in English. */
 export const apart = (text: string) => `\u2068${text}\u2069`;
 
 export type Way = 'twice' | 'hold' | 'once';
 /** What the user does to get a translation. */
 export interface Gesture { way: Way; keys: string }
-export const ways: Record<Way, string> = { twice: 'Double-tap', hold: 'Hold', once: 'Press' };
 
+/** As they are called on the user's keyboard: "Strg" in German. */
+const named = (shortcut: string) => shortcut.split('+').map((key) => (has(`keys.${key}`) ? any.t(`keys.${key}`) : key));
+export const keyNames = (shortcut: string) => named(shortcut).join('+');
 export const keys = (shortcut: string) =>
-  h('span', { class: 'keys' }, ...shortcut.split('+').flatMap((k, i) => [i > 0 && '+', h('kbd', {}, k)]));
+  h('span', { class: 'keys', dir: 'ltr' }, ...named(shortcut).flatMap((k, i) => [i > 0 && '+', h('kbd', {}, k)]));

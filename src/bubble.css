@@ -16,8 +16,8 @@ html { background: transparent; overflow: hidden }
   box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
 #bubble > div { display: grid; gap: 6px }
-.corner { position: absolute; top: 5px; right: 6px; display: flex; gap: 2px }
-#bubble > div > :first-child { margin-right: 54px }
+.corner { position: absolute; top: 5px; inset-inline-end: 6px; display: flex; gap: 2px }
+#bubble > div > :first-child { margin-inline-end: 54px }
 .text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 
 /* What was translated, small, because they mostly want what is under it */
@@ -29,10 +29,10 @@ html { background: transparent; overflow: hidden }
 .words b { font-weight: 600; white-space: pre }
 .words .icon { margin-top: 2px }
 .open .words { min-height: 50px }
-.open .words span { max-height: 140px; margin-right: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.open .words span { max-height: 140px; margin-inline-end: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .open .words .icon { transform: rotate(180deg) }
 /* Right under the arrow, however long the text is */
-.original .tool { position: absolute; right: 0; top: 23px }
+.original .tool { position: absolute; inset-inline-end: 0; top: 23px }
 
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
@@ -40,10 +40,10 @@ html { background: transparent; overflow: hidden }
 /* As wide as the bubble is anyway */
 .why { width: 0; min-width: 100% }
 .status.says { color: var(--ink); font-size: 15px }
-.undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
-.pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
+.undo { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; padding-inline-start: 10px; white-space: nowrap }
+.pick { display: inline-flex; align-items: center; gap: 4px; padding-block: 2px; padding-inline: 9px 6px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
 .pick:hover, .tool:hover, .languages button:hover { background: var(--hover) }
-.tools { display: inline-flex; gap: 2px; margin: -4px -8px -4px auto; padding-left: 4px }
+.tools { display: inline-flex; gap: 2px; margin-block: -4px; margin-inline: auto -8px; padding-inline-start: 4px }
 .tool { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--soft) }
 .tool:hover { color: var(--ink) }
 .tool .icon-tick { color: var(--good) }
@@ -54,15 +54,15 @@ html { background: transparent; overflow: hidden }
 
 .title { display: flex; align-items: flex-start; gap: 8px }
 .title b { flex: 1; font-weight: 600; overflow-wrap: anywhere }
-.under { padding-left: 26px; overflow-wrap: anywhere }
-.copy { margin-left: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
-.action { margin: 4px 0 2px 26px }
+.under { padding-inline-start: 26px; overflow-wrap: anywhere }
+.copy { margin-inline-start: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
+.action { margin-block: 4px 2px; margin-inline-start: 26px }
 
 .languages { display: flex; flex-wrap: wrap; gap: 6px }
 .languages button { min-height: 32px; padding: 4px 11px; border: 1px solid var(--edge); border-radius: 6px; background: none }
-.languages .more { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; border-color: transparent }
+.languages .more { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 6px; border-color: transparent }
 .languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 350px; max-height: 188px; overflow: auto }
-.languages.all button { border-color: transparent; text-align: left }
+.languages.all button { border-color: transparent; text-align: start }
 
 @media (prefers-reduced-motion: no-preference) {
   .busy img { animation: drive .7s ease-in-out infinite alternate }

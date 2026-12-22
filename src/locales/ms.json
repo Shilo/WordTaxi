@@ -1,0 +1,421 @@
+{
+  "tray": {
+    "settings": "Tetapan",
+    "quit": "Keluar"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Mesej:",
+    "selection": "Dipilih:",
+    "screen": "Pada skrin:",
+    "showAll": "Tunjukkan semua",
+    "showLess": "Tunjukkan satu baris",
+    "copyOriginal": "Salin teks asal",
+    "copyTranslation": "Salin terjemahan",
+    "copyMine": "Salin teks anda",
+    "settings": "Tetapan",
+    "close": "Tutup",
+    "openSettings": "Buka tetapan",
+    "working": {
+      "theirs": "Menterjemah mesej ini…",
+      "mine": "Menterjemah teks anda…",
+      "undo": "Mengembalikan teks anda…"
+    },
+    "fromTo": "Daripada {from} kepada {to}",
+    "alreadyIn": "Ini sudah pun dalam bahasa {language}",
+    "nowIn": "Kini dalam bahasa {language}",
+    "unknown": "Tidak diketahui",
+    "change": "Tukar bahasa",
+    "changeFrom": "Daripada {language}. Tukar bahasa",
+    "changeTo": "Kepada {language}. Tukar bahasa",
+    "changeAlready": "Ini sudah pun dalam bahasa {language}. Tukar bahasa",
+    "changeNow": "Kini dalam bahasa {language}. Tukar bahasa",
+    "more": "Lagi",
+    "undo": {
+      "twice": "Tekan {keys} dua kali untuk buat asal",
+      "hold": "Tahan {keys} untuk buat asal",
+      "once": "Tekan {keys} untuk buat asal"
+    },
+    "aboutScreen": "Tentang teks daripada skrin anda",
+    "screenSelect": "Aplikasi ini tidak berkongsi teksnya, jadi WordTaxi membacanya daripada gambar skrin anda. Mungkin ada huruf yang salah. Untuk teks yang tepat, pilih teks itu dahulu, kemudian terjemah.",
+    "screenAdd": "Aplikasi ini tidak berkongsi teksnya, jadi WordTaxi membacanya daripada gambar skrin anda. Mungkin ada huruf yang salah. Untuk teks yang tepat, tambahkan aplikasi ini pada “{worksIn}” dalam tetapan. Selepas itu, anda boleh memilih teks itu dahulu.",
+    "reply": "Balas",
+    "writeReply": "Tulis balasan dan salin",
+    "writeAnother": "Tulis balasan lain dan salin",
+    "writingReply": "Menulis balasan…",
+    "replyCopied": "Balasan sudah disalin.",
+    "paste": "Tampal dengan {keys}",
+    "whichLanguage": "Bahasa apa untuk {chat}?",
+    "askedOnce": "Anda ditanya sekali sahaja bagi setiap sembang. Anda boleh menukarnya kemudian.",
+    "askedForAll": "Ini untuk semua sembang dalam {chat}. Anda boleh menukarnya kemudian."
+  },
+  "offers": {
+    "notChanged": "Teks anda tidak diubah.",
+    "notPutBack": "Teks asal anda tidak dikembalikan.",
+    "check": "Semak kotak teks sebelum anda menghantar.",
+    "why": {
+      "changed": "Ada sesuatu yang berubah sementara itu.",
+      "rich": "Ada sebutan nama, emoji atau kod yang akan rosak.",
+      "lost": "Terjemahan itu mengubah pautan atau menghilangkan emoji.",
+      "clipboard": "Ini memerlukan papan klip anda, yang sedang sibuk atau berisi sesuatu yang tidak dapat dikembalikan.",
+      "fixed": "Aplikasi ini tidak menerima teks baharu.",
+      "unsure": "Aplikasi ini tidak menunjukkan apa yang ditaip oleh WordTaxi. Ini teks asal anda:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Ada sesuatu yang tidak kena."
+    },
+    "nothing": {
+      "what": "Halakan tetikus pada mesej, atau taip mesej anda dahulu."
+    },
+    "nomessage": {
+      "what": "Halakan tetikus pada mesej, kemudian cuba lagi."
+    },
+    "notext": {
+      "what": "Mesej ini tiada teks."
+    },
+    "notextbox": {
+      "what": "Klik dahulu dalam kotak tempat anda menaip mesej."
+    },
+    "notlisted": {
+      "what": "Aplikasi ini menyembunyikan apa yang anda taip.",
+      "todo": "Tambahkannya pada “{worksIn}” dalam tetapan dahulu."
+    },
+    "nothingcopied": {
+      "what": "Klik pada mesej yang sedang anda taip, kemudian cuba lagi."
+    },
+    "clipboard": {
+      "what": "WordTaxi tidak dapat menggunakan papan klip anda sekarang.",
+      "todo": "Salin sesuatu yang lain, kemudian cuba lagi."
+    },
+    "nodraft": {
+      "what": "Taip mesej anda dahulu."
+    },
+    "composing": {
+      "what": "Habiskan dahulu perkataan yang sedang anda taip."
+    },
+    "long": {
+      "what": "Ini terlalu panjang untuk diterjemah."
+    },
+    "copy": {
+      "what": "Tidak dapat menyalin."
+    },
+    "engine": {
+      "what": "WordTaxi belum ada penterjemah.",
+      "todo": "Pilih satu dahulu."
+    },
+    "nokey": {
+      "what": "Kunci API belum ada.",
+      "todo": "Tambahkannya dahulu."
+    },
+    "key": {
+      "what": "Kunci API ditolak.",
+      "todo": "Pastikan kunci itu lengkap dan masih berfungsi."
+    },
+    "credit": {
+      "what": "Akaun anda dengan perkhidmatan ini kehabisan kredit.",
+      "todo": "Tambah kredit di sana, atau tukar penterjemah."
+    },
+    "limit": {
+      "what": "Terlalu banyak permintaan.",
+      "todo": "Tunggu sebentar."
+    },
+    "model": {
+      "what": "Model ini tidak tersedia.",
+      "todo": "Pilih yang lain."
+    },
+    "down": {
+      "what": "Perkhidmatan ini ada masalah sekarang.",
+      "todo": "Cuba lagi."
+    },
+    "offline": {
+      "what": "Tidak dapat menghubungi perkhidmatan ini.",
+      "todo": "Semak sambungan anda."
+    },
+    "timeout": {
+      "what": "Ini mengambil masa terlalu lama.",
+      "todo": "Cuba lagi."
+    },
+    "refused": {
+      "what": "Model enggan menterjemah ini."
+    },
+    "empty": {
+      "what": "Model tidak menghantar apa-apa.",
+      "todo": "Cuba lagi."
+    },
+    "noreply": {
+      "what": "Model pada PC ini hanya boleh menterjemah."
+    },
+    "cut": {
+      "what": "Terjemahan terputus separuh jalan.",
+      "todo": "Cuba lagi."
+    },
+    "signin": {
+      "what": "Log masuk ChatGPT anda sudah tamat tempoh.",
+      "todo": "Log masuk semula."
+    },
+    "turneddown": {
+      "what": "OpenAI menolak log masuk ini.",
+      "todo": "Jika anda menggunakan akaun yang berbeza daripada kali terakhir, pilih “{another}” dahulu."
+    },
+    "rejected": {
+      "what": "OpenAI tidak menerima log masuk anda.",
+      "todo": "Log masuk semula."
+    },
+    "declined": {
+      "what": "WordTaxi belum dibenarkan menggunakan pelan ChatGPT anda.",
+      "todo": "Log masuk semula dan benarkannya."
+    },
+    "otheraccount": {
+      "what": "Anda log masuk dengan akaun yang berbeza daripada yang dipilih di sini.",
+      "todo": "Pilih “{another}” dan cuba lagi."
+    },
+    "plan": {
+      "what": "Akaun ChatGPT ini tidak boleh digunakan di sini.",
+      "todo": "OpenAI hanya membenarkan pelan Plus dan Pro."
+    },
+    "blocked": {
+      "what": "OpenAI tidak membenarkan permintaan ini."
+    },
+    "planlimit": {
+      "what": "Anda sudah mencapai had pelan ChatGPT anda.",
+      "todo": "Lihat penggunaan anda, atau tukar penterjemah."
+    },
+    "notrevoked": {
+      "what": "Anda sudah log keluar di sini, tetapi OpenAI tidak dapat dimaklumkan.",
+      "todo": "Anda juga boleh memutuskan sambungan WordTaxi dalam tetapan ChatGPT."
+    },
+    "browser": {
+      "what": "Tidak dapat membuka pelayar anda."
+    },
+    "download": {
+      "what": "Model belum ada pada PC ini.",
+      "todo": "Muat turun dahulu."
+    },
+    "disk": {
+      "what": "Tidak dapat menyediakan model."
+    },
+    "shortcut": {
+      "what": "Gunakan huruf atau nombor dengan Ctrl atau Alt, atau kekunci F."
+    },
+    "onlyalone": {
+      "what": "Kekunci ini sahaja sudah menjadi sebahagian daripada pintasan lain.",
+      "todo": "Gunakan kekunci F, atau huruf dengan Ctrl atau Alt."
+    },
+    "typing": {
+      "what": "Kekunci ini untuk menaip.",
+      "todo": "Tekan bersama Ctrl atau Alt, atau gunakan kekunci F."
+    },
+    "editing": {
+      "what": "Anda memerlukan kekunci ini untuk menyalin dan mengedit.",
+      "todo": "Pilih yang lain."
+    },
+    "altgr": {
+      "what": "Pada banyak papan kekunci, Ctrl dengan Alt menaip huruf khas.",
+      "todo": "Pilih yang lain."
+    },
+    "altalone": {
+      "what": "Alt membuka menu.",
+      "todo": "Gunakan Ctrl atau Shift, atau tekan bersama kekunci lain."
+    },
+    "closes": {
+      "what": "Kekunci ini menutup tetingkap.",
+      "todo": "Pilih yang lain."
+    },
+    "winkey": {
+      "what": "Kekunci Windows dikhaskan untuk Windows.",
+      "todo": "Pilih yang lain."
+    },
+    "f12": {
+      "what": "Windows menggunakan F12 untuk dirinya sendiri.",
+      "todo": "Pilih yang lain."
+    },
+    "clash": {
+      "what": "Baru tekan sekali, pintasan yang satu lagi sudah pun berjalan."
+    },
+    "save": {
+      "what": "Tidak dapat menyimpan."
+    },
+    "startup": {
+      "what": "Windows tidak membenarkannya."
+    }
+  },
+  "status": {
+    "ready": "Sedia dalam {apps}",
+    "readyMany": {
+      "other": "Sedia dalam {count} aplikasi anda"
+    },
+    "readyEverywhere": "Sedia dalam semua aplikasi",
+    "cannot": "Tidak dapat menterjemah sekarang",
+    "noApps": "Tambah aplikasi di bawah untuk bermula",
+    "badShortcut": "Ada pintasan yang tidak berfungsi"
+  },
+  "problem": {
+    "title": "Masalah",
+    "tryAgain": "Cuba lagi",
+    "stillThere": "Sudah dicuba lagi. Masih tidak berfungsi.",
+    "addKey": "Tambah kunci",
+    "newKey": "Masukkan kunci baharu",
+    "pickModel": "Pilih model lain",
+    "details": "Butiran"
+  },
+  "shortcuts": {
+    "title": "Pintasan",
+    "read": {
+      "title": "Baca mesej",
+      "hint": "Halakan tetikus pada mesej dahulu."
+    },
+    "write": {
+      "title": "Terjemah apa yang anda taip",
+      "hint": "Ulang untuk buat asal. Anda sendiri yang menekan Enter untuk menghantar."
+    },
+    "way": {
+      "twice": "Tekan 2 kali",
+      "hold": "Tahan",
+      "once": "Tekan sekali"
+    },
+    "press": {
+      "twice": "Tekan Ctrl atau Shift dua kali, atau tekan kekunci lain. Esc untuk batal.",
+      "hold": "Tahan Ctrl atau Shift, atau tekan kekunci lain. Esc untuk batal.",
+      "once": "Tekan kekunci yang anda mahu, atau Esc untuk batal."
+    },
+    "change": "Tukar {keys} untuk “{job}”",
+    "cancel": "Batal",
+    "taken": "Program lain menggunakan kekunci ini. Tukar kekunci.",
+    "tooSoon": {
+      "twice": "Sekali tekan sudah pun bertindak sebelum anda sempat menekan dua kali untuk “{job}”.",
+      "hold": "Sekali tekan sudah pun bertindak sebelum anda sempat menahan kekunci untuk “{job}”."
+    },
+    "alreadyOnce": "“{job}” sudah pun bertindak dengan sekali tekan kekunci ini.",
+    "pickOthers": "Pilih kekunci lain",
+    "instead": {
+      "twice": "Tukar “{job}” kepada tekan dua kali",
+      "hold": "Tukar “{job}” kepada tahan"
+    },
+    "same": "Sama untuk kedua-duanya: membaca jika anda baru menggerakkan tetikus, dan menterjemah jika anda baru menaip.",
+    "reset": "Set semula",
+    "button": "Butang: {name}."
+  },
+  "sample": {
+    "open": "Cuba di sini",
+    "close": "Tutup contoh sembang",
+    "title": "Contoh sembang",
+    "theirs": "nak main pukul 8?",
+    "mine": "boleh, jumpa pukul 8",
+    "yourReply": "Balasan anda",
+    "start": "Halakan tetikus pada mesej atau taip dalam balasan anda. Kemudian gunakan pintasan anda.",
+    "pointFirst": "Pintasan itu berfungsi. Sekarang halakan tetikus pada mesej dahulu.",
+    "reads": "Mesej sudah dibaca: “{text}”",
+    "typeFirst": "Pintasan itu berfungsi. Sekarang taip sesuatu dahulu.",
+    "swaps": "Pintasan itu berfungsi. Dalam sembang, kata-kata anda diganti dengan terjemahannya.",
+    "translates": "Apa yang anda taip sudah diterjemah.",
+    "back": "Kata-kata asal anda sudah dikembalikan."
+  },
+  "settings": {
+    "language": "Bahasa anda",
+    "automatic": "Automatik ({language})",
+    "languageHint": "Mesej diterjemah ke dalam bahasa ini, dan WordTaxi juga menggunakannya.",
+    "translator": "Penterjemah",
+    "change": "Tukar",
+    "changeTranslator": "Tukar penterjemah",
+    "freeAndPrivate": "Percuma dan peribadi",
+    "text": "Teks anda",
+    "replace": "Gantikan dengan terjemahan",
+    "keepBoth": "Kekalkan, dan tambah terjemahan di bawahnya",
+    "worksIn": "Berfungsi dalam",
+    "addApp": "Tambah aplikasi",
+    "pickApp": "Pilih aplikasi",
+    "apps": "Aplikasi",
+    "openNow": "Sedang dibuka",
+    "notOpen": "Tidak dibuka",
+    "removeApp": "Buang {app}",
+    "appsHint": "Paling lancar dalam Discord. Dalam aplikasi yang menyembunyikan teksnya daripada Windows, seperti Gajim, WordTaxi menggunakan papan klip anda seketika.",
+    "everywhere": "Dalam semua aplikasi lain juga, tetapi pintasan sahaja",
+    "everywhereHint": "WordTaxi akan menunggu pintasan anda dalam setiap aplikasi yang tidak dalam mod skrin penuh. Tiada teksi di situ. Untuk menterjemah apa yang anda taip dalam aplikasi yang menyembunyikan teksnya, tambahkan aplikasi itu di atas.",
+    "taxi": "Teksi",
+    "showTaxi": "Tunjukkan teksi di sebelah teks yang akan diterjemah",
+    "taxiHint": "Klik teksi untuk menterjemah jika anda terlupa kekuncinya. Di sebelah mesej, teksi hanya muncul dalam Discord. Dalam aplikasi yang menyembunyikan teksnya, seperti Gajim, teksi tidak pernah muncul.",
+    "startup": "Permulaan",
+    "startWithWindows": "Mula bersama Windows",
+    "startupHint": "WordTaxi akan menunggu di latar belakang, dengan ikonnya di sebelah jam.",
+    "terms": "Terma & privasi"
+  },
+  "setup": {
+    "title": "Sediakan WordTaxi",
+    "how": {
+      "twice": "WordTaxi menterjemah sembang anda apabila anda menekan {keys} dua kali.",
+      "hold": "WordTaxi menterjemah sembang anda apabila anda menahan {keys}.",
+      "once": "WordTaxi menterjemah sembang anda apabila anda menekan {keys}.",
+      "own": "WordTaxi menterjemah sembang anda dengan pintasan anda sendiri."
+    },
+    "whichLanguage": "Anda membaca dalam bahasa apa?",
+    "chooseTranslator": "Pilih penterjemah",
+    "promise": "WordTaxi membaca mesej hanya apabila anda memintanya, dan tidak pernah menghantar mesej bagi pihak anda."
+  },
+  "translators": {
+    "title": "Tukar penterjemah",
+    "back": "Kembali",
+    "staysInUse": "{name} kekal digunakan sehingga penterjemah lain berfungsi.",
+    "chooseOrFix": "Pilih yang lain, atau baiki yang sedang digunakan.",
+    "inUse": "Digunakan",
+    "use": "Guna {name}",
+    "test": "Uji",
+    "testing": "Menguji {name}…",
+    "works": "Berfungsi: “{text}” dalam {time}",
+    "nowUses": "Sedia. WordTaxi kini menggunakan {name}.",
+    "model": "Model",
+    "cancel": "Batal"
+  },
+  "chatgpt": {
+    "needs": "Memerlukan pelan Plus atau Pro",
+    "yourPlan": "Pelan anda",
+    "yourPlanOf": "Pelan anda, {account}",
+    "note": "Bagus untuk bahasa slanga. Dikira dalam penggunaan pelan anda. Mesej anda dihantar kepada OpenAI.",
+    "usingPlan": "Menggunakan pelan ChatGPT",
+    "signIn": "Teruskan dengan ChatGPT",
+    "signOut": "Log keluar",
+    "signingIn": "Selesaikan log masuk dalam pelayar anda…",
+    "signingOut": "Sedang log keluar…",
+    "account": "Akaun",
+    "accountLabel": "Akaun ChatGPT",
+    "another": "Akaun lain",
+    "usedBefore": "Akaun yang anda gunakan sebelum ini",
+    "manageUsage": "Urus penggunaan",
+    "noticeTitle": "Anda sedang menggunakan pelan ChatGPT anda",
+    "notice": "Terjemahan dikira dalam penggunaan pelan anda. Anda boleh melihat dan mengehadkannya dalam tetapan ChatGPT.",
+    "gotIt": "Faham"
+  },
+  "local": {
+    "name": "PC ini",
+    "free": "Percuma, tanpa akaun",
+    "note": "Kurang bagus untuk bahasa slanga. Mesej anda kekal pada PC ini. Memerlukan memori {memory}.",
+    "download": "Muat turun ({size})",
+    "progress": "Muat turun",
+    "downloading": "Sedang memuat turun. Anda boleh menutup tetingkap ini.",
+    "starting": "Memulakannya buat kali pertama…"
+  },
+  "key": {
+    "name": "Kunci API",
+    "pay": "Bayar mengikut penggunaan",
+    "about": "Untuk DeepSeek, Claude atau OpenCode. Mesej anda dihantar kepada perkhidmatan yang anda pilih.",
+    "deepseek": "Anda membayar DeepSeek mengikut penggunaan.",
+    "claude": "Anda membayar Anthropic mengikut penggunaan. Anthropic tidak membenarkan aplikasi lain menggunakan langganan Claude.",
+    "opencode": "Menggunakan kredit OpenCode anda. Langganan Go dan model percuma OpenCode tidak boleh digunakan di sini.",
+    "show": "Tunjukkan",
+    "enter": "Masukkan kunci",
+    "service": "Perkhidmatan",
+    "yours": "Kunci {name} anda",
+    "field": "Kunci API {name}",
+    "paste": "Tampal di sini",
+    "get": "Dapatkan kunci",
+    "save": "Simpan",
+    "replace": "Ganti kunci",
+    "remove": "Buang kunci"
+  }
+}

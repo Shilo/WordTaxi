@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from 'vitest';
+import es from './locales/es.json';
 
 const asked: [string, any][] = [];
 const events: Record<string, (event: { payload: unknown }) => void> = {};
@@ -21,7 +22,9 @@ beforeEach(async () => {
   vi.resetModules();
   asked.length = 0;
   document.body.innerHTML = '<main id="bubble"></main>';
+  document.documentElement.lang = '';
   await import('./bubble');
+  asked.length = 0;
 });
 
 test('says at once which of the two it is working on', () => {
@@ -87,7 +90,8 @@ test('the language to read in can be changed too', async () => {
   await vi.waitFor(() => expect(button('From Spanish. Change the language')!.getAttribute('aria-expanded')).toBe('false'));
   await vi.waitFor(() => expect(lists(), 'only one of the two is open').toHaveLength(1));
   expect(button('Spanish'), 'the message is in it').toBeUndefined();
-  button('German')!.click();
+  expect(button('German'), 'they have their own names here, to be found by who reads them').toBeUndefined();
+  button('Deutsch')!.click();
   expect(asked.at(-1)).toEqual(['bubble_pick_to', { language: 'German' }]);
 });
 
@@ -96,6 +100,17 @@ test('every language is there after the question about a chat', async () => {
   show({ ...reading, to: 'Spanish', from: 'German' });
   button('To Spanish. Change the language')!.click();
   await vi.waitFor(() => expect(button('English')).toBeDefined());
+});
+
+test('it speaks the language of the user, and so does the menu of the icon', async () => {
+  show(reading);
+  events.language({ payload: 'Spanish' });
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe('es'));
+  expect(button(es.bubble.copyTranslation)).toBeDefined();
+  expect(box().querySelector('.pick')!.textContent).toBe('Español');
+  expect(asked).toContainEqual(['name_tray_menu', es.tray]);
+  events.language({ payload: 'Hebrew' });
+  await vi.waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
 });
 
 test('a second click on the language closes the list again', async () => {

@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Asetukset",
+    "quit": "Lopeta"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Viesti:",
+    "selection": "Valittu:",
+    "screen": "Näytöllä:",
+    "showAll": "Näytä koko teksti",
+    "showLess": "Näytä yksi rivi",
+    "copyOriginal": "Kopioi alkuperäinen",
+    "copyTranslation": "Kopioi käännös",
+    "copyMine": "Kopioi oma tekstisi",
+    "settings": "Asetukset",
+    "close": "Sulje",
+    "openSettings": "Avaa asetukset",
+    "working": {
+      "theirs": "Käännetään tätä viestiä…",
+      "mine": "Käännetään tekstiäsi…",
+      "undo": "Palautetaan tekstiäsi…"
+    },
+    "fromTo": "{from} → {to}",
+    "alreadyIn": "Kieli on jo {language}",
+    "nowIn": "Kieli on nyt {language}",
+    "unknown": "Tuntematon",
+    "change": "Vaihda kieltä",
+    "changeFrom": "Alkuperäinen kieli: {language}. Vaihda kieltä",
+    "changeTo": "Käännöksen kieli: {language}. Vaihda kieltä",
+    "changeAlready": "Kieli on jo {language}. Vaihda kieltä",
+    "changeNow": "Kieli on nyt {language}. Vaihda kieltä",
+    "more": "Näytä lisää",
+    "undo": {
+      "twice": "Kumoa painamalla {keys} kahdesti",
+      "hold": "Kumoa pitämällä {keys} pohjassa",
+      "once": "Kumoa painamalla {keys}"
+    },
+    "aboutScreen": "Tietoa näytöltäsi luetusta tekstistä",
+    "screenSelect": "Tämä sovellus ei antanut tekstiä, joten WordTaxi luki sen näytöstäsi otetusta kuvasta. Jokin kirjain voi olla väärin. Jos haluat tarkan tekstin, valitse se ensin ja käännä sitten.",
+    "screenAdd": "Tämä sovellus ei antanut tekstiä, joten WordTaxi luki sen näytöstäsi otetusta kuvasta. Jokin kirjain voi olla väärin. Jos haluat tarkan tekstin, lisää tämä sovellus asetusten kohtaan ”{worksIn}”. Sitten voit valita tekstin ensin.",
+    "reply": "Vastaa",
+    "writeReply": "Kirjoita vastaus ja kopioi se",
+    "writeAnother": "Kirjoita toinen vastaus ja kopioi se",
+    "writingReply": "Kirjoitetaan vastausta…",
+    "replyCopied": "Vastaus kopioitu.",
+    "paste": "Liitä se painamalla {keys}",
+    "whichLanguage": "{chat}: mikä kieli?",
+    "askedOnce": "Tätä kysytään kerran keskustelua kohden. Voit vaihtaa kieltä myöhemmin.",
+    "askedForAll": "Tämä koskee kaikkia keskusteluja sovelluksessa {chat}. Voit vaihtaa kieltä myöhemmin."
+  },
+  "offers": {
+    "notChanged": "Tekstiäsi ei muutettu.",
+    "notPutBack": "Omaa tekstiäsi ei palautettu.",
+    "check": "Tarkista tekstikenttä ennen lähettämistä.",
+    "why": {
+      "changed": "Jokin muuttui sillä välin.",
+      "rich": "Siinä on maininta, emoji tai koodia, joka menisi rikki.",
+      "lost": "Käännös muutti linkkiä tai hukkasi emojin.",
+      "clipboard": "Tähän tarvitaan leikepöytääsi, mutta se on varattu tai siinä on jotain, mitä ei voisi palauttaa.",
+      "fixed": "Tämä sovellus ei ottanut uutta tekstiä vastaan.",
+      "unsure": "Sovellus ei näytä, mitä WordTaxi kirjoitti. Tämä on oma tekstisi:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Jokin meni vikaan."
+    },
+    "nothing": {
+      "what": "Osoita viestiä hiirellä tai kirjoita ensin omasi."
+    },
+    "nomessage": {
+      "what": "Osoita viestiä hiirellä ja yritä uudelleen."
+    },
+    "notext": {
+      "what": "Tässä viestissä ei ole tekstiä."
+    },
+    "notextbox": {
+      "what": "Napsauta ensin kenttää, johon kirjoitat viestisi."
+    },
+    "notlisted": {
+      "what": "Tämä sovellus piilottaa sen, mitä kirjoitat.",
+      "todo": "Lisää se ensin asetusten kohtaan ”{worksIn}”."
+    },
+    "nothingcopied": {
+      "what": "Napsauta viestiä, jota kirjoitat, ja yritä uudelleen."
+    },
+    "clipboard": {
+      "what": "WordTaxi ei voi juuri nyt käyttää leikepöytääsi.",
+      "todo": "Kopioi jotain muuta ja yritä uudelleen."
+    },
+    "nodraft": {
+      "what": "Kirjoita ensin viestisi."
+    },
+    "composing": {
+      "what": "Kirjoita ensin kesken oleva sana loppuun."
+    },
+    "long": {
+      "what": "Tämä on liian pitkä käännettäväksi."
+    },
+    "copy": {
+      "what": "Kopiointi ei onnistunut."
+    },
+    "engine": {
+      "what": "WordTaxilla ei ole vielä kääntäjää.",
+      "todo": "Valitse sellainen ensin."
+    },
+    "nokey": {
+      "what": "API-avain puuttuu.",
+      "todo": "Lisää se ensin."
+    },
+    "key": {
+      "what": "API-avainta ei hyväksytty.",
+      "todo": "Tarkista, että se on kokonainen ja toimii yhä."
+    },
+    "credit": {
+      "what": "Tilisi saldo tässä palvelussa on loppunut.",
+      "todo": "Lisää saldoa siellä tai vaihda kääntäjää."
+    },
+    "limit": {
+      "what": "Liian monta pyyntöä.",
+      "todo": "Odota hetki."
+    },
+    "model": {
+      "what": "Tämä malli ei ole käytettävissä.",
+      "todo": "Valitse toinen."
+    },
+    "down": {
+      "what": "Palvelussa on juuri nyt ongelma.",
+      "todo": "Yritä uudelleen."
+    },
+    "offline": {
+      "what": "Palveluun ei saatu yhteyttä.",
+      "todo": "Tarkista verkkoyhteytesi."
+    },
+    "timeout": {
+      "what": "Siinä kesti liian kauan.",
+      "todo": "Yritä uudelleen."
+    },
+    "refused": {
+      "what": "Malli kieltäytyi kääntämästä tätä."
+    },
+    "empty": {
+      "what": "Malli ei lähettänyt mitään takaisin.",
+      "todo": "Yritä uudelleen."
+    },
+    "noreply": {
+      "what": "Tämän tietokoneen malli osaa vain kääntää."
+    },
+    "cut": {
+      "what": "Käännös jäi kesken.",
+      "todo": "Yritä uudelleen."
+    },
+    "signin": {
+      "what": "ChatGPT-kirjautumisesi on päättynyt.",
+      "todo": "Kirjaudu sisään uudelleen."
+    },
+    "turneddown": {
+      "what": "OpenAI torjui tämän kirjautumisen.",
+      "todo": "Jos käytit viimeksi eri tiliä, valitse ensin ”{another}”."
+    },
+    "rejected": {
+      "what": "OpenAI ei hyväksynyt kirjautumistasi.",
+      "todo": "Kirjaudu sisään uudelleen."
+    },
+    "declined": {
+      "what": "WordTaxi ei saa vielä käyttää ChatGPT-tilaustasi.",
+      "todo": "Kirjaudu sisään uudelleen ja salli se."
+    },
+    "otheraccount": {
+      "what": "Kirjauduit eri tilillä kuin mikä tässä on valittuna.",
+      "todo": "Valitse ”{another}” ja yritä uudelleen."
+    },
+    "plan": {
+      "what": "Tätä ChatGPT-tiliä ei voi käyttää WordTaxissa.",
+      "todo": "OpenAI sallii vain Plus- ja Pro-tilaukset."
+    },
+    "blocked": {
+      "what": "OpenAI ei sallinut tätä pyyntöä."
+    },
+    "planlimit": {
+      "what": "ChatGPT-tilauksesi raja tuli vastaan.",
+      "todo": "Katso käyttösi tai vaihda kääntäjää."
+    },
+    "notrevoked": {
+      "what": "Sinut on kirjattu täällä ulos, mutta OpenAI:lle ei saatu tietoa siitä.",
+      "todo": "Voit katkaista WordTaxin yhteyden myös ChatGPT:n asetuksissa."
+    },
+    "browser": {
+      "what": "Selaimen avaaminen ei onnistunut."
+    },
+    "download": {
+      "what": "Malli ei ole vielä tällä tietokoneella.",
+      "todo": "Lataa se ensin."
+    },
+    "disk": {
+      "what": "Mallin käyttöönotto ei onnistunut."
+    },
+    "shortcut": {
+      "what": "Käytä kirjainta tai numeroa Ctrl- tai Alt-näppäimen kanssa, tai käytä F-näppäintä."
+    },
+    "onlyalone": {
+      "what": "Tämä näppäin yksinään on osa muita pikanäppäimiä.",
+      "todo": "Valitse F-näppäin, tai kirjain Ctrl- tai Alt-näppäimen kanssa."
+    },
+    "typing": {
+      "what": "Tätä näppäintä tarvitaan kirjoittamiseen.",
+      "todo": "Paina sen kanssa Ctrl tai Alt, tai valitse F-näppäin."
+    },
+    "editing": {
+      "what": "Tarvitset näitä näppäimiä kopiointiin ja muokkaukseen.",
+      "todo": "Valitse muita näppäimiä."
+    },
+    "altgr": {
+      "what": "Ctrl ja Alt yhdessä kirjoittavat erikoiskirjaimia monilla näppäimistöillä.",
+      "todo": "Valitse muita näppäimiä."
+    },
+    "altalone": {
+      "what": "Alt avaa valikoita.",
+      "todo": "Käytä Ctrl- tai Shift-näppäintä, tai paina Altin kanssa jotain toista näppäintä."
+    },
+    "closes": {
+      "what": "Nämä näppäimet sulkevat ikkunan.",
+      "todo": "Valitse muita näppäimiä."
+    },
+    "winkey": {
+      "what": "Windows-näppäin kuuluu Windowsille.",
+      "todo": "Valitse toinen."
+    },
+    "f12": {
+      "what": "Windows pitää F12-näppäimen itsellään.",
+      "todo": "Valitse toinen."
+    },
+    "clash": {
+      "what": "Jo ensimmäinen painallus tekisi sen toisen toiminnon."
+    },
+    "save": {
+      "what": "Tallennus ei onnistunut."
+    },
+    "startup": {
+      "what": "Windows ei sallinut tätä."
+    }
+  },
+  "status": {
+    "ready": "Valmiina: {apps}",
+    "readyMany": {
+      "one": "Valmiina {count} sovelluksessa",
+      "other": "Valmiina {count} sovelluksessa"
+    },
+    "readyEverywhere": "Valmiina kaikissa sovelluksissa",
+    "cannot": "Kääntäminen ei onnistu juuri nyt",
+    "noApps": "Aloita lisäämällä sovellus alta",
+    "badShortcut": "Yksi pikanäppäin ei toimi"
+  },
+  "problem": {
+    "title": "Ongelma",
+    "tryAgain": "Yritä uudelleen",
+    "stillThere": "Uusi yritys ei auttanut. Se ei vieläkään toimi.",
+    "addKey": "Lisää avain",
+    "newKey": "Anna uusi avain",
+    "pickModel": "Valitse toinen malli",
+    "details": "Lisätiedot"
+  },
+  "shortcuts": {
+    "title": "Pikanäppäimet",
+    "read": {
+      "title": "Lue viesti",
+      "hint": "Osoita sitä ensin hiirellä."
+    },
+    "write": {
+      "title": "Käännä kirjoittamasi teksti",
+      "hint": "Kumoa tekemällä sama uudelleen. Lähetät itse painamalla Enter."
+    },
+    "way": {
+      "twice": "Paina kahdesti",
+      "hold": "Pidä pohjassa",
+      "once": "Paina kerran"
+    },
+    "press": {
+      "twice": "Paina Ctrl tai Shift kahdesti, tai paina muita näppäimiä. Esc peruuttaa.",
+      "hold": "Pidä Ctrl tai Shift pohjassa, tai paina muita näppäimiä. Esc peruuttaa.",
+      "once": "Paina haluamiasi näppäimiä. Esc peruuttaa."
+    },
+    "change": "Vaihda {keys} toiminnolle ”{job}”",
+    "cancel": "Peruuta",
+    "taken": "Toinen ohjelma käyttää näitä näppäimiä. Vaihda ne.",
+    "tooSoon": {
+      "twice": "Yksi painallus toimisi, ennen kuin ehdit painaa kahdesti toiminnon ”{job}” näppäimiä.",
+      "hold": "Yksi painallus toimisi, ennen kuin ehdit pitää pohjassa toiminnon ”{job}” näppäimiä."
+    },
+    "alreadyOnce": "”{job}” toimii jo, kun näitä näppäimiä painaa kerran.",
+    "pickOthers": "Valitse muita näppäimiä",
+    "instead": {
+      "twice": "”{job}” kahdella painalluksella",
+      "hold": "”{job}” pitämällä pohjassa"
+    },
+    "same": "Samat molemmille: jos liikutit viimeksi hiirtä, se lukee viestin, ja jos kirjoitit viimeksi, se kääntää tekstisi.",
+    "reset": "Palauta oletukset",
+    "button": "Painike: {name}."
+  },
+  "sample": {
+    "open": "Kokeile tässä",
+    "close": "Sulje kokeilukeskustelu",
+    "title": "Kokeilukeskustelu",
+    "theirs": "pelataanko kasilta?",
+    "mine": "joo, nähdään kasilta",
+    "yourReply": "Vastauksesi",
+    "start": "Osoita viestiä hiirellä tai kirjoita vastauksesi. Käytä sitten pikanäppäintäsi.",
+    "pointFirst": "Toimii. Osoita nyt ensin viestiä hiirellä.",
+    "reads": "Näin luet viestin: ”{text}”",
+    "typeFirst": "Toimii. Kirjoita nyt ensin jotain.",
+    "swaps": "Toimii. Keskustelussa sanojesi tilalle tulee niiden käännös.",
+    "translates": "Näin käännät kirjoittamasi tekstin.",
+    "back": "Näin saat omat sanasi takaisin."
+  },
+  "settings": {
+    "language": "Kielesi",
+    "automatic": "Automaattinen ({language})",
+    "languageHint": "Viestit käännetään tälle kielelle, ja myös WordTaxi käyttää sitä.",
+    "translator": "Kääntäjä",
+    "change": "Vaihda",
+    "changeTranslator": "Vaihda kääntäjää",
+    "freeAndPrivate": "Ilmainen ja yksityinen",
+    "text": "Tekstisi",
+    "replace": "Korvaa se käännöksellä",
+    "keepBoth": "Säilytä se ja lisää käännös sen alle",
+    "worksIn": "Toimii näissä",
+    "addApp": "Lisää sovellus",
+    "pickApp": "Valitse sovellus",
+    "apps": "Sovellukset",
+    "openNow": "Auki nyt",
+    "notOpen": "Ei auki",
+    "removeApp": "Poista {app}",
+    "appsHint": "Toimii parhaiten Discordissa. Sovelluksissa, jotka piilottavat tekstinsä Windowsilta, kuten Gajimissa, WordTaxi käyttää leikepöytääsi pienen hetken.",
+    "everywhere": "Myös kaikissa muissa sovelluksissa, mutta vain pikanäppäimet",
+    "everywhereHint": "Silloin WordTaxi seuraa pikanäppäimiäsi kaikissa sovelluksissa, jotka eivät ole koko näytön tilassa. Taksia ei siellä ole. Jos haluat kääntää kirjoittamasi tekstin sovelluksessa, joka piilottaa tekstinsä, lisää sovellus yllä olevaan luetteloon.",
+    "taxi": "Taksi",
+    "showTaxi": "Näytä taksi käännettävän tekstin vieressä",
+    "taxiHint": "Jos unohdat näppäimet, käännä napsauttamalla sitä. Viestien vieressä se näkyy vain Discordissa. Sovelluksissa, jotka piilottavat tekstinsä, kuten Gajimissa, se ei näy koskaan.",
+    "startup": "Käynnistys",
+    "startWithWindows": "Käynnistä Windowsin mukana",
+    "startupHint": "Silloin WordTaxi odottaa taustalla, ja sen kuvake on kellon vieressä.",
+    "terms": "Ehdot ja tietosuoja"
+  },
+  "setup": {
+    "title": "Ota WordTaxi käyttöön",
+    "how": {
+      "twice": "Se kääntää keskustelusi, kun painat {keys} kahdesti.",
+      "hold": "Se kääntää keskustelusi, kun pidät {keys} pohjassa.",
+      "once": "Se kääntää keskustelusi, kun painat {keys}.",
+      "own": "Se kääntää keskustelusi omilla pikanäppäimilläsi."
+    },
+    "whichLanguage": "Mitä kieltä luet?",
+    "chooseTranslator": "Valitse kääntäjä",
+    "promise": "WordTaxi lukee viestin vain, kun pyydät sitä. Se ei koskaan lähetä viestiä puolestasi."
+  },
+  "translators": {
+    "title": "Vaihda kääntäjää",
+    "back": "Takaisin",
+    "staysInUse": "{name} pysyy käytössä, kunnes jokin toinen toimii.",
+    "chooseOrFix": "Valitse toinen tai korjaa käytössä oleva.",
+    "inUse": "Käytössä",
+    "use": "Ota {name} käyttöön",
+    "test": "Testaa",
+    "testing": "Testataan: {name}…",
+    "works": "Toimii: ”{text}” ({time})",
+    "nowUses": "Valmis. WordTaxin kääntäjä on nyt {name}.",
+    "model": "Malli",
+    "cancel": "Peruuta"
+  },
+  "chatgpt": {
+    "needs": "Vaatii Plus- tai Pro-tilauksen",
+    "yourPlan": "Tilauksesi",
+    "yourPlanOf": "Tilauksesi, {account}",
+    "note": "Osaa hyvin slangia. Lasketaan tilauksesi käyttöön. Viestisi menevät OpenAI:lle.",
+    "usingPlan": "Käytössä ChatGPT-tilaus",
+    "signIn": "Jatka ChatGPT:llä",
+    "signOut": "Kirjaudu ulos",
+    "signingIn": "Viimeistele kirjautuminen selaimessasi…",
+    "signingOut": "Kirjaudutaan ulos…",
+    "account": "Tili",
+    "accountLabel": "ChatGPT-tili",
+    "another": "Toinen tili",
+    "usedBefore": "Aiemmin käyttämäsi tili",
+    "manageUsage": "Hallitse käyttöä",
+    "noticeTitle": "Käytät ChatGPT-tilaustasi",
+    "notice": "Käännökset lasketaan tilauksesi käyttöön. Voit katsoa ja rajoittaa käyttöä ChatGPT:n asetuksissa.",
+    "gotIt": "Selvä"
+  },
+  "local": {
+    "name": "Tämä tietokone",
+    "free": "Ilmainen, ei vaadi tiliä",
+    "note": "Osaa slangia heikommin. Viestisi pysyvät tällä tietokoneella. Tarvitsee {memory} muistia.",
+    "download": "Lataa ({size})",
+    "progress": "Lataus",
+    "downloading": "Ladataan. Voit sulkea tämän ikkunan.",
+    "starting": "Käynnistetään ensimmäistä kertaa…"
+  },
+  "key": {
+    "name": "API-avain",
+    "pay": "Maksat käytön mukaan",
+    "about": "DeepSeekille, Claudelle tai OpenCodelle. Viestisi menevät valitsemaasi palveluun.",
+    "deepseek": "Maksat DeepSeekille käytön mukaan.",
+    "claude": "Maksat Anthropicille käytön mukaan. Se ei anna muiden sovellusten käyttää Claude-tilausta.",
+    "opencode": "Käyttää OpenCode-saldoasi. Go-tilaus ja OpenCoden ilmaiset mallit eivät toimi WordTaxissa.",
+    "show": "Näytä",
+    "enter": "Anna avain",
+    "service": "Palvelu",
+    "yours": "{name}-avaimesi",
+    "field": "API-avain: {name}",
+    "paste": "Liitä se tähän",
+    "get": "Hanki avain",
+    "save": "Tallenna",
+    "replace": "Vaihda avain",
+    "remove": "Poista avain"
+  }
+}

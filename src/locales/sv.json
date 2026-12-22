@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Inställningar",
+    "quit": "Avsluta"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Meddelande:",
+    "selection": "Markerat:",
+    "screen": "På skärmen:",
+    "showAll": "Visa allt",
+    "showLess": "Visa en rad",
+    "copyOriginal": "Kopiera originalet",
+    "copyTranslation": "Kopiera översättningen",
+    "copyMine": "Kopiera din text",
+    "settings": "Inställningar",
+    "close": "Stäng",
+    "openSettings": "Öppna inställningar",
+    "working": {
+      "theirs": "Översätter meddelandet…",
+      "mine": "Översätter din text…",
+      "undo": "Lägger tillbaka din text…"
+    },
+    "fromTo": "Från {from} till {to}",
+    "alreadyIn": "Det här är redan på {language}",
+    "nowIn": "Nu på {language}",
+    "unknown": "Okänt",
+    "change": "Byt språk",
+    "changeFrom": "Från {language}. Byt språk",
+    "changeTo": "Till {language}. Byt språk",
+    "changeAlready": "Det här är redan på {language}. Byt språk",
+    "changeNow": "Nu på {language}. Byt språk",
+    "more": "Fler",
+    "undo": {
+      "twice": "Dubbeltryck på {keys} för att ångra",
+      "hold": "Håll ner {keys} för att ångra",
+      "once": "Tryck på {keys} för att ångra"
+    },
+    "aboutScreen": "Om text från skärmen",
+    "screenSelect": "Den här appen delade inte texten, så WordTaxi läste den från en bild av skärmen. Någon bokstav kan vara fel. Vill du ha den exakta texten markerar du den först och översätter sedan.",
+    "screenAdd": "Den här appen delade inte texten, så WordTaxi läste den från en bild av skärmen. Någon bokstav kan vara fel. Vill du ha den exakta texten lägger du till appen under ”{worksIn}” i inställningarna. Sedan kan du markera texten innan du översätter.",
+    "reply": "Svara",
+    "writeReply": "Skriv ett svar och kopiera det",
+    "writeAnother": "Skriv ett annat svar och kopiera det",
+    "writingReply": "Skriver ett svar…",
+    "replyCopied": "Svaret är kopierat.",
+    "paste": "Klistra in med {keys}",
+    "whichLanguage": "Vilket språk för {chat}?",
+    "askedOnce": "Du får frågan en gång per chatt. Du kan ändra det senare.",
+    "askedForAll": "Det här gäller alla chattar i {chat}. Du kan ändra det senare."
+  },
+  "offers": {
+    "notChanged": "Din text ändrades inte.",
+    "notPutBack": "Din egen text lades inte tillbaka.",
+    "check": "Kontrollera textrutan innan du skickar.",
+    "why": {
+      "changed": "Något ändrades under tiden.",
+      "rich": "Den innehåller ett omnämnande, en emoji eller kod som skulle gå sönder.",
+      "lost": "Översättningen ändrade en länk eller tappade en emoji.",
+      "clipboard": "WordTaxi behöver ditt urklipp, men det är upptaget eller innehåller något som inte skulle gå att lägga tillbaka.",
+      "fixed": "Den här appen tog inte emot den nya texten.",
+      "unsure": "Den visar inte vad WordTaxi skrev. Det här är din egen text:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Något gick fel."
+    },
+    "nothing": {
+      "what": "Peka på ett meddelande med musen, eller skriv ett eget först."
+    },
+    "nomessage": {
+      "what": "Peka på ett meddelande med musen och försök igen."
+    },
+    "notext": {
+      "what": "Det här meddelandet har ingen text."
+    },
+    "notextbox": {
+      "what": "Klicka först i rutan där du skriver ditt meddelande."
+    },
+    "notlisted": {
+      "what": "Den här appen döljer det du skriver.",
+      "todo": "Lägg först till den under ”{worksIn}” i inställningarna."
+    },
+    "nothingcopied": {
+      "what": "Klicka i meddelandet du håller på att skriva och försök igen."
+    },
+    "clipboard": {
+      "what": "WordTaxi kan inte använda ditt urklipp just nu.",
+      "todo": "Kopiera något annat och försök igen."
+    },
+    "nodraft": {
+      "what": "Skriv ditt meddelande först."
+    },
+    "composing": {
+      "what": "Skriv klart ordet först."
+    },
+    "long": {
+      "what": "Det här är för långt för att översättas."
+    },
+    "copy": {
+      "what": "Det gick inte att kopiera."
+    },
+    "engine": {
+      "what": "WordTaxi har ingen översättare än.",
+      "todo": "Välj en först."
+    },
+    "nokey": {
+      "what": "API-nyckeln saknas.",
+      "todo": "Lägg till den först."
+    },
+    "key": {
+      "what": "API-nyckeln godkändes inte.",
+      "todo": "Kontrollera att den är komplett och fortfarande fungerar."
+    },
+    "credit": {
+      "what": "Ditt saldo hos den här tjänsten är slut.",
+      "todo": "Fyll på där eller byt översättare."
+    },
+    "limit": {
+      "what": "För många förfrågningar.",
+      "todo": "Vänta en stund."
+    },
+    "model": {
+      "what": "Den här modellen är inte tillgänglig.",
+      "todo": "Välj en annan."
+    },
+    "down": {
+      "what": "Tjänsten har problem just nu.",
+      "todo": "Försök igen."
+    },
+    "offline": {
+      "what": "Det gick inte att nå tjänsten.",
+      "todo": "Kontrollera din internetanslutning."
+    },
+    "timeout": {
+      "what": "Det tog för lång tid.",
+      "todo": "Försök igen."
+    },
+    "refused": {
+      "what": "Modellen vägrade att översätta det här."
+    },
+    "empty": {
+      "what": "Modellen skickade inget tillbaka.",
+      "todo": "Försök igen."
+    },
+    "noreply": {
+      "what": "Modellen på den här datorn kan bara översätta."
+    },
+    "cut": {
+      "what": "Översättningen klipptes av.",
+      "todo": "Försök igen."
+    },
+    "signin": {
+      "what": "Du är inte längre inloggad på ChatGPT.",
+      "todo": "Logga in igen."
+    },
+    "turneddown": {
+      "what": "OpenAI nekade den här inloggningen.",
+      "todo": "Om du använde ett annat konto än förra gången väljer du ”{another}” först."
+    },
+    "rejected": {
+      "what": "OpenAI godkände inte din inloggning.",
+      "todo": "Logga in igen."
+    },
+    "declined": {
+      "what": "WordTaxi får inte använda ditt ChatGPT-abonnemang än.",
+      "todo": "Logga in igen och tillåt det."
+    },
+    "otheraccount": {
+      "what": "Du loggade in med ett annat konto än det som är valt här.",
+      "todo": "Välj ”{another}” och försök igen."
+    },
+    "plan": {
+      "what": "Det här ChatGPT-kontot går inte att använda här.",
+      "todo": "OpenAI tillåter bara Plus- och Pro-abonnemang."
+    },
+    "blocked": {
+      "what": "OpenAI tillät inte den här förfrågan."
+    },
+    "planlimit": {
+      "what": "Du har nått en gräns i ditt ChatGPT-abonnemang.",
+      "todo": "Se din användning eller byt översättare."
+    },
+    "notrevoked": {
+      "what": "Du är utloggad här, men det gick inte att meddela OpenAI.",
+      "todo": "Du kan också koppla bort WordTaxi i ChatGPT:s inställningar."
+    },
+    "browser": {
+      "what": "Det gick inte att öppna webbläsaren."
+    },
+    "download": {
+      "what": "Modellen finns inte på den här datorn än.",
+      "todo": "Ladda ner den först."
+    },
+    "disk": {
+      "what": "Det gick inte att installera modellen."
+    },
+    "shortcut": {
+      "what": "Använd en bokstav eller siffra med Ctrl eller Alt, eller en F-tangent."
+    },
+    "onlyalone": {
+      "what": "Den här tangenten ingår redan i andra kortkommandon.",
+      "todo": "Ta en F-tangent, eller en bokstav med Ctrl eller Alt."
+    },
+    "typing": {
+      "what": "Den här tangenten är till för att skriva med.",
+      "todo": "Tryck på Ctrl eller Alt samtidigt, eller ta en F-tangent."
+    },
+    "editing": {
+      "what": "Du behöver de här tangenterna för att kopiera och redigera.",
+      "todo": "Välj andra."
+    },
+    "altgr": {
+      "what": "Ctrl med Alt skriver specialtecken på många tangentbord.",
+      "todo": "Välj andra."
+    },
+    "altalone": {
+      "what": "Alt öppnar menyer.",
+      "todo": "Använd Ctrl eller Shift, eller tryck på en annan tangent samtidigt."
+    },
+    "closes": {
+      "what": "De här tangenterna stänger fönstret.",
+      "todo": "Välj andra."
+    },
+    "winkey": {
+      "what": "Windows-tangenten tillhör Windows.",
+      "todo": "Välj en annan."
+    },
+    "f12": {
+      "what": "F12 är reserverad för Windows.",
+      "todo": "Välj en annan."
+    },
+    "clash": {
+      "what": "Redan det första trycket skulle utlösa det andra kommandot."
+    },
+    "save": {
+      "what": "Det gick inte att spara."
+    },
+    "startup": {
+      "what": "Windows tillät inte det här."
+    }
+  },
+  "status": {
+    "ready": "Redo i {apps}",
+    "readyMany": {
+      "one": "Redo i {count} app",
+      "other": "Redo i dina {count} appar"
+    },
+    "readyEverywhere": "Redo i alla appar",
+    "cannot": "Kan inte översätta just nu",
+    "noApps": "Lägg till en app nedan för att börja",
+    "badShortcut": "Ett kortkommando fungerar inte"
+  },
+  "problem": {
+    "title": "Problem",
+    "tryAgain": "Försök igen",
+    "stillThere": "Försökte igen. Det fungerar fortfarande inte.",
+    "addKey": "Lägg till en nyckel",
+    "newKey": "Ange en ny nyckel",
+    "pickModel": "Välj en annan modell",
+    "details": "Detaljer"
+  },
+  "shortcuts": {
+    "title": "Kortkommandon",
+    "read": {
+      "title": "Läs ett meddelande",
+      "hint": "Peka på det med musen först."
+    },
+    "write": {
+      "title": "Översätt det du har skrivit",
+      "hint": "Gör samma sak igen för att ångra. Du trycker själv på Enter för att skicka."
+    },
+    "way": {
+      "twice": "Dubbeltryck",
+      "hold": "Håll ner",
+      "once": "Tryck en gång"
+    },
+    "press": {
+      "twice": "Dubbeltryck på Ctrl eller Shift, eller tryck på andra tangenter. Esc avbryter.",
+      "hold": "Håll ner Ctrl eller Shift, eller tryck på andra tangenter. Esc avbryter.",
+      "once": "Tryck på tangenterna, eller på Esc för att avbryta."
+    },
+    "change": "Ändra {keys} för ”{job}”",
+    "cancel": "Avbryt",
+    "taken": "Ett annat program använder de här tangenterna. Välj andra.",
+    "tooSoon": {
+      "twice": "Redan ett tryck skulle göra något innan du hinner dubbeltrycka på tangenterna för ”{job}”.",
+      "hold": "Redan ett tryck skulle göra något innan du hinner hålla ner tangenterna för ”{job}”."
+    },
+    "alreadyOnce": "”{job}” reagerar redan på ett tryck på de här tangenterna.",
+    "pickOthers": "Välj andra tangenter",
+    "instead": {
+      "twice": "Dubbeltryck för ”{job}”",
+      "hold": "Håll ner för ”{job}”"
+    },
+    "same": "Samma för båda: om du senast rörde musen läser du meddelandet, och om du senast skrev översätts din text.",
+    "reset": "Återställ",
+    "button": "Knapp: {name}."
+  },
+  "sample": {
+    "open": "Testa här",
+    "close": "Stäng exempelchatten",
+    "title": "Exempelchatt",
+    "theirs": "vill du spela vid 8?",
+    "mine": "visst, vi ses vid 8",
+    "yourReply": "Ditt svar",
+    "start": "Peka på meddelandet med musen eller skriv i ditt svar. Använd sedan ditt kortkommando.",
+    "pointFirst": "Det fungerar. Peka nu på meddelandet med musen först.",
+    "reads": "Så läser du meddelandet: ”{text}”",
+    "typeFirst": "Det fungerar. Skriv nu något först.",
+    "swaps": "Det fungerar. I en chatt byts dina ord ut mot översättningen.",
+    "translates": "Så översätter du det du har skrivit.",
+    "back": "Så får du tillbaka dina egna ord."
+  },
+  "settings": {
+    "language": "Ditt språk",
+    "automatic": "Automatiskt ({language})",
+    "languageHint": "Meddelanden översätts till det här språket, och WordTaxi använder det också.",
+    "translator": "Översättare",
+    "change": "Byt",
+    "changeTranslator": "Byt översättare",
+    "freeAndPrivate": "Gratis och privat",
+    "text": "Din text",
+    "replace": "Ersätt den med översättningen",
+    "keepBoth": "Behåll den och lägg översättningen under",
+    "worksIn": "Fungerar i",
+    "addApp": "Lägg till en app",
+    "pickApp": "Välj en app",
+    "apps": "Appar",
+    "openNow": "Igång nu",
+    "notOpen": "Inte igång",
+    "removeApp": "Ta bort {app}",
+    "appsHint": "Fungerar bäst i Discord. I appar som döljer sin text för Windows, som Gajim, använder WordTaxi ditt urklipp en kort stund.",
+    "everywhere": "Även i alla andra appar, men bara kortkommandona",
+    "everywhereHint": "WordTaxi håller då koll på dina kortkommandon i alla appar som inte är i helskärm. Där visas ingen taxi. Vill du översätta det du skriver i en app som döljer sin text lägger du till appen ovanför.",
+    "taxi": "Taxi",
+    "showTaxi": "Visa en taxi bredvid det som skulle översättas",
+    "taxiHint": "Klicka på den för att översätta om du glömmer tangenterna. Bredvid meddelanden visas den bara i Discord. I appar som döljer sin text, som Gajim, visas den aldrig.",
+    "startup": "Autostart",
+    "startWithWindows": "Starta med Windows",
+    "startupHint": "WordTaxi väntar då i bakgrunden, med sin ikon bredvid klockan.",
+    "terms": "Villkor och integritet"
+  },
+  "setup": {
+    "title": "Kom igång med WordTaxi",
+    "how": {
+      "twice": "Den översätter dina chattar när du dubbeltrycker på {keys}.",
+      "hold": "Den översätter dina chattar när du håller ner {keys}.",
+      "once": "Den översätter dina chattar när du trycker på {keys}.",
+      "own": "Den översätter dina chattar med dina egna kortkommandon."
+    },
+    "whichLanguage": "Vilket språk vill du läsa på?",
+    "chooseTranslator": "Välj en översättare",
+    "promise": "WordTaxi läser bara ett meddelande när du ber om det. Den skickar aldrig något åt dig."
+  },
+  "translators": {
+    "title": "Byt översättare",
+    "back": "Tillbaka",
+    "staysInUse": "{name} används tills en annan översättare fungerar.",
+    "chooseOrFix": "Välj en annan eller lös problemet med den som används.",
+    "inUse": "Används",
+    "use": "Använd {name}",
+    "test": "Testa",
+    "testing": "Testar {name}…",
+    "works": "Det fungerar: ”{text}” på {time}",
+    "nowUses": "Klart. {name} är nu din översättare.",
+    "model": "Modell",
+    "cancel": "Avbryt"
+  },
+  "chatgpt": {
+    "needs": "Kräver Plus- eller Pro-abonnemang",
+    "yourPlan": "Ditt abonnemang",
+    "yourPlanOf": "Ditt abonnemang, {account}",
+    "note": "Bra på slang. Räknas in i abonnemangets användning. Dina meddelanden skickas till OpenAI.",
+    "usingPlan": "Med ditt ChatGPT-abonnemang",
+    "signIn": "Fortsätt med ChatGPT",
+    "signOut": "Logga ut",
+    "signingIn": "Slutför inloggningen i webbläsaren…",
+    "signingOut": "Loggar ut…",
+    "account": "Konto",
+    "accountLabel": "ChatGPT-konto",
+    "another": "Ett annat konto",
+    "usedBefore": "Kontot du använde tidigare",
+    "manageUsage": "Hantera användning",
+    "noticeTitle": "Du använder ditt ChatGPT-abonnemang",
+    "notice": "Översättningar räknas in i abonnemangets användning. Du kan se och begränsa den i ChatGPT:s inställningar.",
+    "gotIt": "Jag förstår"
+  },
+  "local": {
+    "name": "Den här datorn",
+    "free": "Gratis, inget konto",
+    "note": "Sämre på slang. Dina meddelanden stannar på den här datorn. Kräver {memory} minne.",
+    "download": "Ladda ner ({size})",
+    "progress": "Nedladdning",
+    "downloading": "Laddar ner. Du kan stänga det här fönstret.",
+    "starting": "Startar för första gången…"
+  },
+  "key": {
+    "name": "API-nyckel",
+    "pay": "Du betalar för det du använder",
+    "about": "För DeepSeek, Claude eller OpenCode. Dina meddelanden skickas till den tjänst du väljer.",
+    "deepseek": "Du betalar DeepSeek för det du använder.",
+    "claude": "Du betalar Anthropic för det du använder. Andra appar får inte använda ett Claude-abonnemang.",
+    "opencode": "Använder ditt OpenCode-saldo. Go-abonnemanget och OpenCodes gratismodeller fungerar inte här.",
+    "show": "Visa",
+    "enter": "Ange en nyckel",
+    "service": "Tjänst",
+    "yours": "Din nyckel för {name}",
+    "field": "API-nyckel för {name}",
+    "paste": "Klistra in nyckeln här",
+    "get": "Skaffa en nyckel",
+    "save": "Spara",
+    "replace": "Byt nyckel",
+    "remove": "Ta bort nyckeln"
+  }
+}

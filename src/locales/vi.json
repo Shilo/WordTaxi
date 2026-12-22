@@ -1,0 +1,421 @@
+{
+  "tray": {
+    "settings": "Cài đặt",
+    "quit": "Thoát"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Tin nhắn:",
+    "selection": "Đã chọn:",
+    "screen": "Trên màn hình:",
+    "showAll": "Hiện toàn bộ",
+    "showLess": "Hiện một dòng",
+    "copyOriginal": "Sao chép bản gốc",
+    "copyTranslation": "Sao chép bản dịch",
+    "copyMine": "Sao chép nội dung của bạn",
+    "settings": "Cài đặt",
+    "close": "Đóng",
+    "openSettings": "Mở cài đặt",
+    "working": {
+      "theirs": "Đang dịch tin nhắn này…",
+      "mine": "Đang dịch nội dung của bạn…",
+      "undo": "Đang trả lại nội dung của bạn…"
+    },
+    "fromTo": "Từ {from} sang {to}",
+    "alreadyIn": "Đây đã là {language} rồi",
+    "nowIn": "Đã dịch sang {language}",
+    "unknown": "Không rõ",
+    "change": "Đổi ngôn ngữ",
+    "changeFrom": "Từ {language}. Đổi ngôn ngữ",
+    "changeTo": "Sang {language}. Đổi ngôn ngữ",
+    "changeAlready": "Đây đã là {language} rồi. Đổi ngôn ngữ",
+    "changeNow": "Đã dịch sang {language}. Đổi ngôn ngữ",
+    "more": "Xem thêm",
+    "undo": {
+      "twice": "Nhấn đúp {keys} để hoàn tác",
+      "hold": "Giữ {keys} để hoàn tác",
+      "once": "Nhấn {keys} để hoàn tác"
+    },
+    "aboutScreen": "Về nội dung đọc từ màn hình",
+    "screenSelect": "Ứng dụng này không chia sẻ nội dung, nên WordTaxi đã đọc từ ảnh chụp màn hình. Có thể có chữ bị sai. Để có nội dung chính xác, hãy chọn nội dung đó trước rồi dịch.",
+    "screenAdd": "Ứng dụng này không chia sẻ nội dung, nên WordTaxi đã đọc từ ảnh chụp màn hình. Có thể có chữ bị sai. Để có nội dung chính xác, hãy thêm ứng dụng này vào “{worksIn}” trong phần cài đặt. Sau đó bạn có thể chọn nội dung trước khi dịch.",
+    "reply": "Trả lời",
+    "writeReply": "Viết câu trả lời và sao chép",
+    "writeAnother": "Viết câu trả lời khác và sao chép",
+    "writingReply": "Đang viết câu trả lời…",
+    "replyCopied": "Đã sao chép câu trả lời.",
+    "paste": "Dán bằng {keys}",
+    "whichLanguage": "Dùng ngôn ngữ nào cho {chat}?",
+    "askedOnce": "Mỗi đoạn chat chỉ hỏi một lần. Bạn có thể đổi sau.",
+    "askedForAll": "Áp dụng cho mọi đoạn chat trong {chat}. Bạn có thể đổi sau."
+  },
+  "offers": {
+    "notChanged": "Nội dung của bạn vẫn giữ nguyên.",
+    "notPutBack": "Chưa trả lại được nội dung gốc của bạn.",
+    "check": "Kiểm tra ô nhập tin nhắn trước khi gửi.",
+    "why": {
+      "changed": "Có gì đó đã thay đổi trong lúc chờ.",
+      "rich": "Trong đó có lượt nhắc tên, emoji hoặc mã sẽ bị hỏng nếu thay.",
+      "lost": "Bản dịch đã làm đổi liên kết hoặc mất emoji.",
+      "clipboard": "Việc này cần bảng nhớ tạm, nhưng nó đang bận hoặc chứa thứ không thể khôi phục.",
+      "fixed": "Ứng dụng này không nhận nội dung mới.",
+      "unsure": "Ứng dụng không cho biết WordTaxi đã gõ gì. Đây là nội dung gốc của bạn:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Đã có lỗi xảy ra."
+    },
+    "nothing": {
+      "what": "Trỏ chuột vào một tin nhắn, hoặc gõ tin nhắn của bạn trước."
+    },
+    "nomessage": {
+      "what": "Trỏ chuột vào một tin nhắn rồi thử lại."
+    },
+    "notext": {
+      "what": "Tin nhắn này không có chữ."
+    },
+    "notextbox": {
+      "what": "Nhấp vào ô nhập tin nhắn trước."
+    },
+    "notlisted": {
+      "what": "Ứng dụng này ẩn nội dung bạn gõ.",
+      "todo": "Thêm nó vào “{worksIn}” trong phần cài đặt trước."
+    },
+    "nothingcopied": {
+      "what": "Nhấp vào tin nhắn bạn đang gõ rồi thử lại."
+    },
+    "clipboard": {
+      "what": "WordTaxi hiện không dùng được bảng nhớ tạm.",
+      "todo": "Sao chép thứ khác rồi thử lại."
+    },
+    "nodraft": {
+      "what": "Gõ tin nhắn của bạn trước."
+    },
+    "composing": {
+      "what": "Gõ xong từ đang gõ dở trước."
+    },
+    "long": {
+      "what": "Nội dung này quá dài để dịch."
+    },
+    "copy": {
+      "what": "Không sao chép được."
+    },
+    "engine": {
+      "what": "WordTaxi chưa có trình dịch.",
+      "todo": "Chọn một trình dịch trước."
+    },
+    "nokey": {
+      "what": "Chưa có khóa API.",
+      "todo": "Thêm khóa trước."
+    },
+    "key": {
+      "what": "Khóa API không được chấp nhận.",
+      "todo": "Kiểm tra xem khóa có đầy đủ và còn dùng được không."
+    },
+    "credit": {
+      "what": "Tài khoản của bạn ở dịch vụ này đã hết số dư.",
+      "todo": "Nạp thêm ở đó, hoặc đổi trình dịch."
+    },
+    "limit": {
+      "what": "Quá nhiều yêu cầu.",
+      "todo": "Chờ một lát."
+    },
+    "model": {
+      "what": "Mô hình này không dùng được.",
+      "todo": "Chọn mô hình khác."
+    },
+    "down": {
+      "what": "Dịch vụ đang gặp sự cố.",
+      "todo": "Thử lại."
+    },
+    "offline": {
+      "what": "Không kết nối được với dịch vụ.",
+      "todo": "Kiểm tra kết nối mạng."
+    },
+    "timeout": {
+      "what": "Mất quá nhiều thời gian.",
+      "todo": "Thử lại."
+    },
+    "refused": {
+      "what": "Mô hình từ chối dịch nội dung này."
+    },
+    "empty": {
+      "what": "Mô hình không trả về gì.",
+      "todo": "Thử lại."
+    },
+    "noreply": {
+      "what": "Mô hình trên PC này chỉ có thể dịch."
+    },
+    "cut": {
+      "what": "Bản dịch bị cắt giữa chừng.",
+      "todo": "Thử lại."
+    },
+    "signin": {
+      "what": "Phiên đăng nhập ChatGPT của bạn đã hết hạn.",
+      "todo": "Đăng nhập lại."
+    },
+    "turneddown": {
+      "what": "OpenAI đã từ chối lần đăng nhập này.",
+      "todo": "Nếu bạn dùng tài khoản khác với lần trước, hãy chọn “{another}” trước."
+    },
+    "rejected": {
+      "what": "OpenAI không chấp nhận đăng nhập của bạn.",
+      "todo": "Đăng nhập lại."
+    },
+    "declined": {
+      "what": "WordTaxi chưa được phép dùng gói ChatGPT của bạn.",
+      "todo": "Đăng nhập lại và cho phép."
+    },
+    "otheraccount": {
+      "what": "Bạn đã đăng nhập bằng tài khoản khác với tài khoản được chọn ở đây.",
+      "todo": "Chọn “{another}” rồi thử lại."
+    },
+    "plan": {
+      "what": "Không dùng được tài khoản ChatGPT này ở đây.",
+      "todo": "OpenAI chỉ cho phép gói Plus và Pro."
+    },
+    "blocked": {
+      "what": "OpenAI không cho phép yêu cầu này."
+    },
+    "planlimit": {
+      "what": "Bạn đã chạm một giới hạn của gói ChatGPT.",
+      "todo": "Xem mức sử dụng, hoặc đổi trình dịch."
+    },
+    "notrevoked": {
+      "what": "Bạn đã đăng xuất ở đây, nhưng không báo được cho OpenAI.",
+      "todo": "Bạn cũng có thể ngắt kết nối WordTaxi trong cài đặt của ChatGPT."
+    },
+    "browser": {
+      "what": "Không mở được trình duyệt."
+    },
+    "download": {
+      "what": "Mô hình chưa có trên PC này.",
+      "todo": "Tải về trước."
+    },
+    "disk": {
+      "what": "Không thiết lập được mô hình."
+    },
+    "shortcut": {
+      "what": "Dùng chữ cái hoặc chữ số kèm Ctrl hoặc Alt, hoặc một phím F."
+    },
+    "onlyalone": {
+      "what": "Riêng phím này đã là một phần của các phím tắt khác.",
+      "todo": "Chọn một phím F, hoặc chữ cái kèm Ctrl hoặc Alt."
+    },
+    "typing": {
+      "what": "Phím này dùng để gõ chữ.",
+      "todo": "Nhấn kèm Ctrl hoặc Alt, hoặc chọn một phím F."
+    },
+    "editing": {
+      "what": "Bạn cần các phím này để sao chép và chỉnh sửa.",
+      "todo": "Chọn phím khác."
+    },
+    "altgr": {
+      "what": "Trên nhiều bàn phím, Ctrl kèm Alt dùng để gõ ký tự đặc biệt.",
+      "todo": "Chọn phím khác."
+    },
+    "altalone": {
+      "what": "Alt dùng để mở menu.",
+      "todo": "Dùng Ctrl hoặc Shift, hoặc nhấn kèm một phím khác."
+    },
+    "closes": {
+      "what": "Các phím này đóng cửa sổ.",
+      "todo": "Chọn phím khác."
+    },
+    "winkey": {
+      "what": "Phím Windows dành riêng cho Windows.",
+      "todo": "Chọn phím khác."
+    },
+    "f12": {
+      "what": "Windows giữ F12 cho riêng mình.",
+      "todo": "Chọn phím khác."
+    },
+    "clash": {
+      "what": "Lần nhấn đầu tiên sẽ kích hoạt luôn thao tác kia."
+    },
+    "save": {
+      "what": "Không lưu được."
+    },
+    "startup": {
+      "what": "Windows không cho phép việc này."
+    }
+  },
+  "status": {
+    "ready": "Sẵn sàng trong {apps}",
+    "readyMany": {
+      "other": "Sẵn sàng trong {count} ứng dụng"
+    },
+    "readyEverywhere": "Sẵn sàng trong mọi ứng dụng",
+    "cannot": "Hiện không dịch được",
+    "noApps": "Thêm ứng dụng bên dưới để bắt đầu",
+    "badShortcut": "Có phím tắt không hoạt động"
+  },
+  "problem": {
+    "title": "Sự cố",
+    "tryAgain": "Thử lại",
+    "stillThere": "Đã thử lại. Vẫn không được.",
+    "addKey": "Thêm khóa",
+    "newKey": "Nhập khóa mới",
+    "pickModel": "Chọn mô hình khác",
+    "details": "Chi tiết"
+  },
+  "shortcuts": {
+    "title": "Phím tắt",
+    "read": {
+      "title": "Đọc tin nhắn",
+      "hint": "Trỏ chuột vào tin nhắn trước."
+    },
+    "write": {
+      "title": "Dịch nội dung bạn gõ",
+      "hint": "Làm lại lần nữa để hoàn tác. Bạn tự nhấn Enter để gửi."
+    },
+    "way": {
+      "twice": "Nhấn đúp",
+      "hold": "Giữ",
+      "once": "Nhấn 1 lần"
+    },
+    "press": {
+      "twice": "Nhấn đúp Ctrl hoặc Shift, hoặc nhấn phím khác. Esc để hủy.",
+      "hold": "Giữ Ctrl hoặc Shift, hoặc nhấn phím khác. Esc để hủy.",
+      "once": "Nhấn các phím bạn muốn, hoặc Esc để hủy."
+    },
+    "change": "Đổi {keys} cho “{job}”",
+    "cancel": "Hủy",
+    "taken": "Chương trình khác đang dùng các phím này. Hãy đổi phím.",
+    "tooSoon": {
+      "twice": "Mới nhấn một lần là đã chạy, trước khi bạn kịp nhấn đúp cho “{job}”.",
+      "hold": "Mới nhấn một lần là đã chạy, trước khi bạn kịp giữ phím cho “{job}”."
+    },
+    "alreadyOnce": "“{job}” vốn đã chạy khi nhấn các phím này một lần.",
+    "pickOthers": "Chọn phím khác",
+    "instead": {
+      "twice": "Chuyển “{job}” sang nhấn đúp",
+      "hold": "Chuyển “{job}” sang giữ phím"
+    },
+    "same": "Dùng chung cho cả hai: đọc nếu bạn vừa di chuột, dịch nếu bạn vừa gõ.",
+    "reset": "Đặt lại",
+    "button": "Nút: {name}."
+  },
+  "sample": {
+    "open": "Thử tại đây",
+    "close": "Đóng đoạn chat mẫu",
+    "title": "Đoạn chat mẫu",
+    "theirs": "8h chơi game không?",
+    "mine": "ok, hẹn 8h nhé",
+    "yourReply": "Câu trả lời của bạn",
+    "start": "Trỏ chuột vào tin nhắn hoặc gõ vào câu trả lời của bạn. Sau đó dùng phím tắt.",
+    "pointFirst": "Phím tắt hoạt động rồi. Giờ hãy trỏ chuột vào tin nhắn trước.",
+    "reads": "Đã đọc tin nhắn: “{text}”",
+    "typeFirst": "Phím tắt hoạt động rồi. Giờ hãy gõ gì đó trước.",
+    "swaps": "Phím tắt hoạt động rồi. Khi chat, nội dung bạn gõ sẽ được thay bằng bản dịch.",
+    "translates": "Đã dịch nội dung bạn gõ.",
+    "back": "Đã trả lại nội dung gốc của bạn."
+  },
+  "settings": {
+    "language": "Ngôn ngữ của bạn",
+    "automatic": "Tự động ({language})",
+    "languageHint": "Tin nhắn được dịch sang ngôn ngữ này, và WordTaxi cũng dùng nó.",
+    "translator": "Trình dịch",
+    "change": "Đổi",
+    "changeTranslator": "Đổi trình dịch",
+    "freeAndPrivate": "Miễn phí và riêng tư",
+    "text": "Nội dung của bạn",
+    "replace": "Thay bằng bản dịch",
+    "keepBoth": "Giữ lại và thêm bản dịch bên dưới",
+    "worksIn": "Dùng trong",
+    "addApp": "Thêm ứng dụng",
+    "pickApp": "Chọn ứng dụng",
+    "apps": "Ứng dụng",
+    "openNow": "Đang mở",
+    "notOpen": "Chưa mở",
+    "removeApp": "Bỏ {app}",
+    "appsHint": "Hoạt động tốt nhất trong Discord. Trong các ứng dụng ẩn nội dung với Windows, như Gajim, WordTaxi sẽ dùng bảng nhớ tạm của bạn trong chốc lát.",
+    "everywhere": "Cả trong mọi ứng dụng khác, nhưng chỉ có phím tắt",
+    "everywhereHint": "Khi đó WordTaxi sẽ chờ phím tắt của bạn trong mọi ứng dụng không mở toàn màn hình. Ở đó không có taxi. Để dịch nội dung bạn gõ trong ứng dụng ẩn nội dung, hãy thêm ứng dụng đó ở trên.",
+    "taxi": "Taxi",
+    "showTaxi": "Hiện taxi bên cạnh nội dung sẽ được dịch",
+    "taxiHint": "Nhấp vào taxi để dịch nếu bạn quên phím tắt. Bên cạnh tin nhắn, taxi chỉ hiện trong Discord. Trong các ứng dụng ẩn nội dung, như Gajim, taxi không bao giờ hiện.",
+    "startup": "Khởi động",
+    "startWithWindows": "Khởi động cùng Windows",
+    "startupHint": "Khi đó WordTaxi sẽ chờ sẵn trong nền, với biểu tượng bên cạnh đồng hồ.",
+    "terms": "Điều khoản và quyền riêng tư"
+  },
+  "setup": {
+    "title": "Thiết lập WordTaxi",
+    "how": {
+      "twice": "WordTaxi dịch đoạn chat khi bạn nhấn đúp {keys}.",
+      "hold": "WordTaxi dịch đoạn chat khi bạn giữ {keys}.",
+      "once": "WordTaxi dịch đoạn chat khi bạn nhấn {keys}.",
+      "own": "WordTaxi dịch đoạn chat bằng phím tắt riêng của bạn."
+    },
+    "whichLanguage": "Bạn muốn đọc bằng ngôn ngữ nào?",
+    "chooseTranslator": "Chọn trình dịch",
+    "promise": "WordTaxi chỉ đọc tin nhắn khi bạn yêu cầu, và không bao giờ gửi tin nhắn thay bạn."
+  },
+  "translators": {
+    "title": "Đổi trình dịch",
+    "back": "Quay lại",
+    "staysInUse": "Vẫn dùng {name} cho đến khi trình dịch khác hoạt động.",
+    "chooseOrFix": "Chọn trình dịch khác, hoặc sửa trình dịch đang dùng.",
+    "inUse": "Đang dùng",
+    "use": "Dùng {name}",
+    "test": "Kiểm tra",
+    "testing": "Đang kiểm tra {name}…",
+    "works": "Hoạt động tốt: “{text}” trong {time}",
+    "nowUses": "Sẵn sàng. Giờ WordTaxi dùng {name}.",
+    "model": "Mô hình",
+    "cancel": "Hủy"
+  },
+  "chatgpt": {
+    "needs": "Cần gói Plus hoặc Pro",
+    "yourPlan": "Gói của bạn",
+    "yourPlanOf": "Gói của bạn, {account}",
+    "note": "Dịch tiếng lóng tốt. Tính vào mức sử dụng của gói. Tin nhắn của bạn được gửi đến OpenAI.",
+    "usingPlan": "Đang dùng gói ChatGPT",
+    "signIn": "Tiếp tục với ChatGPT",
+    "signOut": "Đăng xuất",
+    "signingIn": "Hoàn tất đăng nhập trong trình duyệt…",
+    "signingOut": "Đang đăng xuất…",
+    "account": "Tài khoản",
+    "accountLabel": "Tài khoản ChatGPT",
+    "another": "Tài khoản khác",
+    "usedBefore": "Tài khoản bạn đã dùng trước đây",
+    "manageUsage": "Quản lý mức sử dụng",
+    "noticeTitle": "Bạn đang dùng gói ChatGPT của mình",
+    "notice": "Các bản dịch được tính vào mức sử dụng của gói. Bạn có thể xem và giới hạn mức này trong cài đặt của ChatGPT.",
+    "gotIt": "Đã hiểu"
+  },
+  "local": {
+    "name": "PC này",
+    "free": "Miễn phí, không cần tài khoản",
+    "note": "Dịch tiếng lóng kém hơn. Tin nhắn của bạn ở lại trên PC này. Cần {memory} bộ nhớ.",
+    "download": "Tải về ({size})",
+    "progress": "Tải về",
+    "downloading": "Đang tải về. Bạn có thể đóng cửa sổ này.",
+    "starting": "Đang khởi động lần đầu…"
+  },
+  "key": {
+    "name": "Khóa API",
+    "pay": "Dùng bao nhiêu trả bấy nhiêu",
+    "about": "Dành cho DeepSeek, Claude hoặc OpenCode. Tin nhắn của bạn được gửi đến dịch vụ bạn chọn.",
+    "deepseek": "Bạn trả tiền cho DeepSeek theo mức dùng.",
+    "claude": "Bạn trả tiền cho Anthropic theo mức dùng. Anthropic không cho ứng dụng khác dùng gói đăng ký Claude.",
+    "opencode": "Dùng số dư OpenCode của bạn. Gói đăng ký Go và các mô hình miễn phí của OpenCode không dùng được ở đây.",
+    "show": "Hiện",
+    "enter": "Nhập khóa",
+    "service": "Dịch vụ",
+    "yours": "Khóa {name} của bạn",
+    "field": "Khóa API {name}",
+    "paste": "Dán vào đây",
+    "get": "Lấy khóa",
+    "save": "Lưu",
+    "replace": "Thay khóa",
+    "remove": "Xóa khóa"
+  }
+}

@@ -1,0 +1,421 @@
+{
+  "tray": {
+    "settings": "设置",
+    "quit": "退出"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "消息：",
+    "selection": "所选文字：",
+    "screen": "屏幕文字：",
+    "showAll": "显示全文",
+    "showLess": "只显示一行",
+    "copyOriginal": "复制原文",
+    "copyTranslation": "复制译文",
+    "copyMine": "复制你的文字",
+    "settings": "设置",
+    "close": "关闭",
+    "openSettings": "打开设置",
+    "working": {
+      "theirs": "正在翻译这条消息…",
+      "mine": "正在翻译你的文字…",
+      "undo": "正在恢复你的文字…"
+    },
+    "fromTo": "从{from}译为{to}",
+    "alreadyIn": "本来就是{language}",
+    "nowIn": "已译为{language}",
+    "unknown": "未知语言",
+    "change": "更改语言",
+    "changeFrom": "原文是{language}。更改语言",
+    "changeTo": "译为{language}。更改语言",
+    "changeAlready": "本来就是{language}。更改语言",
+    "changeNow": "已译为{language}。更改语言",
+    "more": "更多",
+    "undo": {
+      "twice": "连按两下 {keys} 撤销",
+      "hold": "按住 {keys} 撤销",
+      "once": "按 {keys} 撤销"
+    },
+    "aboutScreen": "关于从屏幕识别的文字",
+    "screenSelect": "这个应用没有提供文字，所以 WordTaxi 是从屏幕截图中识别的，个别字可能有误。想要准确的文字，就先选中它，再翻译。",
+    "screenAdd": "这个应用没有提供文字，所以 WordTaxi 是从屏幕截图中识别的，个别字可能有误。想要准确的文字，就在设置里把这个应用加到“{worksIn}”，之后就能先选中文字了。",
+    "reply": "回复",
+    "writeReply": "写一条回复并复制",
+    "writeAnother": "另写一条回复并复制",
+    "writingReply": "正在写回复…",
+    "replyCopied": "回复已复制。",
+    "paste": "按 {keys} 粘贴",
+    "whichLanguage": "“{chat}”用哪种语言？",
+    "askedOnce": "每个聊天只问一次，之后可以更改。",
+    "askedForAll": "适用于“{chat}”里的所有聊天，之后可以更改。"
+  },
+  "offers": {
+    "notChanged": "你的文字保持原样。",
+    "notPutBack": "你自己的文字没能恢复。",
+    "check": "发送前先检查一下输入框。",
+    "why": {
+      "changed": "中途有内容发生了变化。",
+      "rich": "里面有 @提及、表情或代码，替换会弄坏它们。",
+      "lost": "译文改动了链接，或漏掉了表情。",
+      "clipboard": "这要用到剪贴板，但它正被占用，或者里面的内容用完后无法恢复。",
+      "fixed": "这个应用没有接受新的文字。",
+      "unsure": "里面的内容和 WordTaxi 输入的不一样。这是你自己的文字："
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "出了点问题。"
+    },
+    "nothing": {
+      "what": "把鼠标移到一条消息上，或先输入你自己的消息。"
+    },
+    "nomessage": {
+      "what": "把鼠标移到一条消息上，再试一次。"
+    },
+    "notext": {
+      "what": "这条消息里没有文字。"
+    },
+    "notextbox": {
+      "what": "先点一下聊天的输入框。"
+    },
+    "notlisted": {
+      "what": "这个应用隐藏了你输入的内容。",
+      "todo": "先在设置里把它加到“{worksIn}”。"
+    },
+    "nothingcopied": {
+      "what": "点一下你正在输入的消息，再试一次。"
+    },
+    "clipboard": {
+      "what": "WordTaxi 现在用不了你的剪贴板。",
+      "todo": "先复制点别的内容，再试一次。"
+    },
+    "nodraft": {
+      "what": "先输入你的消息。"
+    },
+    "composing": {
+      "what": "先把输入法里正在打的字选好。"
+    },
+    "long": {
+      "what": "内容太长，无法翻译。"
+    },
+    "copy": {
+      "what": "复制失败。"
+    },
+    "engine": {
+      "what": "WordTaxi 还没有翻译服务。",
+      "todo": "先选择一个。"
+    },
+    "nokey": {
+      "what": "缺少 API 密钥。",
+      "todo": "先添加密钥。"
+    },
+    "key": {
+      "what": "API 密钥没有通过验证。",
+      "todo": "检查它是否完整、是否仍然有效。"
+    },
+    "credit": {
+      "what": "你在这个服务的账户余额用完了。",
+      "todo": "去那里充值，或更换翻译服务。"
+    },
+    "limit": {
+      "what": "请求太多了。",
+      "todo": "稍等一会儿。"
+    },
+    "model": {
+      "what": "这个模型不可用。",
+      "todo": "换一个模型。"
+    },
+    "down": {
+      "what": "服务现在出了问题。",
+      "todo": "再试一次。"
+    },
+    "offline": {
+      "what": "连不上服务。",
+      "todo": "检查你的网络连接。"
+    },
+    "timeout": {
+      "what": "等待时间太长了。",
+      "todo": "再试一次。"
+    },
+    "refused": {
+      "what": "模型拒绝翻译这段内容。"
+    },
+    "empty": {
+      "what": "模型没有返回任何内容。",
+      "todo": "再试一次。"
+    },
+    "noreply": {
+      "what": "这台电脑上的模型只能翻译。"
+    },
+    "cut": {
+      "what": "译文不完整，中途断了。",
+      "todo": "再试一次。"
+    },
+    "signin": {
+      "what": "你的 ChatGPT 登录已失效。",
+      "todo": "重新登录。"
+    },
+    "turneddown": {
+      "what": "OpenAI 拒绝了这次登录。",
+      "todo": "如果你用的账户和上次不同，先选择“{another}”。"
+    },
+    "rejected": {
+      "what": "OpenAI 没有接受你的登录。",
+      "todo": "重新登录。"
+    },
+    "declined": {
+      "what": "WordTaxi 还没有获准使用你的 ChatGPT 套餐。",
+      "todo": "重新登录并允许使用。"
+    },
+    "otheraccount": {
+      "what": "你登录的账户和这里选择的不一样。",
+      "todo": "选择“{another}”，再试一次。"
+    },
+    "plan": {
+      "what": "这个 ChatGPT 账户不能在这里使用。",
+      "todo": "OpenAI 只允许 Plus 和 Pro 套餐。"
+    },
+    "blocked": {
+      "what": "OpenAI 没有允许这次请求。"
+    },
+    "planlimit": {
+      "what": "你的 ChatGPT 套餐已达到用量上限。",
+      "todo": "查看用量，或更换翻译服务。"
+    },
+    "notrevoked": {
+      "what": "你已在这里退出登录，但没能通知 OpenAI。",
+      "todo": "你也可以在 ChatGPT 的设置里断开与 WordTaxi 的连接。"
+    },
+    "browser": {
+      "what": "无法打开你的浏览器。"
+    },
+    "download": {
+      "what": "这台电脑上还没有这个模型。",
+      "todo": "先下载它。"
+    },
+    "disk": {
+      "what": "模型安装失败。"
+    },
+    "shortcut": {
+      "what": "用字母或数字加 Ctrl 或 Alt，或用功能键（如 F2）。"
+    },
+    "onlyalone": {
+      "what": "其他快捷键也要用到这个键，不能单独按它。",
+      "todo": "用功能键（如 F2），或字母加 Ctrl 或 Alt。"
+    },
+    "typing": {
+      "what": "这个键是用来打字的。",
+      "todo": "和 Ctrl 或 Alt 一起按，或用功能键（如 F2）。"
+    },
+    "editing": {
+      "what": "这些键要用来复制和编辑。",
+      "todo": "换成别的键。"
+    },
+    "altgr": {
+      "what": "在许多键盘上，Ctrl 加 Alt 是用来输入特殊字符的。",
+      "todo": "换成别的键。"
+    },
+    "altalone": {
+      "what": "Alt 会打开菜单。",
+      "todo": "改用 Ctrl 或 Shift，或和另一个键一起按。"
+    },
+    "closes": {
+      "what": "这些键会关闭窗口。",
+      "todo": "换成别的键。"
+    },
+    "winkey": {
+      "what": "Windows 键是 Windows 专用的。",
+      "todo": "换成别的键。"
+    },
+    "f12": {
+      "what": "F12 被 Windows 保留了。",
+      "todo": "换成别的键。"
+    },
+    "clash": {
+      "what": "才按第一下，就会触发另一个操作。"
+    },
+    "save": {
+      "what": "保存失败。"
+    },
+    "startup": {
+      "what": "Windows 不允许这样做。"
+    }
+  },
+  "status": {
+    "ready": "已就绪：{apps}",
+    "readyMany": {
+      "other": "已在 {count} 个应用中就绪"
+    },
+    "readyEverywhere": "已在所有应用中就绪",
+    "cannot": "现在无法翻译",
+    "noApps": "在下方添加应用即可开始",
+    "badShortcut": "有快捷键不起作用"
+  },
+  "problem": {
+    "title": "问题",
+    "tryAgain": "重试",
+    "stillThere": "已重试，还是不行。",
+    "addKey": "添加密钥",
+    "newKey": "输入新密钥",
+    "pickModel": "换一个模型",
+    "details": "详细信息"
+  },
+  "shortcuts": {
+    "title": "快捷键",
+    "read": {
+      "title": "阅读消息",
+      "hint": "先把鼠标移到消息上。"
+    },
+    "write": {
+      "title": "翻译你输入的内容",
+      "hint": "再操作一次即可撤销。发送时由你自己按 Enter。"
+    },
+    "way": {
+      "twice": "连按两下",
+      "hold": "按住",
+      "once": "按一下"
+    },
+    "press": {
+      "twice": "连按两下 Ctrl 或 Shift，或按其他键。按 Esc 取消。",
+      "hold": "按住 Ctrl 或 Shift，或按其他键。按 Esc 取消。",
+      "once": "按下要用的键，或按 Esc 取消。"
+    },
+    "change": "更改“{job}”的快捷键 {keys}",
+    "cancel": "取消",
+    "taken": "其他程序正在使用这些键。换成别的键。",
+    "tooSoon": {
+      "twice": "按一下就会触发，来不及为“{job}”连按两下。",
+      "hold": "按一下就会触发，来不及为“{job}”按住。"
+    },
+    "alreadyOnce": "这些键按一下就会触发“{job}”。",
+    "pickOthers": "换成别的键",
+    "instead": {
+      "twice": "将“{job}”改为连按两下",
+      "hold": "将“{job}”改为按住"
+    },
+    "same": "两者用同一个快捷键：刚动过鼠标就阅读消息，刚打过字就翻译你的文字。",
+    "reset": "恢复默认",
+    "button": "按钮：{name}。"
+  },
+  "sample": {
+    "open": "在这里试试",
+    "close": "关闭示例聊天",
+    "title": "示例聊天",
+    "theirs": "8点一起玩吗？",
+    "mine": "行，8点见",
+    "yourReply": "你的回复",
+    "start": "把鼠标移到消息上，或输入你的回复，然后使用快捷键。",
+    "pointFirst": "快捷键没问题。现在先把鼠标移到消息上。",
+    "reads": "这样就能看懂消息：“{text}”",
+    "typeFirst": "快捷键没问题。现在先输入点内容。",
+    "swaps": "快捷键没问题。在聊天中，它会把你的文字换成译文。",
+    "translates": "这样就能翻译你输入的内容。",
+    "back": "这样就能换回你自己的文字。"
+  },
+  "settings": {
+    "language": "你的语言",
+    "automatic": "自动（{language}）",
+    "languageHint": "消息会翻译成这种语言，WordTaxi 也用它显示。",
+    "translator": "翻译服务",
+    "change": "更换",
+    "changeTranslator": "更换翻译服务",
+    "freeAndPrivate": "免费且私密",
+    "text": "你的文字",
+    "replace": "替换为译文",
+    "keepBoth": "保留原文，在下方加上译文",
+    "worksIn": "启用的应用",
+    "addApp": "添加应用",
+    "pickApp": "选择应用",
+    "apps": "应用",
+    "openNow": "已打开",
+    "notOpen": "未打开",
+    "removeApp": "移除“{app}”",
+    "appsHint": "在 Discord 中效果最好。有些应用（如 Gajim）不让 Windows 读取文字，这时 WordTaxi 会短暂使用你的剪贴板。",
+    "everywhere": "在其他所有应用中也能用，但仅限快捷键",
+    "everywhereHint": "WordTaxi 会在所有非全屏的应用中留意你的快捷键，那里不会显示出租车。如果某个应用隐藏了文字，要翻译你在里面输入的内容，就把它添加到上面。",
+    "taxi": "出租车",
+    "showTaxi": "在要翻译的内容旁显示出租车",
+    "taxiHint": "忘了快捷键时，点它就能翻译。只有在 Discord 中，它才会出现在消息旁。在隐藏文字的应用（如 Gajim）中，它不会出现。",
+    "startup": "开机启动",
+    "startWithWindows": "随 Windows 启动",
+    "startupHint": "WordTaxi 会在后台待命，图标显示在时钟旁。",
+    "terms": "条款与隐私"
+  },
+  "setup": {
+    "title": "设置 WordTaxi",
+    "how": {
+      "twice": "连按两下 {keys}，就能翻译聊天内容。",
+      "hold": "按住 {keys}，就能翻译聊天内容。",
+      "once": "按一下 {keys}，就能翻译聊天内容。",
+      "own": "用你自己的快捷键，就能翻译聊天内容。"
+    },
+    "whichLanguage": "你想用哪种语言看消息？",
+    "chooseTranslator": "选择翻译服务",
+    "promise": "只有在你需要时，WordTaxi 才会读取消息。它绝不会替你发送消息。"
+  },
+  "translators": {
+    "title": "更换翻译服务",
+    "back": "返回",
+    "staysInUse": "在换成另一个可用的之前，会继续使用“{name}”。",
+    "chooseOrFix": "换一个，或修复正在使用的这个。",
+    "inUse": "使用中",
+    "use": "使用“{name}”",
+    "test": "测试",
+    "testing": "正在测试“{name}”…",
+    "works": "可以使用：“{text}”，用时 {time}",
+    "nowUses": "准备好了。WordTaxi 现在使用“{name}”。",
+    "model": "模型",
+    "cancel": "取消"
+  },
+  "chatgpt": {
+    "needs": "需要 Plus 或 Pro 套餐",
+    "yourPlan": "你的套餐",
+    "yourPlanOf": "你的套餐：{account}",
+    "note": "擅长俚语。用量算在你的套餐里。你的消息会发送给 OpenAI。",
+    "usingPlan": "使用 ChatGPT 套餐",
+    "signIn": "使用 ChatGPT 继续",
+    "signOut": "退出登录",
+    "signingIn": "在浏览器中完成登录…",
+    "signingOut": "正在退出登录…",
+    "account": "账户",
+    "accountLabel": "ChatGPT 账户",
+    "another": "其他账户",
+    "usedBefore": "你之前用过的账户",
+    "manageUsage": "管理用量",
+    "noticeTitle": "你正在使用自己的 ChatGPT 套餐",
+    "notice": "翻译的用量算在你的套餐里。你可以在 ChatGPT 的设置里查看和限制。",
+    "gotIt": "知道了"
+  },
+  "local": {
+    "name": "这台电脑",
+    "free": "免费，无需账户",
+    "note": "不太擅长俚语。你的消息只留在这台电脑上。需要 {memory} 内存。",
+    "download": "下载（{size}）",
+    "progress": "下载进度",
+    "downloading": "正在下载。你可以关闭这个窗口。",
+    "starting": "正在首次启动…"
+  },
+  "key": {
+    "name": "API 密钥",
+    "pay": "用多少付多少",
+    "about": "适用于 DeepSeek、Claude 或 OpenCode。你的消息会发送给你选择的服务。",
+    "deepseek": "按用量向 DeepSeek 付费。",
+    "claude": "按用量向 Anthropic 付费。它不允许其他应用使用 Claude 订阅。",
+    "opencode": "使用你的 OpenCode 余额。Go 订阅和 OpenCode 的免费模型在这里用不了。",
+    "show": "显示",
+    "enter": "输入密钥",
+    "service": "服务",
+    "yours": "你的 {name} 密钥",
+    "field": "{name} API 密钥",
+    "paste": "粘贴到这里",
+    "get": "获取密钥",
+    "save": "保存",
+    "replace": "更换密钥",
+    "remove": "移除密钥"
+  }
+}

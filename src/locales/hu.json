@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Beállítások",
+    "quit": "Kilépés"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Üzenet:",
+    "selection": "Kijelölve:",
+    "screen": "A képernyőn:",
+    "showAll": "A teljes szöveg",
+    "showLess": "Csak egy sor",
+    "copyOriginal": "Eredeti másolása",
+    "copyTranslation": "Fordítás másolása",
+    "copyMine": "Saját szöveg másolása",
+    "settings": "Beállítások",
+    "close": "Bezárás",
+    "openSettings": "Beállítások megnyitása",
+    "working": {
+      "theirs": "Az üzenet fordítása…",
+      "mine": "A szöveged fordítása…",
+      "undo": "A szöveged visszaállítása…"
+    },
+    "fromTo": "{from} → {to}",
+    "alreadyIn": "Ez már {language} nyelvű",
+    "nowIn": "Most {language} nyelvű",
+    "unknown": "Ismeretlen",
+    "change": "Nyelv módosítása",
+    "changeFrom": "Erről a nyelvről: {language}. Nyelv módosítása",
+    "changeTo": "Erre a nyelvre: {language}. Nyelv módosítása",
+    "changeAlready": "Ez már {language} nyelvű. Nyelv módosítása",
+    "changeNow": "Most {language} nyelvű. Nyelv módosítása",
+    "more": "Továbbiak",
+    "undo": {
+      "twice": "Visszavonás: {keys} kétszer",
+      "hold": "Visszavonás: {keys} nyomva tartva",
+      "once": "Visszavonás: {keys}"
+    },
+    "aboutScreen": "A képernyődről olvasott szövegről",
+    "screenSelect": "Ez az alkalmazás nem adta át a szöveget, ezért a WordTaxi a képernyőd képéről olvasta le. Lehet benne hibás betű. Ha a pontos szöveg kell, előbb jelöld ki, aztán fordítsd le.",
+    "screenAdd": "Ez az alkalmazás nem adta át a szöveget, ezért a WordTaxi a képernyőd képéről olvasta le. Lehet benne hibás betű. Ha a pontos szöveg kell, add hozzá ezt az alkalmazást az „{worksIn}” részhez a beállításokban. Utána előbb ki tudod jelölni a szöveget.",
+    "reply": "Válasz",
+    "writeReply": "Válasz írása és másolása",
+    "writeAnother": "Másik válasz írása és másolása",
+    "writingReply": "Válasz írása…",
+    "replyCopied": "Válasz másolva.",
+    "paste": "Beillesztés: {keys}",
+    "whichLanguage": "{chat}: melyik nyelven?",
+    "askedOnce": "Ezt csevegésenként csak egyszer kell megadnod. Később módosíthatod.",
+    "askedForAll": "Ez minden csevegésre vonatkozik itt: {chat}. Később módosíthatod."
+  },
+  "offers": {
+    "notChanged": "A szöveged nem változott.",
+    "notPutBack": "A saját szöveged nem került vissza.",
+    "check": "Küldés előtt nézd meg a szövegmezőt.",
+    "why": {
+      "changed": "Közben valami megváltozott.",
+      "rich": "Említés, emoji vagy kód van benne, ami elromlana.",
+      "lost": "A fordításban megváltozott egy link, vagy elveszett egy emoji.",
+      "clipboard": "Kell hozzá a vágólap, de az foglalt, vagy olyasmi van rajta, amit nem lehetne visszatenni.",
+      "fixed": "Ez az alkalmazás nem fogadta el az új szöveget.",
+      "unsure": "Az alkalmazás nem mutatja, mit írt be a WordTaxi. Ez a saját szöveged:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Valami nem sikerült."
+    },
+    "nothing": {
+      "what": "Mutass az egérrel egy üzenetre, vagy előbb írd be a sajátodat."
+    },
+    "nomessage": {
+      "what": "Mutass az egérrel egy üzenetre, aztán próbáld újra."
+    },
+    "notext": {
+      "what": "Ebben az üzenetben nincs szöveg."
+    },
+    "notextbox": {
+      "what": "Előbb kattints abba a mezőbe, ahová az üzenetedet írod."
+    },
+    "notlisted": {
+      "what": "Ez az alkalmazás elrejti, amit írsz.",
+      "todo": "Előbb add hozzá az „{worksIn}” részhez a beállításokban."
+    },
+    "nothingcopied": {
+      "what": "Kattints az üzenetbe, amelyet írsz, aztán próbáld újra."
+    },
+    "clipboard": {
+      "what": "A WordTaxi most nem tudja használni a vágólapodat.",
+      "todo": "Másolj ki valami mást, aztán próbáld újra."
+    },
+    "nodraft": {
+      "what": "Előbb írd be az üzenetedet."
+    },
+    "composing": {
+      "what": "Előbb fejezd be a szót, amelyet éppen írsz."
+    },
+    "long": {
+      "what": "Ez túl hosszú a fordításhoz."
+    },
+    "copy": {
+      "what": "Nem sikerült a másolás."
+    },
+    "engine": {
+      "what": "A WordTaxinak még nincs fordítója.",
+      "todo": "Előbb válassz egyet."
+    },
+    "nokey": {
+      "what": "Hiányzik az API-kulcs.",
+      "todo": "Előbb add hozzá."
+    },
+    "key": {
+      "what": "A szolgáltatás nem fogadta el az API-kulcsot.",
+      "todo": "Nézd meg, hogy hiánytalan-e, és működik-e még."
+    },
+    "credit": {
+      "what": "Elfogyott az egyenleged ennél a szolgáltatásnál.",
+      "todo": "Töltsd fel ott, vagy válts fordítót."
+    },
+    "limit": {
+      "what": "Túl sok kérés.",
+      "todo": "Várj egy kicsit."
+    },
+    "model": {
+      "what": "Ez a modell nem érhető el.",
+      "todo": "Válassz másikat."
+    },
+    "down": {
+      "what": "A szolgáltatásnál most hiba van.",
+      "todo": "Próbáld újra."
+    },
+    "offline": {
+      "what": "Nem sikerült elérni a szolgáltatást.",
+      "todo": "Ellenőrizd az internetkapcsolatodat."
+    },
+    "timeout": {
+      "what": "Túl sokáig tartott.",
+      "todo": "Próbáld újra."
+    },
+    "refused": {
+      "what": "A modell nem volt hajlandó ezt lefordítani."
+    },
+    "empty": {
+      "what": "A modell nem küldött vissza semmit.",
+      "todo": "Próbáld újra."
+    },
+    "noreply": {
+      "what": "Az ezen a gépen lévő modell csak fordítani tud."
+    },
+    "cut": {
+      "what": "A fordítás félbeszakadt.",
+      "todo": "Próbáld újra."
+    },
+    "signin": {
+      "what": "Lejárt a ChatGPT-bejelentkezésed.",
+      "todo": "Jelentkezz be újra."
+    },
+    "turneddown": {
+      "what": "Az OpenAI elutasította ezt a bejelentkezést.",
+      "todo": "Ha a múltkor más fiókot használtál, előbb válaszd ezt: „{another}”."
+    },
+    "rejected": {
+      "what": "Az OpenAI nem fogadta el a bejelentkezésedet.",
+      "todo": "Jelentkezz be újra."
+    },
+    "declined": {
+      "what": "A WordTaxi még nem használhatja a ChatGPT-csomagodat.",
+      "todo": "Jelentkezz be újra, és engedélyezd."
+    },
+    "otheraccount": {
+      "what": "Nem azzal a fiókkal jelentkeztél be, amelyik itt ki van választva.",
+      "todo": "Válaszd ezt: „{another}”, és próbáld újra."
+    },
+    "plan": {
+      "what": "Ez a ChatGPT-fiók itt nem használható.",
+      "todo": "Az OpenAI csak a Plus és a Pro csomagot engedi."
+    },
+    "blocked": {
+      "what": "Az OpenAI nem engedélyezte ezt a kérést."
+    },
+    "planlimit": {
+      "what": "Elérted a ChatGPT-csomagod egyik korlátját.",
+      "todo": "Nézd meg a használatodat, vagy válts fordítót."
+    },
+    "notrevoked": {
+      "what": "Itt kijelentkeztél, de az OpenAI-t nem sikerült értesíteni.",
+      "todo": "A WordTaxit a ChatGPT beállításaiban is leválaszthatod."
+    },
+    "browser": {
+      "what": "Nem sikerült megnyitni a böngésződet."
+    },
+    "download": {
+      "what": "A modell még nincs ezen a gépen.",
+      "todo": "Előbb töltsd le."
+    },
+    "disk": {
+      "what": "Nem sikerült telepíteni a modellt."
+    },
+    "shortcut": {
+      "what": "Használj betűt vagy számot a Ctrl vagy az Alt billentyűvel, vagy egy F-billentyűt."
+    },
+    "onlyalone": {
+      "what": "Ez a billentyű önmagában más gyorsbillentyűk része.",
+      "todo": "Válassz egy F-billentyűt, vagy egy betűt a Ctrl vagy az Alt billentyűvel."
+    },
+    "typing": {
+      "what": "Ez a billentyű az íráshoz kell.",
+      "todo": "Nyomd meg vele a Ctrl vagy az Alt billentyűt, vagy válassz egy F-billentyűt."
+    },
+    "editing": {
+      "what": "Ezek a billentyűk a másoláshoz és a szerkesztéshez kellenek.",
+      "todo": "Válassz más billentyűket."
+    },
+    "altgr": {
+      "what": "A Ctrl és az Alt együtt sok billentyűzeten különleges betűket ír.",
+      "todo": "Válassz más billentyűket."
+    },
+    "altalone": {
+      "what": "Az Alt menüket nyit meg.",
+      "todo": "Használd a Ctrl vagy a Shift billentyűt, vagy nyomj meg az Alttal egy másikat is."
+    },
+    "closes": {
+      "what": "Ezek a billentyűk bezárják az ablakot.",
+      "todo": "Válassz más billentyűket."
+    },
+    "winkey": {
+      "what": "A Windows billentyűt a Windows használja.",
+      "todo": "Válassz másikat."
+    },
+    "f12": {
+      "what": "Az F12 billentyűt a Windows magának tartja fenn.",
+      "todo": "Válassz másikat."
+    },
+    "clash": {
+      "what": "Már az első lenyomás a másik műveletet indítaná el."
+    },
+    "save": {
+      "what": "Nem sikerült a mentés."
+    },
+    "startup": {
+      "what": "A Windows ezt nem engedélyezte."
+    }
+  },
+  "status": {
+    "ready": "Készen áll: {apps}",
+    "readyMany": {
+      "one": "{count} alkalmazásban készen áll",
+      "other": "{count} alkalmazásban készen áll"
+    },
+    "readyEverywhere": "Minden alkalmazásban készen áll",
+    "cannot": "Most nem tud fordítani",
+    "noApps": "Kezdésként adj hozzá lent egy alkalmazást",
+    "badShortcut": "Az egyik gyorsbillentyű nem működik"
+  },
+  "problem": {
+    "title": "Probléma",
+    "tryAgain": "Újrapróbálás",
+    "stillThere": "Az újabb próba sem sikerült. Még mindig nem működik.",
+    "addKey": "Kulcs hozzáadása",
+    "newKey": "Új kulcs megadása",
+    "pickModel": "Másik modell választása",
+    "details": "Részletek"
+  },
+  "shortcuts": {
+    "title": "Gyorsbillentyűk",
+    "read": {
+      "title": "Üzenet elolvasása",
+      "hint": "Előbb mutass rá az egérrel."
+    },
+    "write": {
+      "title": "A beírt szöveg lefordítása",
+      "hint": "Ismételd meg a visszavonáshoz. Elküldeni neked kell, az Enterrel."
+    },
+    "way": {
+      "twice": "Két lenyomás",
+      "hold": "Nyomva tartás",
+      "once": "Egy lenyomás"
+    },
+    "press": {
+      "twice": "Nyomd meg kétszer a Ctrl vagy a Shift billentyűt, vagy nyomj meg más billentyűket. Esc: mégse.",
+      "hold": "Tartsd nyomva a Ctrl vagy a Shift billentyűt, vagy nyomj meg más billentyűket. Esc: mégse.",
+      "once": "Nyomd meg a billentyűket. Esc: mégse."
+    },
+    "change": "{keys} módosítása ehhez: „{job}”",
+    "cancel": "Mégse",
+    "taken": "Ezeket a billentyűket egy másik program használja. Válassz más billentyűket.",
+    "tooSoon": {
+      "twice": "Egy lenyomás már működésbe lépne, mielőtt kétszer megnyomhatnád a billentyűket ehhez: „{job}”.",
+      "hold": "Egy lenyomás már működésbe lépne, mielőtt nyomva tarthatnád a billentyűket ehhez: „{job}”."
+    },
+    "alreadyOnce": "Ezeknek a billentyűknek egy lenyomása már ezt indítja: „{job}”.",
+    "pickOthers": "Más billentyűk választása",
+    "instead": {
+      "twice": "Két lenyomás ehhez: „{job}”",
+      "hold": "Nyomva tartás ehhez: „{job}”"
+    },
+    "same": "Mindkettőhöz ugyanaz: ha utoljára az egeret mozgattad, elolvassa az üzenetet, ha utoljára írtál, lefordítja a szövegedet.",
+    "reset": "Visszaállítás",
+    "button": "Gomb: {name}."
+  },
+  "sample": {
+    "open": "Próbáld ki itt",
+    "close": "Próbacsevegés bezárása",
+    "title": "Próbacsevegés",
+    "theirs": "játszunk 8-kor?",
+    "mine": "persze, 8-kor tali",
+    "yourReply": "A válaszod",
+    "start": "Mutass az egérrel az üzenetre, vagy írd be a válaszodat. Aztán használd a gyorsbillentyűdet.",
+    "pointFirst": "Működik. Most előbb mutass az egérrel az üzenetre.",
+    "reads": "Így olvasod el az üzenetet: „{text}”",
+    "typeFirst": "Működik. Most előbb írj be valamit.",
+    "swaps": "Működik. Csevegésben a szavaid helyére a fordításuk kerül.",
+    "translates": "Így fordítod le, amit beírtál.",
+    "back": "Így kapod vissza a saját szavaidat."
+  },
+  "settings": {
+    "language": "A nyelved",
+    "automatic": "Automatikus ({language})",
+    "languageHint": "A WordTaxi erre a nyelvre fordítja az üzeneteket, és maga is ezen a nyelven jelenik meg.",
+    "translator": "Fordító",
+    "change": "Módosítás",
+    "changeTranslator": "Fordító módosítása",
+    "freeAndPrivate": "Ingyenes és privát",
+    "text": "A szöveged",
+    "replace": "Helyére a fordítás kerül",
+    "keepBoth": "Megmarad, és alá kerül a fordítás",
+    "worksIn": "Itt működik",
+    "addApp": "Alkalmazás hozzáadása",
+    "pickApp": "Válassz alkalmazást",
+    "apps": "Alkalmazások",
+    "openNow": "Most nyitva",
+    "notOpen": "Nincs nyitva",
+    "removeApp": "{app} eltávolítása",
+    "appsHint": "A Discordban működik a legjobban. Az olyan alkalmazásokban, amelyek elrejtik a szövegüket a Windows elől (ilyen a Gajim), a WordTaxi egy pillanatra a vágólapodat használja.",
+    "everywhere": "Minden más alkalmazásban is, de csak a gyorsbillentyűk",
+    "everywhereHint": "Ilyenkor a WordTaxi minden olyan alkalmazásban figyeli a gyorsbillentyűidet, amely nem teljes képernyős. Ott nincs taxi. Ha egy alkalmazás elrejti a szövegét, add hozzá fent, hogy ott is lefordíthasd, amit írsz.",
+    "taxi": "Taxi",
+    "showTaxi": "Taxi megjelenítése a lefordítható szöveg mellett",
+    "taxiHint": "Ha elfelejted a billentyűket, kattints rá a fordításhoz. Üzenetek mellett csak a Discordban látszik. Az olyan alkalmazásokban, amelyek elrejtik a szövegüket (ilyen a Gajim), soha nem jelenik meg.",
+    "startup": "Indítás",
+    "startWithWindows": "Indítás a Windowszal együtt",
+    "startupHint": "Ilyenkor a WordTaxi a háttérben vár, az ikonja pedig az óra mellett van.",
+    "terms": "Feltételek és adatvédelem"
+  },
+  "setup": {
+    "title": "A WordTaxi beállítása",
+    "how": {
+      "twice": "Lefordítja a csevegéseidet, ha kétszer megnyomod: {keys}.",
+      "hold": "Lefordítja a csevegéseidet, ha nyomva tartod: {keys}.",
+      "once": "Lefordítja a csevegéseidet, ha megnyomod: {keys}.",
+      "own": "Lefordítja a csevegéseidet a saját gyorsbillentyűiddel."
+    },
+    "whichLanguage": "Milyen nyelven olvasol?",
+    "chooseTranslator": "Válassz fordítót",
+    "promise": "A WordTaxi csak akkor olvas el egy üzenetet, ha kéred. Helyetted soha nem küld el semmit."
+  },
+  "translators": {
+    "title": "Fordító módosítása",
+    "back": "Vissza",
+    "staysInUse": "Amíg egy másik nem működik, ez marad használatban: {name}.",
+    "chooseOrFix": "Válassz másikat, vagy javítsd meg a mostanit.",
+    "inUse": "Használatban",
+    "use": "Váltás erre: {name}",
+    "test": "Tesztelés",
+    "testing": "Tesztelés: {name}…",
+    "works": "Működik: „{text}” ({time})",
+    "nowUses": "Kész. A WordTaxi mostantól ezt használja: {name}.",
+    "model": "Modell",
+    "cancel": "Mégse"
+  },
+  "chatgpt": {
+    "needs": "Plus vagy Pro csomag kell hozzá",
+    "yourPlan": "A csomagod",
+    "yourPlanOf": "A csomagod, {account}",
+    "note": "Jól érti a szlenget. Beleszámít a csomagod használatába. Az üzeneteid az OpenAI-hoz kerülnek.",
+    "usingPlan": "A ChatGPT-csomagoddal",
+    "signIn": "Folytatás a ChatGPT-vel",
+    "signOut": "Kijelentkezés",
+    "signingIn": "Fejezd be a bejelentkezést a böngésződben…",
+    "signingOut": "Kijelentkezés…",
+    "account": "Fiók",
+    "accountLabel": "ChatGPT-fiók",
+    "another": "Másik fiók",
+    "usedBefore": "A korábban használt fiókod",
+    "manageUsage": "Használat kezelése",
+    "noticeTitle": "A ChatGPT-csomagodat használod",
+    "notice": "A fordítások beleszámítanak a csomagod használatába. Ezt a ChatGPT beállításaiban láthatod és korlátozhatod.",
+    "gotIt": "Értem"
+  },
+  "local": {
+    "name": "Ez a gép",
+    "free": "Ingyenes, fiók nélkül",
+    "note": "Gyengébben érti a szlenget. Az üzeneteid ezen a gépen maradnak. {memory} memória kell hozzá.",
+    "download": "Letöltés ({size})",
+    "progress": "Letöltés",
+    "downloading": "Letöltés folyamatban. Ezt az ablakot bezárhatod.",
+    "starting": "Első indítás…"
+  },
+  "key": {
+    "name": "API-kulcs",
+    "pay": "Használat szerint fizetsz",
+    "about": "DeepSeekhez, Claude-hoz vagy OpenCode-hoz. Az üzeneteid ahhoz kerülnek, amelyiket választod.",
+    "deepseek": "A DeepSeeknek fizetsz, használat szerint.",
+    "claude": "Az Anthropicnak fizetsz, használat szerint. Más alkalmazásoknak nem engedi, hogy Claude-előfizetést használjanak.",
+    "opencode": "Az OpenCode-egyenlegedet használja. A Go előfizetés és az OpenCode ingyenes modelljei itt nem működnek.",
+    "show": "Megjelenítés",
+    "enter": "Kulcs megadása",
+    "service": "Szolgáltatás",
+    "yours": "A te {name}-kulcsod",
+    "field": "{name} API-kulcs",
+    "paste": "Illeszd be ide",
+    "get": "Kulcs beszerzése",
+    "save": "Mentés",
+    "replace": "Kulcs cseréje",
+    "remove": "Kulcs eltávolítása"
+  }
+}

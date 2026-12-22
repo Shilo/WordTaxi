@@ -4,7 +4,7 @@ use crate::{
     App,
     desktop::{self, Desktop, Event},
     icon,
-    languages::LANGUAGES,
+    languages::{self, LANGUAGES},
     presses::{self, Gesture},
     startup::{self, Startup},
     store::{self, Settings},
@@ -15,7 +15,7 @@ use serde::Serialize;
 use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    WindowEvent, Wry,
     image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -42,6 +42,8 @@ struct StopSignIn(Notify);
 #[serde(rename_all = "camelCase")]
 struct View {
     settings: Settings,
+    /// The language to use as long as the user hasn't picked one.
+    automatic: &'static str,
     languages: Vec<&'static str>,
     models: HashMap<Engine, Vec<Model>>,
     /// Services that have a saved key. The keys themselves never leave this process.
@@ -97,6 +99,7 @@ fn describe(app: &App) -> View {
     };
     View {
         problem: app.problem().or(missing.map(Failure::new)),
+        automatic: languages::of_windows(),
         languages: LANGUAGES.to_vec(),
         models: models.into(),
         keys: secrets.keys.keys().copied().collect(),
@@ -131,6 +134,7 @@ async fn save(
     new: Settings,
     app: Shared<'_>,
     desktop: State<'_, Desktop>,
+    handle: AppHandle,
 ) -> Result<View, Failure> {
     let read = new.read.trigger().map_err(Failure::new)?;
     let write = new.write.trigger().map_err(Failure::new)?;
@@ -151,6 +155,7 @@ async fn save(
         app.next_round(); // the model may have been the problem
     }
     desktop.send(Event::SettingsChanged);
+    let _ = handle.emit_to("bubble", "language", app.settings().language());
     Ok(describe(&app))
 }
 
@@ -388,6 +393,24 @@ fn languages() -> Vec<&'static str> {
 }
 
 #[tauri::command]
+fn my_language(app: Shared) -> String {
+    app.settings().language().to_string()
+}
+
+/// The menu of the icon beside the clock.
+struct TrayMenu {
+    settings: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+/// The windows have the words for every language, so one of them says what the menu is called.
+#[tauri::command]
+fn name_tray_menu(settings: &str, quit: &str, menu: State<TrayMenu>) {
+    let _ = menu.settings.set_text(settings);
+    let _ = menu.quit.set_text(quit);
+}
+
+#[tauri::command]
 fn bubble_close(desktop: State<Desktop>) {
     desktop.send(Event::Close);
 }
@@ -486,17 +509,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(App::new(folder, signin::Servers::default())?);
     app.manage(shared.clone());
     app.manage(StopSignIn::default());
+    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&settings, &quit])?;
+    app.manage(TrayMenu { settings, quit });
     let bubble = make_bubble(&handle)?;
     app.manage(Desktop::start(shared.clone(), handle.clone(), bubble)?);
     ready_engine(&shared);
 
-    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let tray_size = unsafe { GetSystemMetrics(SM_CXSMICON) } as u32;
     TrayIconBuilder::new()
         .icon(Image::from_app_icon_resource(tray_size)?)
         .tooltip("WordTaxi")
-        .menu(&Menu::with_items(app, &[&settings, &quit])?)
+        .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|handle, event| match event.id.as_ref() {
             "quit" => handle.exit(0),
@@ -564,7 +589,9 @@ pub fn run() {
             bubble_reply,
             bubble_close,
             try_shortcuts,
-            languages
+            languages,
+            my_language,
+            name_tray_menu
         ])
         .setup(|app| {
             // Without this the app would just not appear, with no reason given.

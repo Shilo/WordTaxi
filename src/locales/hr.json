@@ -1,0 +1,423 @@
+{
+  "tray": {
+    "settings": "Postavke",
+    "quit": "Izlaz"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Poruka:",
+    "selection": "Označeno:",
+    "screen": "Na zaslonu:",
+    "showAll": "Prikaži cijeli tekst",
+    "showLess": "Prikaži jedan redak",
+    "copyOriginal": "Kopiraj izvornik",
+    "copyTranslation": "Kopiraj prijevod",
+    "copyMine": "Kopiraj svoj tekst",
+    "settings": "Postavke",
+    "close": "Zatvori",
+    "openSettings": "Otvori postavke",
+    "working": {
+      "theirs": "Prevođenje ove poruke…",
+      "mine": "Prevođenje tvog teksta…",
+      "undo": "Vraćanje tvog teksta…"
+    },
+    "fromTo": "{from} → {to}",
+    "alreadyIn": "Ovo je već {language}",
+    "nowIn": "Sada je {language}",
+    "unknown": "Nepoznato",
+    "change": "Promijeni jezik",
+    "changeFrom": "S jezika: {language}. Promijeni jezik",
+    "changeTo": "Na jezik: {language}. Promijeni jezik",
+    "changeAlready": "Ovo je već {language}. Promijeni jezik",
+    "changeNow": "Sada je {language}. Promijeni jezik",
+    "more": "Više",
+    "undo": {
+      "twice": "Dvaput pritisni {keys} da poništiš",
+      "hold": "Drži {keys} da poništiš",
+      "once": "Pritisni {keys} da poništiš"
+    },
+    "aboutScreen": "O tekstu s tvog zaslona",
+    "screenSelect": "Ova aplikacija nije dala tekst, pa ga je WordTaxi pročitao sa slike tvog zaslona. Neko slovo može biti pogrešno. Za točan tekst najprije ga označi, a zatim prevedi.",
+    "screenAdd": "Ova aplikacija nije dala tekst, pa ga je WordTaxi pročitao sa slike tvog zaslona. Neko slovo može biti pogrešno. Za točan tekst dodaj ovu aplikaciju pod „{worksIn}” u postavkama. Tada tekst možeš najprije označiti.",
+    "reply": "Odgovori",
+    "writeReply": "Napiši odgovor i kopiraj ga",
+    "writeAnother": "Napiši još jedan odgovor i kopiraj ga",
+    "writingReply": "Pisanje odgovora…",
+    "replyCopied": "Odgovor je kopiran.",
+    "paste": "Zalijepi ga tipkama {keys}",
+    "whichLanguage": "{chat}: koji jezik?",
+    "askedOnce": "Ovo se pita jednom po razgovoru. Kasnije to možeš promijeniti.",
+    "askedForAll": "Vrijedi za sve razgovore u aplikaciji {chat}. Kasnije to možeš promijeniti."
+  },
+  "offers": {
+    "notChanged": "Tvoj tekst nije promijenjen.",
+    "notPutBack": "Tvoj vlastiti tekst nije vraćen.",
+    "check": "Provjeri polje za tekst prije slanja.",
+    "why": {
+      "changed": "U međuvremenu se nešto promijenilo.",
+      "rich": "Sadrži spominjanje, emoji ili kôd koji bi se pokvario.",
+      "lost": "Prijevod je promijenio poveznicu ili izgubio emoji.",
+      "clipboard": "Za to treba međuspremnik, a on je zauzet ili sadrži nešto što se ne bi moglo vratiti.",
+      "fixed": "Ova aplikacija nije prihvatila novi tekst.",
+      "unsure": "Aplikacija ne pokazuje što je WordTaxi upisao. Ovo je tvoj vlastiti tekst:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Nešto je pošlo po zlu."
+    },
+    "nothing": {
+      "what": "Pokaži mišem na poruku ili najprije napiši svoju."
+    },
+    "nomessage": {
+      "what": "Pokaži mišem na poruku pa pokušaj ponovno."
+    },
+    "notext": {
+      "what": "Ova poruka nema teksta."
+    },
+    "notextbox": {
+      "what": "Najprije klikni u polje u koje pišeš poruku."
+    },
+    "notlisted": {
+      "what": "Ova aplikacija skriva ono što pišeš.",
+      "todo": "Najprije je dodaj pod „{worksIn}” u postavkama."
+    },
+    "nothingcopied": {
+      "what": "Klikni u poruku koju pišeš pa pokušaj ponovno."
+    },
+    "clipboard": {
+      "what": "WordTaxi trenutačno ne može koristiti međuspremnik.",
+      "todo": "Kopiraj nešto drugo pa pokušaj ponovno."
+    },
+    "nodraft": {
+      "what": "Najprije napiši svoju poruku."
+    },
+    "composing": {
+      "what": "Najprije dovrši riječ koju pišeš."
+    },
+    "long": {
+      "what": "Ovo je predugo za prijevod."
+    },
+    "copy": {
+      "what": "Kopiranje nije uspjelo."
+    },
+    "engine": {
+      "what": "WordTaxi još nema prevoditelja.",
+      "todo": "Najprije odaberi jedan."
+    },
+    "nokey": {
+      "what": "Nedostaje API ključ.",
+      "todo": "Najprije ga dodaj."
+    },
+    "key": {
+      "what": "API ključ nije prihvaćen.",
+      "todo": "Provjeri je li potpun i vrijedi li još."
+    },
+    "credit": {
+      "what": "Na tvom računu kod ove usluge više nema sredstava.",
+      "todo": "Uplati ih ondje ili promijeni prevoditelj."
+    },
+    "limit": {
+      "what": "Previše zahtjeva.",
+      "todo": "Pričekaj trenutak."
+    },
+    "model": {
+      "what": "Ovaj model nije dostupan.",
+      "todo": "Odaberi drugi."
+    },
+    "down": {
+      "what": "Usluga trenutačno ima problema.",
+      "todo": "Pokušaj ponovno."
+    },
+    "offline": {
+      "what": "Povezivanje s uslugom nije uspjelo.",
+      "todo": "Provjeri internetsku vezu."
+    },
+    "timeout": {
+      "what": "Trajalo je predugo.",
+      "todo": "Pokušaj ponovno."
+    },
+    "refused": {
+      "what": "Model je odbio ovo prevesti."
+    },
+    "empty": {
+      "what": "Model nije ništa vratio.",
+      "todo": "Pokušaj ponovno."
+    },
+    "noreply": {
+      "what": "Model na ovom računalu može samo prevoditi."
+    },
+    "cut": {
+      "what": "Prijevod je ostao nedovršen.",
+      "todo": "Pokušaj ponovno."
+    },
+    "signin": {
+      "what": "Tvoja prijava na ChatGPT je istekla.",
+      "todo": "Prijavi se ponovno."
+    },
+    "turneddown": {
+      "what": "OpenAI je odbio ovu prijavu.",
+      "todo": "Ako je prošli put korišten drugi račun, najprije odaberi „{another}”."
+    },
+    "rejected": {
+      "what": "OpenAI nije prihvatio tvoju prijavu.",
+      "todo": "Prijavi se ponovno."
+    },
+    "declined": {
+      "what": "WordTaxi još ne smije koristiti tvoj ChatGPT plan.",
+      "todo": "Prijavi se ponovno i dopusti to."
+    },
+    "otheraccount": {
+      "what": "Prijava je s drugog računa, a ne s onog koji je ovdje odabran.",
+      "todo": "Odaberi „{another}” i pokušaj ponovno."
+    },
+    "plan": {
+      "what": "Ovaj ChatGPT račun ne može se koristiti ovdje.",
+      "todo": "OpenAI dopušta samo planove Plus i Pro."
+    },
+    "blocked": {
+      "what": "OpenAI nije dopustio ovaj zahtjev."
+    },
+    "planlimit": {
+      "what": "Dosegnuto je ograničenje tvog ChatGPT plana.",
+      "todo": "Pogledaj svoju potrošnju ili promijeni prevoditelj."
+    },
+    "notrevoked": {
+      "what": "Odjava je ovdje uspjela, ali OpenAI nije obaviješten.",
+      "todo": "WordTaxi možeš odspojiti i u postavkama ChatGPT-a."
+    },
+    "browser": {
+      "what": "Otvaranje preglednika nije uspjelo."
+    },
+    "download": {
+      "what": "Model još nije na ovom računalu.",
+      "todo": "Najprije ga preuzmi."
+    },
+    "disk": {
+      "what": "Postavljanje modela nije uspjelo."
+    },
+    "shortcut": {
+      "what": "Upotrijebi slovo ili broj uz Ctrl ili Alt, ili neku F tipku."
+    },
+    "onlyalone": {
+      "what": "Ova tipka ne može sama: dio je drugih prečaca.",
+      "todo": "Uzmi neku F tipku ili slovo uz Ctrl ili Alt."
+    },
+    "typing": {
+      "what": "Ova tipka služi za pisanje.",
+      "todo": "Uz nju pritisni Ctrl ili Alt, ili uzmi neku F tipku."
+    },
+    "editing": {
+      "what": "Ove ti tipke trebaju za kopiranje i uređivanje.",
+      "todo": "Odaberi druge."
+    },
+    "altgr": {
+      "what": "Ctrl i Alt zajedno na mnogim tipkovnicama pišu posebna slova.",
+      "todo": "Odaberi druge tipke."
+    },
+    "altalone": {
+      "what": "Alt otvara izbornike.",
+      "todo": "Upotrijebi Ctrl ili Shift, ili uz Alt pritisni još jednu tipku."
+    },
+    "closes": {
+      "what": "Ove tipke zatvaraju prozor.",
+      "todo": "Odaberi druge."
+    },
+    "winkey": {
+      "what": "Tipka Windows rezervirana je za sustav Windows.",
+      "todo": "Odaberi drugu."
+    },
+    "f12": {
+      "what": "Tipka F12 rezervirana je za sustav Windows.",
+      "todo": "Odaberi drugu."
+    },
+    "clash": {
+      "what": "Već bi prvi pritisak pokrenuo onu drugu radnju."
+    },
+    "save": {
+      "what": "Spremanje nije uspjelo."
+    },
+    "startup": {
+      "what": "Windows to nije dopustio."
+    }
+  },
+  "status": {
+    "ready": "Spremno: {apps}",
+    "readyMany": {
+      "one": "Spremno u {count} aplikaciji",
+      "few": "Spremno u {count} aplikacije",
+      "other": "Spremno u {count} aplikacija"
+    },
+    "readyEverywhere": "Spremno u svim aplikacijama",
+    "cannot": "Prevođenje trenutačno nije moguće",
+    "noApps": "Za početak dolje dodaj aplikaciju",
+    "badShortcut": "Jedan prečac ne radi"
+  },
+  "problem": {
+    "title": "Problem",
+    "tryAgain": "Pokušaj ponovno",
+    "stillThere": "Ni novi pokušaj nije uspio. I dalje ne radi.",
+    "addKey": "Dodaj ključ",
+    "newKey": "Upiši novi ključ",
+    "pickModel": "Odaberi drugi model",
+    "details": "Pojedinosti"
+  },
+  "shortcuts": {
+    "title": "Prečaci",
+    "read": {
+      "title": "Pročitaj poruku",
+      "hint": "Najprije pokaži mišem na nju."
+    },
+    "write": {
+      "title": "Prevedi svoj tekst",
+      "hint": "Ponovi za poništavanje. Poruku šalješ ti, tipkom Enter."
+    },
+    "way": {
+      "twice": "Pritisni dvaput",
+      "hold": "Drži",
+      "once": "Pritisni jednom"
+    },
+    "press": {
+      "twice": "Dvaput pritisni Ctrl ili Shift, ili pritisni druge tipke. Esc za odustajanje.",
+      "hold": "Drži Ctrl ili Shift, ili pritisni druge tipke. Esc za odustajanje.",
+      "once": "Pritisni tipke. Esc za odustajanje."
+    },
+    "change": "Promijeni {keys} za „{job}”",
+    "cancel": "Odustani",
+    "taken": "Ove tipke koristi drugi program. Promijeni ih.",
+    "tooSoon": {
+      "twice": "Jedan bi pritisak djelovao prije nego što stigneš dvaput pritisnuti tipke za „{job}”.",
+      "hold": "Jedan bi pritisak djelovao prije nego što stigneš zadržati tipke za „{job}”."
+    },
+    "alreadyOnce": "„{job}” se već pokreće jednim pritiskom na ove tipke.",
+    "pickOthers": "Odaberi druge tipke",
+    "instead": {
+      "twice": "Dvaput ih pritisni za „{job}”",
+      "hold": "Drži ih za „{job}”"
+    },
+    "same": "Isto za oboje: nakon pomicanja miša čita poruku, a nakon pisanja prevodi tvoj tekst.",
+    "reset": "Vrati zadano",
+    "button": "Gumb: {name}."
+  },
+  "sample": {
+    "open": "Isprobaj ovdje",
+    "close": "Zatvori probni razgovor",
+    "title": "Probni razgovor",
+    "theirs": "idemo igrati u 8?",
+    "mine": "može, vidimo se u 8",
+    "yourReply": "Tvoj odgovor",
+    "start": "Pokaži mišem na poruku ili napiši svoj odgovor. Zatim upotrijebi prečac.",
+    "pointFirst": "Prečac radi. Sad najprije pokaži mišem na poruku.",
+    "reads": "Ovako čitaš poruku: „{text}”",
+    "typeFirst": "Prečac radi. Sad najprije nešto napiši.",
+    "swaps": "Prečac radi. U razgovoru zamjenjuje tvoje riječi prijevodom.",
+    "translates": "Ovako prevodiš svoj tekst.",
+    "back": "Ovako vraćaš svoje riječi."
+  },
+  "settings": {
+    "language": "Tvoj jezik",
+    "automatic": "Automatski ({language})",
+    "languageHint": "Na njega se prevode poruke, a koristi ga i WordTaxi.",
+    "translator": "Prevoditelj",
+    "change": "Promijeni",
+    "changeTranslator": "Promijeni prevoditelj",
+    "freeAndPrivate": "Besplatno i privatno",
+    "text": "Tvoj tekst",
+    "replace": "Zamijeni ga prijevodom",
+    "keepBoth": "Zadrži ga i dodaj prijevod ispod",
+    "worksIn": "Radi u",
+    "addApp": "Dodaj aplikaciju",
+    "pickApp": "Odaberi aplikaciju",
+    "apps": "Aplikacije",
+    "openNow": "Sada otvorene",
+    "notOpen": "Nisu otvorene",
+    "removeApp": "Ukloni {app}",
+    "appsHint": "Najbolje radi u Discordu. U aplikacijama koje skrivaju svoj tekst od Windowsa, kao što je Gajim, WordTaxi nakratko koristi međuspremnik.",
+    "everywhere": "I u svim ostalim aplikacijama, ali samo prečaci",
+    "everywhereHint": "WordTaxi tada prati tvoje prečace u svakoj aplikaciji koja nije preko cijelog zaslona. Ondje nema taksija. Ako želiš prevoditi ono što pišeš u aplikaciji koja skriva svoj tekst, dodaj je gore.",
+    "taxi": "Taksi",
+    "showTaxi": "Prikaži taksi uz tekst koji bi se preveo",
+    "taxiHint": "Ako zaboraviš tipke, klikni ga za prijevod. Uz poruke se prikazuje samo u Discordu. U aplikacijama koje skrivaju svoj tekst, kao što je Gajim, nikad se ne prikazuje.",
+    "startup": "Pokretanje",
+    "startWithWindows": "Pokreni zajedno s Windowsima",
+    "startupHint": "WordTaxi tada čeka u pozadini, a ikona mu je pokraj sata.",
+    "terms": "Uvjeti i privatnost"
+  },
+  "setup": {
+    "title": "Postavi WordTaxi",
+    "how": {
+      "twice": "Prevodi tvoje razgovore kad dvaput pritisneš {keys}.",
+      "hold": "Prevodi tvoje razgovore kad držiš {keys}.",
+      "once": "Prevodi tvoje razgovore kad pritisneš {keys}.",
+      "own": "Prevodi tvoje razgovore kad upotrijebiš svoje prečace."
+    },
+    "whichLanguage": "Na kojem jeziku čitaš?",
+    "chooseTranslator": "Odaberi prevoditelj",
+    "promise": "WordTaxi čita poruku samo kad to zatražiš. Nikad ništa ne šalje umjesto tebe."
+  },
+  "translators": {
+    "title": "Promijeni prevoditelj",
+    "back": "Natrag",
+    "staysInUse": "{name} ostaje u upotrebi dok drugi ne proradi.",
+    "chooseOrFix": "Odaberi drugi ili popravi onaj koji koristiš.",
+    "inUse": "U upotrebi",
+    "use": "Koristi {name}",
+    "test": "Testiraj",
+    "testing": "Testiranje: {name}…",
+    "works": "Radi: „{text}” za {time}",
+    "nowUses": "Spremno. WordTaxi sada koristi {name}.",
+    "model": "Model",
+    "cancel": "Odustani"
+  },
+  "chatgpt": {
+    "needs": "Potreban je plan Plus ili Pro",
+    "yourPlan": "Tvoj plan",
+    "yourPlanOf": "Tvoj plan, {account}",
+    "note": "Dobro razumije sleng. Računa se u potrošnju tvog plana. Tvoje poruke idu OpenAI-ju.",
+    "usingPlan": "Koristi se ChatGPT plan",
+    "signIn": "Nastavi s ChatGPT-om",
+    "signOut": "Odjavi se",
+    "signingIn": "Dovrši prijavu u pregledniku…",
+    "signingOut": "Odjava…",
+    "account": "Račun",
+    "accountLabel": "ChatGPT račun",
+    "another": "Drugi račun",
+    "usedBefore": "Prethodno korišteni račun",
+    "manageUsage": "Upravljaj potrošnjom",
+    "noticeTitle": "Koristiš svoj ChatGPT plan",
+    "notice": "Prijevodi se računaju u potrošnju tvog plana. Možeš je vidjeti i ograničiti u postavkama ChatGPT-a.",
+    "gotIt": "U redu"
+  },
+  "local": {
+    "name": "Ovo računalo",
+    "free": "Besplatno, bez računa",
+    "note": "Slabije razumije sleng. Tvoje poruke ostaju na ovom računalu. Treba {memory} memorije.",
+    "download": "Preuzmi ({size})",
+    "progress": "Preuzimanje",
+    "downloading": "Preuzimanje je u tijeku. Možeš zatvoriti ovaj prozor.",
+    "starting": "Prvo pokretanje…"
+  },
+  "key": {
+    "name": "API ključ",
+    "pay": "Plaćaš koliko potrošiš",
+    "about": "Za DeepSeek, Claude ili OpenCode. Tvoje poruke idu usluzi koju odabereš.",
+    "deepseek": "DeepSeeku plaćaš koliko potrošiš.",
+    "claude": "Anthropicu plaćaš koliko potrošiš. On drugim aplikacijama ne dopušta korištenje pretplate na Claude.",
+    "opencode": "Troši tvoja sredstva na OpenCodeu. Pretplata Go i besplatni modeli OpenCodea ovdje ne rade.",
+    "show": "Prikaži",
+    "enter": "Upiši ključ",
+    "service": "Usluga",
+    "yours": "Tvoj {name} ključ",
+    "field": "{name} API ključ",
+    "paste": "Zalijepi ga ovdje",
+    "get": "Nabavi ključ",
+    "save": "Spremi",
+    "replace": "Zamijeni ključ",
+    "remove": "Ukloni ključ"
+  }
+}

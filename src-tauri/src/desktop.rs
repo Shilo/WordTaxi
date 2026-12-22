@@ -1094,7 +1094,7 @@ impl Worker {
         self.settle();
         self.hands.read();
         let text = found.text.clone();
-        let to = self.app.settings().my_language.clone();
+        let to = self.app.settings().language().to_string();
         self.ask(Task::Read { found, chat }, text, to, direction);
     }
 
@@ -1108,7 +1108,7 @@ impl Worker {
         }
         let Translation { from, doubt, text } = translation;
         let settings = self.app.settings();
-        let mine = settings.my_language.as_str();
+        let mine = settings.language();
         // What they read or corrected there last, or else what they write there.
         let usual = self.read.get(&chat).or(settings.chats.get(&chat));
         let usual = usual.map(String::as_str).filter(|l| *l != mine);
@@ -1138,7 +1138,7 @@ impl Worker {
             return;
         };
         let settings = self.app.settings();
-        let to = settings.my_language.clone();
+        let to = settings.language().to_string();
         let original = reading.found.text.clone();
         let source = reading.found.source;
         let can_select = self.is_listed();
@@ -1293,7 +1293,7 @@ impl Worker {
 
     fn ask_language(&mut self, write: Write) {
         let settings = self.app.settings();
-        let mine = &settings.my_language;
+        let mine = settings.language();
         // First the language last read here, then the ones used in other chats, then common ones.
         let mut first: Vec<String> = Vec::new();
         let read = self.read.get(&self.chat_key(&write.draft.chat)).cloned();
@@ -1301,7 +1301,7 @@ impl Worker {
         used.sort();
         let common = languages::LANGUAGES.iter().map(|l| l.to_string());
         for language in read.into_iter().chain(used).chain(common) {
-            if language != *mine && !first.contains(&language) {
+            if language != mine && !first.contains(&language) {
                 first.push(language);
             }
         }
@@ -1324,11 +1324,12 @@ impl Worker {
         if !known || !matches!(self.shown, Some(Shown::Read(_))) {
             return;
         }
-        let change = |s: &mut Settings| s.my_language = language.to_string();
+        let change = |s: &mut Settings| s.my_language = Some(language.to_string());
         if let Err(e) = self.app.update_settings(change) {
             return self.note(e.code, e.detail);
         }
         let _ = self.handle.emit_to("settings", "changed", ());
+        let _ = self.handle.emit_to("bubble", "language", language);
         if let Some(Shown::Read(reading)) = self.shown.take() {
             // The bubble said what it is in, or they did.
             let from = reading.from.filter(|l| *l != language);
@@ -1393,7 +1394,7 @@ impl Worker {
         }
         let settings = self.app.settings();
         let bubble = Bubble::Written {
-            from: settings.my_language.clone(),
+            from: settings.language().to_string(),
             to: write.to.clone(),
             original: write.original.clone(),
             undo: settings.write.clone(),

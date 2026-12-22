@@ -27,7 +27,8 @@ use windows::{
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
-    pub my_language: String,
+    /// None is the language of Windows, see `language`.
+    pub my_language: Option<String>,
     /// How to ask for a translation of a message, and of what you typed.
     pub read: Gesture,
     pub write: Gesture,
@@ -51,7 +52,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            my_language: languages::of_windows().unwrap_or("English").into(),
+            my_language: None,
             read: Gesture::default(),
             write: Gesture::default(),
             taxi: true,
@@ -67,6 +68,12 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// What messages are translated into, and what the windows are in.
+    pub fn language(&self) -> &str {
+        let picked = self.my_language.as_deref();
+        picked.unwrap_or_else(|| languages::of_windows())
+    }
+
     pub fn covers(&self, exe: &str) -> bool {
         self.apps
             .iter()
@@ -265,7 +272,7 @@ mod tests {
         assert!(!new.folder.exists(), "a first start has nothing to move");
 
         let mine = Settings {
-            my_language: "Spanish".into(),
+            my_language: Some("Spanish".into()),
             ..Settings::default()
         };
         old.save_settings(&mine).unwrap();

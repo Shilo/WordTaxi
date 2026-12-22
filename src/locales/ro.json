@@ -1,0 +1,423 @@
+{
+  "tray": {
+    "settings": "Setări",
+    "quit": "Ieșire"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Mesaj:",
+    "selection": "Selectat:",
+    "screen": "Pe ecran:",
+    "showAll": "Arată tot",
+    "showLess": "Arată un rând",
+    "copyOriginal": "Copiază originalul",
+    "copyTranslation": "Copiază traducerea",
+    "copyMine": "Copiază textul tău",
+    "settings": "Setări",
+    "close": "Închide",
+    "openSettings": "Deschide setările",
+    "working": {
+      "theirs": "Se traduce mesajul…",
+      "mine": "Se traduce textul tău…",
+      "undo": "Se pune la loc textul tău…"
+    },
+    "fromTo": "Din {from} în {to}",
+    "alreadyIn": "Este deja în {language}",
+    "nowIn": "Acum în {language}",
+    "unknown": "limbă necunoscută",
+    "change": "Schimbă limba",
+    "changeFrom": "Din {language}. Schimbă limba",
+    "changeTo": "În {language}. Schimbă limba",
+    "changeAlready": "Este deja în {language}. Schimbă limba",
+    "changeNow": "Acum în {language}. Schimbă limba",
+    "more": "Mai multe",
+    "undo": {
+      "twice": "Apasă de două ori {keys} pentru a anula",
+      "hold": "Ține apăsat {keys} pentru a anula",
+      "once": "Apasă {keys} pentru a anula"
+    },
+    "aboutScreen": "Despre textul de pe ecran",
+    "screenSelect": "Această aplicație nu a oferit textul, așa că WordTaxi l-a citit dintr-o imagine a ecranului tău. O literă poate fi greșită. Pentru textul exact, selectează-l mai întâi, apoi tradu.",
+    "screenAdd": "Această aplicație nu a oferit textul, așa că WordTaxi l-a citit dintr-o imagine a ecranului tău. O literă poate fi greșită. Pentru textul exact, adaugă această aplicație la „{worksIn}” în setări. Apoi vei putea selecta textul înainte să traduci.",
+    "reply": "Răspunde",
+    "writeReply": "Scrie un răspuns și copiază-l",
+    "writeAnother": "Scrie alt răspuns și copiază-l",
+    "writingReply": "Se scrie un răspuns…",
+    "replyCopied": "Răspuns copiat.",
+    "paste": "Lipește-l cu {keys}",
+    "whichLanguage": "Ce limbă pentru {chat}?",
+    "askedOnce": "Întrebarea apare o dată pentru fiecare conversație. Poți schimba limba mai târziu.",
+    "askedForAll": "Este pentru toate conversațiile din {chat}. Poți schimba limba mai târziu."
+  },
+  "offers": {
+    "notChanged": "Textul tău nu a fost schimbat.",
+    "notPutBack": "Textul tău nu a fost pus la loc.",
+    "check": "Verifică caseta de text înainte să trimiți.",
+    "why": {
+      "changed": "Între timp s-a schimbat ceva.",
+      "rich": "Conține o mențiune, un emoji sau cod care s-ar pierde.",
+      "lost": "Traducerea a schimbat un link sau a pierdut un emoji.",
+      "clipboard": "E nevoie de clipboard, dar este ocupat sau conține ceva ce nu ar putea fi pus la loc.",
+      "fixed": "Această aplicație nu a acceptat textul nou.",
+      "unsure": "Nu arată ce a scris WordTaxi. Acesta este textul tău:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Ceva nu a mers bine."
+    },
+    "nothing": {
+      "what": "Pune mouse-ul pe un mesaj sau scrie-l mai întâi pe al tău."
+    },
+    "nomessage": {
+      "what": "Pune mouse-ul pe un mesaj, apoi încearcă din nou."
+    },
+    "notext": {
+      "what": "Acest mesaj nu are text."
+    },
+    "notextbox": {
+      "what": "Dă mai întâi clic în caseta în care scrii mesajul."
+    },
+    "notlisted": {
+      "what": "Această aplicație ascunde ce scrii.",
+      "todo": "Adaug-o mai întâi la „{worksIn}” în setări."
+    },
+    "nothingcopied": {
+      "what": "Dă clic în mesajul pe care îl scrii, apoi încearcă din nou."
+    },
+    "clipboard": {
+      "what": "WordTaxi nu poate folosi clipboardul acum.",
+      "todo": "Copiază altceva, apoi încearcă din nou."
+    },
+    "nodraft": {
+      "what": "Scrie mai întâi mesajul."
+    },
+    "composing": {
+      "what": "Termină mai întâi cuvântul pe care îl scrii."
+    },
+    "long": {
+      "what": "Este prea lung pentru a fi tradus."
+    },
+    "copy": {
+      "what": "Nu s-a putut copia."
+    },
+    "engine": {
+      "what": "WordTaxi nu are încă un traducător.",
+      "todo": "Alege mai întâi unul."
+    },
+    "nokey": {
+      "what": "Lipsește cheia API.",
+      "todo": "Adaug-o mai întâi."
+    },
+    "key": {
+      "what": "Cheia API nu a fost acceptată.",
+      "todo": "Verifică dacă este completă și dacă mai funcționează."
+    },
+    "credit": {
+      "what": "Contul tău la acest serviciu nu mai are credit.",
+      "todo": "Adaugă credit acolo sau schimbă traducătorul."
+    },
+    "limit": {
+      "what": "Prea multe solicitări.",
+      "todo": "Așteaptă puțin."
+    },
+    "model": {
+      "what": "Acest model nu este disponibil.",
+      "todo": "Alege altul."
+    },
+    "down": {
+      "what": "Serviciul are o problemă acum.",
+      "todo": "Încearcă din nou."
+    },
+    "offline": {
+      "what": "Nu s-a putut face legătura cu serviciul.",
+      "todo": "Verifică conexiunea."
+    },
+    "timeout": {
+      "what": "A durat prea mult.",
+      "todo": "Încearcă din nou."
+    },
+    "refused": {
+      "what": "Modelul a refuzat să traducă textul."
+    },
+    "empty": {
+      "what": "Modelul nu a trimis nimic înapoi.",
+      "todo": "Încearcă din nou."
+    },
+    "noreply": {
+      "what": "Modelul de pe acest PC poate doar să traducă."
+    },
+    "cut": {
+      "what": "Traducerea este incompletă.",
+      "todo": "Încearcă din nou."
+    },
+    "signin": {
+      "what": "Conectarea ta la ChatGPT a expirat.",
+      "todo": "Conectează-te din nou."
+    },
+    "turneddown": {
+      "what": "OpenAI a respins această conectare.",
+      "todo": "Dacă ai folosit alt cont decât data trecută, alege mai întâi „{another}”."
+    },
+    "rejected": {
+      "what": "OpenAI nu ți-a acceptat conectarea.",
+      "todo": "Conectează-te din nou."
+    },
+    "declined": {
+      "what": "WordTaxi nu are încă voie să folosească planul tău ChatGPT.",
+      "todo": "Conectează-te din nou și permite accesul."
+    },
+    "otheraccount": {
+      "what": "Te-ai conectat cu alt cont decât cel ales aici.",
+      "todo": "Alege „{another}” și încearcă din nou."
+    },
+    "plan": {
+      "what": "Acest cont ChatGPT nu poate fi folosit aici.",
+      "todo": "OpenAI permite doar planurile Plus și Pro."
+    },
+    "blocked": {
+      "what": "OpenAI nu a permis această solicitare."
+    },
+    "planlimit": {
+      "what": "Ai atins o limită a planului tău ChatGPT.",
+      "todo": "Verifică utilizarea sau schimbă traducătorul."
+    },
+    "notrevoked": {
+      "what": "Te-ai deconectat aici, dar OpenAI nu a putut fi anunțat.",
+      "todo": "Poți deconecta WordTaxi și din setările ChatGPT."
+    },
+    "browser": {
+      "what": "Nu s-a putut deschide browserul."
+    },
+    "download": {
+      "what": "Modelul nu este încă pe acest PC.",
+      "todo": "Descarcă-l mai întâi."
+    },
+    "disk": {
+      "what": "Nu s-a putut instala modelul."
+    },
+    "shortcut": {
+      "what": "Folosește o literă sau o cifră cu Ctrl sau Alt ori o tastă F."
+    },
+    "onlyalone": {
+      "what": "Singură, această tastă face parte din alte comenzi rapide.",
+      "todo": "Folosește o tastă F ori o literă cu Ctrl sau Alt."
+    },
+    "typing": {
+      "what": "Această tastă este pentru scris.",
+      "todo": "Apas-o împreună cu Ctrl sau Alt ori folosește o tastă F."
+    },
+    "editing": {
+      "what": "Ai nevoie de aceste taste pentru copiere și editare.",
+      "todo": "Alege altele."
+    },
+    "altgr": {
+      "what": "Pe multe tastaturi, Ctrl cu Alt scrie caractere speciale.",
+      "todo": "Alege altele."
+    },
+    "altalone": {
+      "what": "Alt deschide meniuri.",
+      "todo": "Folosește Ctrl sau Shift ori apasă încă o tastă împreună cu Alt."
+    },
+    "closes": {
+      "what": "Aceste taste închid fereastra.",
+      "todo": "Alege altele."
+    },
+    "winkey": {
+      "what": "Tasta Windows este rezervată pentru Windows.",
+      "todo": "Alege alta."
+    },
+    "f12": {
+      "what": "F12 este rezervată pentru Windows.",
+      "todo": "Alege alta."
+    },
+    "clash": {
+      "what": "Prima apăsare ar porni deja cealaltă comandă rapidă."
+    },
+    "save": {
+      "what": "Nu s-a putut salva."
+    },
+    "startup": {
+      "what": "Windows nu a permis acest lucru."
+    }
+  },
+  "status": {
+    "ready": "Activ în {apps}",
+    "readyMany": {
+      "one": "Activ în {count} aplicație",
+      "few": "Activ în cele {count} aplicații ale tale",
+      "other": "Activ în cele {count} de aplicații ale tale"
+    },
+    "readyEverywhere": "Activ în toate aplicațiile",
+    "cannot": "Nu poate traduce acum",
+    "noApps": "Adaugă mai jos o aplicație ca să începi",
+    "badShortcut": "O comandă rapidă nu funcționează"
+  },
+  "problem": {
+    "title": "Problemă",
+    "tryAgain": "Încearcă din nou",
+    "stillThere": "S-a încercat din nou. Tot nu funcționează.",
+    "addKey": "Adaugă o cheie",
+    "newKey": "Introdu o cheie nouă",
+    "pickModel": "Alege alt model",
+    "details": "Detalii"
+  },
+  "shortcuts": {
+    "title": "Comenzi rapide",
+    "read": {
+      "title": "Citește un mesaj",
+      "hint": "Pune mai întâi mouse-ul pe el."
+    },
+    "write": {
+      "title": "Tradu ce ai scris",
+      "hint": "Repetă pentru a anula. Tu apeși Enter ca să trimiți."
+    },
+    "way": {
+      "twice": "De două ori",
+      "hold": "Ține apăsat",
+      "once": "O dată"
+    },
+    "press": {
+      "twice": "Apasă de două ori Ctrl sau Shift ori apasă alte taste. Esc anulează.",
+      "hold": "Ține apăsat Ctrl sau Shift ori apasă alte taste. Esc anulează.",
+      "once": "Apasă tastele sau Esc pentru a anula."
+    },
+    "change": "Schimbă {keys} pentru „{job}”",
+    "cancel": "Anulează",
+    "taken": "Un alt program folosește aceste taste. Schimbă-le.",
+    "tooSoon": {
+      "twice": "Comanda rapidă ar porni de la prima apăsare, înainte să poți apăsa de două ori tastele pentru „{job}”.",
+      "hold": "Comanda rapidă ar porni de la prima apăsare, înainte să poți ține apăsate tastele pentru „{job}”."
+    },
+    "alreadyOnce": "„{job}” pornește deja la o singură apăsare a acestor taste.",
+    "pickOthers": "Alege alte taste",
+    "instead": {
+      "twice": "Apasă-le de două ori pentru „{job}”",
+      "hold": "Ține-le apăsate pentru „{job}”"
+    },
+    "same": "Aceleași pentru ambele: citește dacă ultimul lucru pe care l-ai făcut a fost să miști mouse-ul și traduce dacă a fost să scrii.",
+    "reset": "Resetează",
+    "button": "Buton: {name}."
+  },
+  "sample": {
+    "open": "Încearcă aici",
+    "close": "Închide conversația de probă",
+    "title": "Conversație de probă",
+    "theirs": "jucăm la 8?",
+    "mine": "sigur, ne vedem la 8",
+    "yourReply": "Răspunsul tău",
+    "start": "Pune mouse-ul pe mesaj sau scrie în răspunsul tău. Apoi folosește comanda rapidă.",
+    "pointFirst": "Funcționează. Acum pune mai întâi mouse-ul pe mesaj.",
+    "reads": "Așa citești mesajul: „{text}”",
+    "typeFirst": "Funcționează. Acum scrie mai întâi ceva.",
+    "swaps": "Funcționează. Într-o conversație, îți înlocuiește cuvintele cu traducerea lor.",
+    "translates": "Așa traduci ce ai scris.",
+    "back": "Așa îți pui textul la loc."
+  },
+  "settings": {
+    "language": "Limba ta",
+    "automatic": "Automat ({language})",
+    "languageHint": "Mesajele sunt traduse în această limbă, iar WordTaxi o folosește și el.",
+    "translator": "Traducător",
+    "change": "Schimbă",
+    "changeTranslator": "Schimbă traducătorul",
+    "freeAndPrivate": "Gratuit și privat",
+    "text": "Textul tău",
+    "replace": "Înlocuiește-l cu traducerea",
+    "keepBoth": "Păstrează-l și adaugă traducerea sub el",
+    "worksIn": "Funcționează în",
+    "addApp": "Adaugă o aplicație",
+    "pickApp": "Alege o aplicație",
+    "apps": "Aplicații",
+    "openNow": "Deschise acum",
+    "notOpen": "Nedeschise",
+    "removeApp": "Elimină {app}",
+    "appsHint": "Funcționează cel mai bine în Discord. În aplicațiile care își ascund textul de Windows, cum e Gajim, WordTaxi folosește clipboardul pentru o clipă.",
+    "everywhere": "Și în toate celelalte aplicații, dar numai comenzile rapide",
+    "everywhereHint": "WordTaxi urmărește atunci comenzile tale rapide în toate aplicațiile care nu sunt pe tot ecranul. Acolo nu apare taxiul. Ca să traduci ce scrii într-o aplicație care își ascunde textul, adaug-o mai sus.",
+    "taxi": "Taxi",
+    "showTaxi": "Arată un taxi lângă ce ar fi tradus",
+    "taxiHint": "Dă clic pe el ca să traduci, dacă uiți tastele. Lângă mesaje apare numai în Discord. În aplicațiile care își ascund textul, cum e Gajim, nu apare niciodată.",
+    "startup": "Pornire",
+    "startWithWindows": "Pornește odată cu Windows",
+    "startupHint": "WordTaxi așteaptă atunci în fundal, cu pictograma lângă ceas.",
+    "terms": "Termeni și confidențialitate"
+  },
+  "setup": {
+    "title": "Configurează WordTaxi",
+    "how": {
+      "twice": "Îți traduce conversațiile când apeși de două ori {keys}.",
+      "hold": "Îți traduce conversațiile când ții apăsat {keys}.",
+      "once": "Îți traduce conversațiile când apeși {keys}.",
+      "own": "Îți traduce conversațiile cu propriile tale comenzi rapide."
+    },
+    "whichLanguage": "În ce limbă citești?",
+    "chooseTranslator": "Alege un traducător",
+    "promise": "WordTaxi citește un mesaj numai când îi ceri. Nu trimite niciodată unul în locul tău."
+  },
+  "translators": {
+    "title": "Schimbă traducătorul",
+    "back": "Înapoi",
+    "staysInUse": "{name} rămâne în uz până când funcționează altul.",
+    "chooseOrFix": "Alege altul sau repară traducătorul în uz.",
+    "inUse": "În uz",
+    "use": "Folosește {name}",
+    "test": "Testează",
+    "testing": "Se testează {name}…",
+    "works": "Funcționează: „{text}” în {time}",
+    "nowUses": "Gata. WordTaxi folosește acum {name}.",
+    "model": "Model",
+    "cancel": "Anulează"
+  },
+  "chatgpt": {
+    "needs": "Are nevoie de un plan Plus sau Pro",
+    "yourPlan": "Planul tău",
+    "yourPlanOf": "Planul tău, {account}",
+    "note": "Înțelege bine argoul. Se adaugă la utilizarea planului tău. Mesajele tale ajung la OpenAI.",
+    "usingPlan": "Cu planul tău ChatGPT",
+    "signIn": "Continuă cu ChatGPT",
+    "signOut": "Deconectează-te",
+    "signingIn": "Termină conectarea în browser…",
+    "signingOut": "Se deconectează…",
+    "account": "Cont",
+    "accountLabel": "Cont ChatGPT",
+    "another": "Alt cont",
+    "usedBefore": "Contul folosit înainte",
+    "manageUsage": "Gestionează utilizarea",
+    "noticeTitle": "Îți folosești planul ChatGPT",
+    "notice": "Traducerile se adaugă la utilizarea planului tău. O poți vedea și limita în setările ChatGPT.",
+    "gotIt": "Am înțeles"
+  },
+  "local": {
+    "name": "Acest PC",
+    "free": "Gratuit, fără cont",
+    "note": "Înțelege mai slab argoul. Mesajele tale rămân pe acest PC. Are nevoie de {memory} de memorie.",
+    "download": "Descarcă ({size})",
+    "progress": "Descărcare",
+    "downloading": "Se descarcă. Poți închide această fereastră.",
+    "starting": "Modelul pornește pentru prima dată…"
+  },
+  "key": {
+    "name": "Cheie API",
+    "pay": "Plătești cât folosești",
+    "about": "Pentru DeepSeek, Claude sau OpenCode. Mesajele tale ajung la cel pe care îl alegi.",
+    "deepseek": "La DeepSeek plătești cât folosești.",
+    "claude": "La Anthropic plătești cât folosești. Alte aplicații nu au voie să folosească un abonament Claude.",
+    "opencode": "Folosește creditul tău OpenCode. Abonamentul Go și modelele gratuite OpenCode nu funcționează aici.",
+    "show": "Arată",
+    "enter": "Introdu o cheie",
+    "service": "Serviciu",
+    "yours": "Cheia ta {name}",
+    "field": "Cheie API {name}",
+    "paste": "Lipește-o aici",
+    "get": "Obține o cheie",
+    "save": "Salvează",
+    "replace": "Înlocuiește cheia",
+    "remove": "Elimină cheia"
+  }
+}

@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Instellingen",
+    "quit": "Afsluiten"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Bericht:",
+    "selection": "Geselecteerd:",
+    "screen": "Op het scherm:",
+    "showAll": "Alles tonen",
+    "showLess": "Eén regel tonen",
+    "copyOriginal": "Origineel kopiëren",
+    "copyTranslation": "Vertaling kopiëren",
+    "copyMine": "Je tekst kopiëren",
+    "settings": "Instellingen",
+    "close": "Sluiten",
+    "openSettings": "Instellingen openen",
+    "working": {
+      "theirs": "Bericht wordt vertaald…",
+      "mine": "Je tekst wordt vertaald…",
+      "undo": "Je tekst wordt teruggezet…"
+    },
+    "fromTo": "Van {from} naar {to}",
+    "alreadyIn": "Dit is al in het {language}",
+    "nowIn": "Nu in het {language}",
+    "unknown": "Onbekend",
+    "change": "Taal wijzigen",
+    "changeFrom": "Van {language}. Taal wijzigen",
+    "changeTo": "Naar {language}. Taal wijzigen",
+    "changeAlready": "Dit is al in het {language}. Taal wijzigen",
+    "changeNow": "Nu in het {language}. Taal wijzigen",
+    "more": "Meer",
+    "undo": {
+      "twice": "Ongedaan maken: twee keer {keys}",
+      "hold": "Ongedaan maken: houd {keys} vast",
+      "once": "Ongedaan maken: druk op {keys}"
+    },
+    "aboutScreen": "Over tekst van je scherm",
+    "screenSelect": "Deze app gaf de tekst niet door, dus heeft WordTaxi die van een afbeelding van je scherm gelezen. Er kan een letter fout zijn. Wil je de exacte tekst? Selecteer die dan eerst en vertaal daarna.",
+    "screenAdd": "Deze app gaf de tekst niet door, dus heeft WordTaxi die van een afbeelding van je scherm gelezen. Er kan een letter fout zijn. Wil je de exacte tekst? Voeg deze app dan in de instellingen toe bij ‘{worksIn}’. Daarna kun je de tekst selecteren voordat je vertaalt.",
+    "reply": "Antwoorden",
+    "writeReply": "Antwoord schrijven en kopiëren",
+    "writeAnother": "Ander antwoord schrijven en kopiëren",
+    "writingReply": "Antwoord wordt geschreven…",
+    "replyCopied": "Antwoord gekopieerd.",
+    "paste": "Plakken met {keys}",
+    "whichLanguage": "Welke taal voor {chat}?",
+    "askedOnce": "Deze vraag krijg je één keer per chat. Je kunt het later wijzigen.",
+    "askedForAll": "Dit geldt voor alle chats in {chat}. Je kunt het later wijzigen."
+  },
+  "offers": {
+    "notChanged": "Je tekst is niet gewijzigd.",
+    "notPutBack": "Je eigen tekst is niet teruggezet.",
+    "check": "Controleer het tekstvak voordat je verstuurt.",
+    "why": {
+      "changed": "Er is intussen iets veranderd.",
+      "rich": "Er staat een vermelding, emoji of code in die kapot zou gaan.",
+      "lost": "In de vertaling is een link veranderd of een emoji verdwenen.",
+      "clipboard": "WordTaxi heeft hiervoor je klembord nodig, maar dat is bezet of bevat iets wat niet teruggezet kan worden.",
+      "fixed": "Deze app nam de nieuwe tekst niet over.",
+      "unsure": "Daarin is niet te zien wat WordTaxi heeft getypt. Dit is je eigen tekst:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Er ging iets mis."
+    },
+    "nothing": {
+      "what": "Wijs met de muis een bericht aan, of typ eerst je eigen bericht."
+    },
+    "nomessage": {
+      "what": "Wijs met de muis een bericht aan en probeer het opnieuw."
+    },
+    "notext": {
+      "what": "Dit bericht heeft geen tekst."
+    },
+    "notextbox": {
+      "what": "Klik eerst in het vak waarin je je bericht typt."
+    },
+    "notlisted": {
+      "what": "Deze app verbergt wat je typt.",
+      "todo": "Voeg hem in de instellingen eerst toe bij ‘{worksIn}’."
+    },
+    "nothingcopied": {
+      "what": "Klik in het bericht dat je aan het typen bent en probeer het opnieuw."
+    },
+    "clipboard": {
+      "what": "WordTaxi kan je klembord nu niet gebruiken.",
+      "todo": "Kopieer iets anders en probeer het opnieuw."
+    },
+    "nodraft": {
+      "what": "Typ eerst je bericht."
+    },
+    "composing": {
+      "what": "Maak eerst het woord af dat je aan het typen bent."
+    },
+    "long": {
+      "what": "Dit is te lang om te vertalen."
+    },
+    "copy": {
+      "what": "Kopiëren is niet gelukt."
+    },
+    "engine": {
+      "what": "WordTaxi heeft nog geen vertaler.",
+      "todo": "Kies er eerst een."
+    },
+    "nokey": {
+      "what": "De API-sleutel ontbreekt.",
+      "todo": "Voeg hem eerst toe."
+    },
+    "key": {
+      "what": "De API-sleutel is niet geaccepteerd.",
+      "todo": "Controleer of hij compleet is en nog werkt."
+    },
+    "credit": {
+      "what": "Je tegoed bij deze dienst is op.",
+      "todo": "Vul het daar aan of kies een andere vertaler."
+    },
+    "limit": {
+      "what": "Te veel verzoeken.",
+      "todo": "Wacht even."
+    },
+    "model": {
+      "what": "Dit model is niet beschikbaar.",
+      "todo": "Kies een ander model."
+    },
+    "down": {
+      "what": "De dienst heeft op dit moment een probleem.",
+      "todo": "Probeer het opnieuw."
+    },
+    "offline": {
+      "what": "De dienst is niet bereikbaar.",
+      "todo": "Controleer je internetverbinding."
+    },
+    "timeout": {
+      "what": "Het duurde te lang.",
+      "todo": "Probeer het opnieuw."
+    },
+    "refused": {
+      "what": "Het model weigerde dit te vertalen."
+    },
+    "empty": {
+      "what": "Het model stuurde niets terug.",
+      "todo": "Probeer het opnieuw."
+    },
+    "noreply": {
+      "what": "Het model op deze pc kan alleen vertalen."
+    },
+    "cut": {
+      "what": "De vertaling is afgekapt.",
+      "todo": "Probeer het opnieuw."
+    },
+    "signin": {
+      "what": "Je bent niet meer ingelogd bij ChatGPT.",
+      "todo": "Log opnieuw in."
+    },
+    "turneddown": {
+      "what": "OpenAI heeft deze login afgewezen.",
+      "todo": "Als je een ander account gebruikte dan de vorige keer, kies dan eerst ‘{another}’."
+    },
+    "rejected": {
+      "what": "OpenAI heeft je login niet geaccepteerd.",
+      "todo": "Log opnieuw in."
+    },
+    "declined": {
+      "what": "WordTaxi mag je ChatGPT-abonnement nog niet gebruiken.",
+      "todo": "Log opnieuw in en sta het toe."
+    },
+    "otheraccount": {
+      "what": "Je bent ingelogd met een ander account dan hier is gekozen.",
+      "todo": "Kies ‘{another}’ en probeer het opnieuw."
+    },
+    "plan": {
+      "what": "Dit ChatGPT-account kun je hier niet gebruiken.",
+      "todo": "OpenAI staat alleen Plus- en Pro-abonnementen toe."
+    },
+    "blocked": {
+      "what": "OpenAI stond dit verzoek niet toe."
+    },
+    "planlimit": {
+      "what": "Je hebt een limiet van je ChatGPT-abonnement bereikt.",
+      "todo": "Bekijk je verbruik of kies een andere vertaler."
+    },
+    "notrevoked": {
+      "what": "Je bent hier uitgelogd, maar dat kon niet aan OpenAI worden doorgegeven.",
+      "todo": "Je kunt WordTaxi ook loskoppelen in de instellingen van ChatGPT."
+    },
+    "browser": {
+      "what": "Je browser kon niet worden geopend."
+    },
+    "download": {
+      "what": "Het model staat nog niet op deze pc.",
+      "todo": "Download het eerst."
+    },
+    "disk": {
+      "what": "Het model kon niet worden geïnstalleerd."
+    },
+    "shortcut": {
+      "what": "Gebruik een letter of cijfer met Ctrl of Alt, of een F-toets."
+    },
+    "onlyalone": {
+      "what": "Deze toets alleen is al een deel van andere sneltoetsen.",
+      "todo": "Neem een F-toets, of een letter met Ctrl of Alt."
+    },
+    "typing": {
+      "what": "Deze toets is om mee te typen.",
+      "todo": "Druk er Ctrl of Alt bij in, of neem een F-toets."
+    },
+    "editing": {
+      "what": "Deze toetsen heb je nodig om te kopiëren en te bewerken.",
+      "todo": "Kies andere."
+    },
+    "altgr": {
+      "what": "Met Ctrl en Alt samen typ je op veel toetsenborden speciale tekens.",
+      "todo": "Kies andere."
+    },
+    "altalone": {
+      "what": "Alt opent menu's.",
+      "todo": "Gebruik Ctrl of Shift, of druk er een andere toets bij in."
+    },
+    "closes": {
+      "what": "Deze toetsen sluiten het venster.",
+      "todo": "Kies andere."
+    },
+    "winkey": {
+      "what": "De Windows-toets is van Windows.",
+      "todo": "Kies een andere."
+    },
+    "f12": {
+      "what": "Windows houdt F12 voor zichzelf.",
+      "todo": "Kies een andere."
+    },
+    "clash": {
+      "what": "Bij de eerste druk zou de andere actie al starten."
+    },
+    "save": {
+      "what": "Opslaan is niet gelukt."
+    },
+    "startup": {
+      "what": "Windows stond dit niet toe."
+    }
+  },
+  "status": {
+    "ready": "Actief in {apps}",
+    "readyMany": {
+      "one": "Actief in {count} app",
+      "other": "Actief in je {count} apps"
+    },
+    "readyEverywhere": "Actief in alle apps",
+    "cannot": "Kan nu niet vertalen",
+    "noApps": "Voeg hieronder een app toe om te beginnen",
+    "badShortcut": "Een sneltoets werkt niet"
+  },
+  "problem": {
+    "title": "Probleem",
+    "tryAgain": "Opnieuw proberen",
+    "stillThere": "Opnieuw geprobeerd. Het werkt nog steeds niet.",
+    "addKey": "Sleutel toevoegen",
+    "newKey": "Nieuwe sleutel invoeren",
+    "pickModel": "Ander model kiezen",
+    "details": "Details"
+  },
+  "shortcuts": {
+    "title": "Sneltoetsen",
+    "read": {
+      "title": "Een bericht lezen",
+      "hint": "Wijs het eerst aan met de muis."
+    },
+    "write": {
+      "title": "Je eigen tekst vertalen",
+      "hint": "Doe het nog eens om het ongedaan te maken. Versturen doe je zelf met Enter."
+    },
+    "way": {
+      "twice": "Twee keer",
+      "hold": "Vasthouden",
+      "once": "Eén keer"
+    },
+    "press": {
+      "twice": "Druk twee keer snel op Ctrl of Shift, of druk op andere toetsen. Met Esc annuleer je.",
+      "hold": "Houd Ctrl of Shift vast, of druk op andere toetsen. Met Esc annuleer je.",
+      "once": "Druk op de toetsen, of op Esc om te annuleren."
+    },
+    "change": "{keys} wijzigen voor ‘{job}’",
+    "cancel": "Annuleren",
+    "taken": "Een ander programma gebruikt deze toetsen. Kies andere.",
+    "tooSoon": {
+      "twice": "Bij één druk zou er al iets gebeuren, voordat je twee keer op de toetsen voor ‘{job}’ kunt drukken.",
+      "hold": "Bij één druk zou er al iets gebeuren, voordat je de toetsen voor ‘{job}’ kunt vasthouden."
+    },
+    "alreadyOnce": "‘{job}’ reageert al op één druk op deze toetsen.",
+    "pickOthers": "Andere toetsen kiezen",
+    "instead": {
+      "twice": "Twee keer drukken voor ‘{job}’",
+      "hold": "Vasthouden voor ‘{job}’"
+    },
+    "same": "Voor beide hetzelfde. Bewoog je het laatst de muis, dan lees je het bericht. Typte je het laatst, dan wordt je tekst vertaald.",
+    "reset": "Resetten",
+    "button": "Knop: {name}."
+  },
+  "sample": {
+    "open": "Hier uitproberen",
+    "close": "Voorbeeldchat sluiten",
+    "title": "Voorbeeldchat",
+    "theirs": "zullen we om 8 uur gamen?",
+    "mine": "is goed, tot 8 uur",
+    "yourReply": "Je antwoord",
+    "start": "Wijs het bericht aan met de muis of typ iets in je antwoord. Gebruik dan je sneltoets.",
+    "pointFirst": "Dat werkt. Wijs nu eerst het bericht aan met de muis.",
+    "reads": "Zo lees je het bericht: ‘{text}’",
+    "typeFirst": "Dat werkt. Typ nu eerst iets.",
+    "swaps": "Dat werkt. In een chat worden je woorden vervangen door de vertaling.",
+    "translates": "Zo vertaal je wat je hebt getypt.",
+    "back": "Zo krijg je je eigen woorden terug."
+  },
+  "settings": {
+    "language": "Je taal",
+    "automatic": "Automatisch ({language})",
+    "languageHint": "Berichten worden naar deze taal vertaald. WordTaxi gebruikt die zelf ook.",
+    "translator": "Vertaler",
+    "change": "Wijzigen",
+    "changeTranslator": "Vertaler wijzigen",
+    "freeAndPrivate": "Gratis en privé",
+    "text": "Je tekst",
+    "replace": "Vervangen door de vertaling",
+    "keepBoth": "Behouden en de vertaling eronder zetten",
+    "worksIn": "Werkt in",
+    "addApp": "App toevoegen",
+    "pickApp": "Kies een app",
+    "apps": "Apps",
+    "openNow": "Nu open",
+    "notOpen": "Niet open",
+    "removeApp": "{app} verwijderen",
+    "appsHint": "Werkt het best in Discord. In apps die hun tekst verbergen voor Windows, zoals Gajim, gebruikt WordTaxi even je klembord.",
+    "everywhere": "Ook in alle andere apps, maar alleen de sneltoetsen",
+    "everywhereHint": "WordTaxi let dan op je sneltoetsen in elke app die niet op volledig scherm staat. Een taxi zie je daar niet. Wil je vertalen wat je typt in een app die zijn tekst verbergt? Voeg die app dan hierboven toe.",
+    "taxi": "Taxi",
+    "showTaxi": "Een taxi tonen naast de tekst die vertaald zou worden",
+    "taxiHint": "Klik erop om te vertalen als je de toetsen vergeet. Naast berichten verschijnt de taxi alleen in Discord. In apps die hun tekst verbergen, zoals Gajim, verschijnt hij nooit.",
+    "startup": "Opstarten",
+    "startWithWindows": "Starten met Windows",
+    "startupHint": "WordTaxi wacht dan op de achtergrond, met het pictogram naast de klok.",
+    "terms": "Voorwaarden en privacy"
+  },
+  "setup": {
+    "title": "WordTaxi instellen",
+    "how": {
+      "twice": "Het vertaalt je chats als je twee keer snel op {keys} drukt.",
+      "hold": "Het vertaalt je chats als je {keys} vasthoudt.",
+      "once": "Het vertaalt je chats als je op {keys} drukt.",
+      "own": "Het vertaalt je chats met je eigen sneltoetsen."
+    },
+    "whichLanguage": "In welke taal wil je lezen?",
+    "chooseTranslator": "Kies een vertaler",
+    "promise": "WordTaxi leest een bericht alleen als jij erom vraagt. Het verstuurt er nooit een voor je."
+  },
+  "translators": {
+    "title": "Vertaler wijzigen",
+    "back": "Terug",
+    "staysInUse": "{name} blijft in gebruik tot een andere vertaler werkt.",
+    "chooseOrFix": "Kies een andere of los het probleem met de huidige op.",
+    "inUse": "In gebruik",
+    "use": "{name} gebruiken",
+    "test": "Testen",
+    "testing": "{name} wordt getest…",
+    "works": "Het werkt: ‘{text}’ in {time}",
+    "nowUses": "Klaar. {name} is nu je vertaler.",
+    "model": "Model",
+    "cancel": "Annuleren"
+  },
+  "chatgpt": {
+    "needs": "Plus- of Pro-abonnement nodig",
+    "yourPlan": "Je abonnement",
+    "yourPlanOf": "Je abonnement, {account}",
+    "note": "Goed in straattaal. Telt mee voor het verbruik van je abonnement. Je berichten gaan naar OpenAI.",
+    "usingPlan": "Met je ChatGPT-abonnement",
+    "signIn": "Doorgaan met ChatGPT",
+    "signOut": "Uitloggen",
+    "signingIn": "Rond het inloggen af in je browser…",
+    "signingOut": "Bezig met uitloggen…",
+    "account": "Account",
+    "accountLabel": "ChatGPT-account",
+    "another": "Ander account",
+    "usedBefore": "Het account dat je eerder gebruikte",
+    "manageUsage": "Verbruik beheren",
+    "noticeTitle": "Je gebruikt je ChatGPT-abonnement",
+    "notice": "Vertalingen tellen mee voor het verbruik van je abonnement. In de instellingen van ChatGPT kun je dat bekijken en beperken.",
+    "gotIt": "Begrepen"
+  },
+  "local": {
+    "name": "Deze pc",
+    "free": "Gratis, zonder account",
+    "note": "Minder goed in straattaal. Je berichten blijven op deze pc. Heeft {memory} geheugen nodig.",
+    "download": "Downloaden ({size})",
+    "progress": "Download",
+    "downloading": "Bezig met downloaden. Je kunt dit venster sluiten.",
+    "starting": "Wordt voor het eerst gestart…"
+  },
+  "key": {
+    "name": "API-sleutel",
+    "pay": "Je betaalt voor wat je gebruikt",
+    "about": "Voor DeepSeek, Claude of OpenCode. Je berichten gaan naar de dienst die je kiest.",
+    "deepseek": "Je betaalt DeepSeek voor wat je gebruikt.",
+    "claude": "Je betaalt Anthropic voor wat je gebruikt. Andere apps mogen geen Claude-abonnement gebruiken.",
+    "opencode": "Gebruikt je OpenCode-tegoed. Het Go-abonnement en de gratis modellen van OpenCode werken hier niet.",
+    "show": "Tonen",
+    "enter": "Sleutel invoeren",
+    "service": "Dienst",
+    "yours": "Je sleutel voor {name}",
+    "field": "API-sleutel voor {name}",
+    "paste": "Plak hem hier",
+    "get": "Sleutel aanvragen",
+    "save": "Opslaan",
+    "replace": "Sleutel vervangen",
+    "remove": "Sleutel verwijderen"
+  }
+}

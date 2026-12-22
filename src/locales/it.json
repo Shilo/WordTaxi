@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Impostazioni",
+    "quit": "Esci"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Maiusc",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Messaggio:",
+    "selection": "Selezione:",
+    "screen": "Sullo schermo:",
+    "showAll": "Mostra tutto",
+    "showLess": "Mostra una riga",
+    "copyOriginal": "Copia l’originale",
+    "copyTranslation": "Copia la traduzione",
+    "copyMine": "Copia il tuo testo",
+    "settings": "Impostazioni",
+    "close": "Chiudi",
+    "openSettings": "Apri impostazioni",
+    "working": {
+      "theirs": "Traduzione del messaggio…",
+      "mine": "Traduzione del tuo testo…",
+      "undo": "Ripristino del tuo testo…"
+    },
+    "fromTo": "Da {from} a {to}",
+    "alreadyIn": "È già in {language}",
+    "nowIn": "Ora in {language}",
+    "unknown": "lingua sconosciuta",
+    "change": "Cambia lingua",
+    "changeFrom": "Da {language}. Cambia lingua",
+    "changeTo": "A {language}. Cambia lingua",
+    "changeAlready": "È già in {language}. Cambia lingua",
+    "changeNow": "Ora in {language}. Cambia lingua",
+    "more": "Altre",
+    "undo": {
+      "twice": "Premi due volte {keys} per annullare",
+      "hold": "Tieni premuto {keys} per annullare",
+      "once": "Premi {keys} per annullare"
+    },
+    "aboutScreen": "Informazioni sul testo dello schermo",
+    "screenSelect": "Questa app non ha condiviso il testo, quindi WordTaxi l’ha letto da un’immagine del tuo schermo. Qualche lettera può essere sbagliata. Per avere il testo esatto, prima selezionalo, poi traduci.",
+    "screenAdd": "Questa app non ha condiviso il testo, quindi WordTaxi l’ha letto da un’immagine del tuo schermo. Qualche lettera può essere sbagliata. Per avere il testo esatto, aggiungi questa app a “{worksIn}” nelle impostazioni. Così potrai selezionare il testo prima di tradurre.",
+    "reply": "Rispondi",
+    "writeReply": "Scrivi una risposta e copiala",
+    "writeAnother": "Scrivi un’altra risposta e copiala",
+    "writingReply": "Scrittura di una risposta…",
+    "replyCopied": "Risposta copiata.",
+    "paste": "Incollala con {keys}",
+    "whichLanguage": "Quale lingua per {chat}?",
+    "askedOnce": "La domanda appare una volta per chat. Puoi cambiare lingua più tardi.",
+    "askedForAll": "Vale per tutte le chat di {chat}. Puoi cambiare lingua più tardi."
+  },
+  "offers": {
+    "notChanged": "Il tuo testo non è stato modificato.",
+    "notPutBack": "Il tuo testo non è stato ripristinato.",
+    "check": "Controlla la casella di testo prima di inviare.",
+    "why": {
+      "changed": "Nel frattempo è cambiato qualcosa.",
+      "rich": "Contiene una menzione, un’emoji o del codice che andrebbe perso.",
+      "lost": "La traduzione ha cambiato un link o perso un’emoji.",
+      "clipboard": "Servono gli Appunti, ma sono occupati o contengono qualcosa che non si potrebbe ripristinare.",
+      "fixed": "Questa app non ha accettato il nuovo testo.",
+      "unsure": "Non mostra quello che ha scritto WordTaxi. Questo è il tuo testo:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Qualcosa è andato storto."
+    },
+    "nothing": {
+      "what": "Porta il mouse su un messaggio, o prima scrivi il tuo."
+    },
+    "nomessage": {
+      "what": "Porta il mouse su un messaggio, poi riprova."
+    },
+    "notext": {
+      "what": "Questo messaggio non ha testo."
+    },
+    "notextbox": {
+      "what": "Prima fai clic nella casella in cui scrivi il messaggio."
+    },
+    "notlisted": {
+      "what": "Questa app nasconde quello che scrivi.",
+      "todo": "Prima aggiungila a “{worksIn}” nelle impostazioni."
+    },
+    "nothingcopied": {
+      "what": "Fai clic nel messaggio che stai scrivendo, poi riprova."
+    },
+    "clipboard": {
+      "what": "WordTaxi non può usare gli Appunti in questo momento.",
+      "todo": "Copia qualcos’altro, poi riprova."
+    },
+    "nodraft": {
+      "what": "Prima scrivi il tuo messaggio."
+    },
+    "composing": {
+      "what": "Prima finisci la parola che stai scrivendo."
+    },
+    "long": {
+      "what": "È troppo lungo da tradurre."
+    },
+    "copy": {
+      "what": "Copia non riuscita."
+    },
+    "engine": {
+      "what": "WordTaxi non ha ancora un traduttore.",
+      "todo": "Prima scegline uno."
+    },
+    "nokey": {
+      "what": "Manca la chiave API.",
+      "todo": "Prima aggiungila."
+    },
+    "key": {
+      "what": "La chiave API non è stata accettata.",
+      "todo": "Controlla che sia completa e che funzioni ancora."
+    },
+    "credit": {
+      "what": "Il tuo account su questo servizio ha finito il credito.",
+      "todo": "Ricaricalo lì, o cambia traduttore."
+    },
+    "limit": {
+      "what": "Troppe richieste.",
+      "todo": "Aspetta un momento."
+    },
+    "model": {
+      "what": "Questo modello non è disponibile.",
+      "todo": "Scegline un altro."
+    },
+    "down": {
+      "what": "Il servizio ha un problema in questo momento.",
+      "todo": "Riprova."
+    },
+    "offline": {
+      "what": "Il servizio non è raggiungibile.",
+      "todo": "Controlla la connessione."
+    },
+    "timeout": {
+      "what": "Ci è voluto troppo tempo.",
+      "todo": "Riprova."
+    },
+    "refused": {
+      "what": "Il modello si è rifiutato di tradurre questo testo."
+    },
+    "empty": {
+      "what": "Il modello non ha risposto nulla.",
+      "todo": "Riprova."
+    },
+    "noreply": {
+      "what": "Il modello su questo PC può solo tradurre."
+    },
+    "cut": {
+      "what": "La traduzione si è interrotta a metà.",
+      "todo": "Riprova."
+    },
+    "signin": {
+      "what": "Il tuo accesso a ChatGPT è scaduto.",
+      "todo": "Accedi di nuovo."
+    },
+    "turneddown": {
+      "what": "OpenAI ha rifiutato questo accesso.",
+      "todo": "Se hai usato un account diverso dall’ultima volta, prima scegli “{another}”."
+    },
+    "rejected": {
+      "what": "OpenAI non ha accettato il tuo accesso.",
+      "todo": "Accedi di nuovo."
+    },
+    "declined": {
+      "what": "WordTaxi non ha ancora il permesso di usare il tuo piano ChatGPT.",
+      "todo": "Accedi di nuovo e dai il permesso."
+    },
+    "otheraccount": {
+      "what": "Hai fatto l’accesso con un account diverso da quello scelto qui.",
+      "todo": "Scegli “{another}” e riprova."
+    },
+    "plan": {
+      "what": "Questo account ChatGPT non si può usare qui.",
+      "todo": "OpenAI consente solo i piani Plus e Pro."
+    },
+    "blocked": {
+      "what": "OpenAI non ha consentito questa richiesta."
+    },
+    "planlimit": {
+      "what": "Hai raggiunto un limite del tuo piano ChatGPT.",
+      "todo": "Controlla il tuo utilizzo, o cambia traduttore."
+    },
+    "notrevoked": {
+      "what": "Qui l’account è scollegato, ma non è stato possibile avvisare OpenAI.",
+      "todo": "Puoi scollegare WordTaxi anche nelle impostazioni di ChatGPT."
+    },
+    "browser": {
+      "what": "Non è stato possibile aprire il browser."
+    },
+    "download": {
+      "what": "Il modello non è ancora su questo PC.",
+      "todo": "Prima scaricalo."
+    },
+    "disk": {
+      "what": "Installazione del modello non riuscita."
+    },
+    "shortcut": {
+      "what": "Usa una lettera o un numero con Ctrl o Alt, oppure un tasto F."
+    },
+    "onlyalone": {
+      "what": "Questo tasto da solo fa parte di altre scorciatoie.",
+      "todo": "Usa un tasto F, o una lettera con Ctrl o Alt."
+    },
+    "typing": {
+      "what": "Questo tasto serve per scrivere.",
+      "todo": "Premilo con Ctrl o Alt, oppure usa un tasto F."
+    },
+    "editing": {
+      "what": "Questi tasti ti servono per copiare e modificare.",
+      "todo": "Scegline altri."
+    },
+    "altgr": {
+      "what": "Su molte tastiere, Ctrl con Alt scrive caratteri speciali.",
+      "todo": "Scegline altri."
+    },
+    "altalone": {
+      "what": "Alt apre i menu.",
+      "todo": "Usa Ctrl o Maiusc, oppure premi un altro tasto insieme ad Alt."
+    },
+    "closes": {
+      "what": "Questi tasti chiudono la finestra.",
+      "todo": "Scegline altri."
+    },
+    "winkey": {
+      "what": "Il tasto Windows è riservato a Windows.",
+      "todo": "Scegline un altro."
+    },
+    "f12": {
+      "what": "F12 è riservato a Windows.",
+      "todo": "Scegline un altro."
+    },
+    "clash": {
+      "what": "Premendo la prima volta partirebbe già l’altra scorciatoia."
+    },
+    "save": {
+      "what": "Salvataggio non riuscito."
+    },
+    "startup": {
+      "what": "Windows non l’ha consentito."
+    }
+  },
+  "status": {
+    "ready": "Attivo su {apps}",
+    "readyMany": {
+      "one": "Attivo su {count} app",
+      "other": "Attivo sulle tue {count} app"
+    },
+    "readyEverywhere": "Attivo su tutte le app",
+    "cannot": "Al momento non può tradurre",
+    "noApps": "Aggiungi un’app qui sotto per iniziare",
+    "badShortcut": "Una scorciatoia non funziona"
+  },
+  "problem": {
+    "title": "Problema",
+    "tryAgain": "Riprova",
+    "stillThere": "Nuovo tentativo fatto. Ancora non funziona.",
+    "addKey": "Aggiungi una chiave",
+    "newKey": "Inserisci una nuova chiave",
+    "pickModel": "Scegli un altro modello",
+    "details": "Dettagli"
+  },
+  "shortcuts": {
+    "title": "Scorciatoie",
+    "read": {
+      "title": "Leggi un messaggio",
+      "hint": "Prima portaci sopra il mouse."
+    },
+    "write": {
+      "title": "Traduci quello che hai scritto",
+      "hint": "Ripeti per annullare. Per inviare, premi tu Invio."
+    },
+    "way": {
+      "twice": "Due volte",
+      "hold": "Tieni premuto",
+      "once": "Una volta"
+    },
+    "press": {
+      "twice": "Premi due volte Ctrl o Maiusc, oppure premi altri tasti. Esc annulla.",
+      "hold": "Tieni premuto Ctrl o Maiusc, oppure premi altri tasti. Esc annulla.",
+      "once": "Premi i tasti, oppure Esc per annullare."
+    },
+    "change": "Cambia {keys} per “{job}”",
+    "cancel": "Annulla",
+    "taken": "Un altro programma usa questi tasti. Cambiali.",
+    "tooSoon": {
+      "twice": "Una sola pressione farebbe partire la scorciatoia prima che tu possa premere due volte i tasti per “{job}”.",
+      "hold": "Una sola pressione farebbe partire la scorciatoia prima che tu possa tenere premuti i tasti per “{job}”."
+    },
+    "alreadyOnce": "“{job}” parte già premendo una volta questi tasti.",
+    "pickOthers": "Scegli altri tasti",
+    "instead": {
+      "twice": "Premili due volte per “{job}”",
+      "hold": "Tienili premuti per “{job}”"
+    },
+    "same": "Uguali per entrambi: legge se l’ultima cosa che hai fatto è muovere il mouse, traduce se è scrivere.",
+    "reset": "Ripristina",
+    "button": "Pulsante: {name}."
+  },
+  "sample": {
+    "open": "Prova qui",
+    "close": "Chiudi la chat di prova",
+    "title": "Chat di prova",
+    "theirs": "giochiamo alle 8?",
+    "mine": "va bene, ci vediamo alle 8",
+    "yourReply": "La tua risposta",
+    "start": "Porta il mouse sul messaggio o scrivi nella tua risposta. Poi usa la tua scorciatoia.",
+    "pointFirst": "Funziona. Ora porta prima il mouse sul messaggio.",
+    "reads": "Così leggi il messaggio: “{text}”",
+    "typeFirst": "Funziona. Ora scrivi prima qualcosa.",
+    "swaps": "Funziona. In una chat, sostituisce le tue parole con la traduzione.",
+    "translates": "Così traduci quello che hai scritto.",
+    "back": "Così ripristini il tuo testo."
+  },
+  "settings": {
+    "language": "La tua lingua",
+    "automatic": "Automatica ({language})",
+    "languageHint": "I messaggi vengono tradotti in questa lingua, e la usa anche WordTaxi.",
+    "translator": "Traduttore",
+    "change": "Cambia",
+    "changeTranslator": "Cambia traduttore",
+    "freeAndPrivate": "Gratis e privato",
+    "text": "Il tuo testo",
+    "replace": "Sostituiscilo con la traduzione",
+    "keepBoth": "Mantienilo e aggiungi sotto la traduzione",
+    "worksIn": "Funziona su",
+    "addApp": "Aggiungi un’app",
+    "pickApp": "Scegli un’app",
+    "apps": "App",
+    "openNow": "Aperte ora",
+    "notOpen": "Non aperte",
+    "removeApp": "Rimuovi {app}",
+    "appsHint": "Funziona al meglio su Discord. Nelle app che nascondono il testo a Windows, come Gajim, WordTaxi usa gli Appunti per un momento.",
+    "everywhere": "Anche su tutte le altre app, ma solo le scorciatoie",
+    "everywhereHint": "Così WordTaxi fa attenzione alle tue scorciatoie in tutte le app che non sono a schermo intero. Lì il taxi non appare. Per tradurre quello che scrivi in un’app che nasconde il testo, aggiungila qui sopra.",
+    "taxi": "Taxi",
+    "showTaxi": "Mostra un taxi accanto a ciò che verrebbe tradotto",
+    "taxiHint": "Fai clic sul taxi per tradurre, se dimentichi i tasti. Accanto ai messaggi appare solo su Discord. Nelle app che nascondono il testo, come Gajim, non appare mai.",
+    "startup": "Avvio",
+    "startWithWindows": "Avvia con Windows",
+    "startupHint": "Così WordTaxi resta in attesa in background, con la sua icona accanto all’orologio.",
+    "terms": "Termini e privacy"
+  },
+  "setup": {
+    "title": "Configura WordTaxi",
+    "how": {
+      "twice": "Traduce le tue chat quando premi due volte {keys}.",
+      "hold": "Traduce le tue chat quando tieni premuto {keys}.",
+      "once": "Traduce le tue chat quando premi {keys}.",
+      "own": "Traduce le tue chat con le tue scorciatoie."
+    },
+    "whichLanguage": "In quale lingua leggi?",
+    "chooseTranslator": "Scegli un traduttore",
+    "promise": "WordTaxi legge un messaggio solo quando glielo chiedi. Non ne invia mai uno al posto tuo."
+  },
+  "translators": {
+    "title": "Cambia traduttore",
+    "back": "Indietro",
+    "staysInUse": "{name} resta in uso finché un altro non funziona.",
+    "chooseOrFix": "Scegline un altro, o sistema quello in uso.",
+    "inUse": "In uso",
+    "use": "Usa {name}",
+    "test": "Prova",
+    "testing": "Prova di {name}…",
+    "works": "Funziona: “{text}” in {time}",
+    "nowUses": "Fatto. Ora WordTaxi usa {name}.",
+    "model": "Modello",
+    "cancel": "Annulla"
+  },
+  "chatgpt": {
+    "needs": "Serve un piano Plus o Pro",
+    "yourPlan": "Il tuo piano",
+    "yourPlanOf": "Il tuo piano, {account}",
+    "note": "Se la cava bene con lo slang. Conta come utilizzo del tuo piano. I tuoi messaggi vanno a OpenAI.",
+    "usingPlan": "Con il tuo piano ChatGPT",
+    "signIn": "Continua con ChatGPT",
+    "signOut": "Esci dall’account",
+    "signingIn": "Completa l’accesso nel browser…",
+    "signingOut": "Uscita dall’account…",
+    "account": "Account",
+    "accountLabel": "Account ChatGPT",
+    "another": "Un altro account",
+    "usedBefore": "L’account che hai usato prima",
+    "manageUsage": "Gestisci utilizzo",
+    "noticeTitle": "Stai usando il tuo piano ChatGPT",
+    "notice": "Le traduzioni contano come utilizzo del tuo piano. Puoi vederlo e limitarlo nelle impostazioni di ChatGPT.",
+    "gotIt": "Ho capito"
+  },
+  "local": {
+    "name": "Questo PC",
+    "free": "Gratis, senza account",
+    "note": "Se la cava peggio con lo slang. I tuoi messaggi restano su questo PC. Servono {memory} di memoria.",
+    "download": "Scarica ({size})",
+    "progress": "Download",
+    "downloading": "Download in corso. Puoi chiudere questa finestra.",
+    "starting": "Primo avvio del modello…"
+  },
+  "key": {
+    "name": "Chiave API",
+    "pay": "Paghi quello che usi",
+    "about": "Per DeepSeek, Claude o OpenCode. I tuoi messaggi vanno a quello che scegli.",
+    "deepseek": "Paghi a DeepSeek quello che usi.",
+    "claude": "Paghi ad Anthropic quello che usi. Non permette ad altre app di usare un abbonamento Claude.",
+    "opencode": "Usa il tuo credito OpenCode. L’abbonamento Go e i modelli gratuiti di OpenCode qui non funzionano.",
+    "show": "Mostra",
+    "enter": "Inserisci una chiave",
+    "service": "Servizio",
+    "yours": "La tua chiave {name}",
+    "field": "Chiave API {name}",
+    "paste": "Incollala qui",
+    "get": "Ottieni una chiave",
+    "save": "Salva",
+    "replace": "Sostituisci chiave",
+    "remove": "Rimuovi chiave"
+  }
+}

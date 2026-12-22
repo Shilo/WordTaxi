@@ -182,7 +182,7 @@ pub async fn reply(
     if !engine.can_reply() {
         return Err(Failure::new("noreply"));
     }
-    let system = reply_instructions(language, &settings.my_language);
+    let system = reply_instructions(language, settings.language());
     let result = in_time(
         engine,
         |http| answer(app, http, engine, None, &system, message),
@@ -197,7 +197,7 @@ pub async fn reply(
 /// Translates a sample with this engine. `key` is a new API key for it, which isn't saved yet.
 pub async fn try_out(app: &Arc<App>, engine: Engine, key: Option<&str>) -> Result<String, Failure> {
     let round = app.round();
-    let to = if app.settings().my_language == "Spanish" {
+    let to = if app.settings().language() == "Spanish" {
         "English"
     } else {
         "Spanish"

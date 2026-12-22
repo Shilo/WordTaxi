@@ -148,7 +148,7 @@ fn the_first_start_asks_for_a_language_and_a_translator() {
         let language: IUIAutomationValuePattern = page.usable("Your language", UIA_ValuePatternId);
         assert_eq!(
             unsafe { language.CurrentValue() }.unwrap().to_string(),
-            Settings::default().my_language,
+            format!("Automatic ({})", Settings::default().language()),
             "it starts with the language of Windows"
         );
         until("icons that Windows need not shrink", || {

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { failureText, offers, offerText, plainText } from './text';
+import en from './locales/en.json';
+import { failureText, offerText, plainText } from './text';
 
 const folder = 'src-tauri/src';
 const rust = readdirSync(folder, { recursive: true, encoding: 'utf8' })
@@ -10,7 +11,7 @@ const rust = readdirSync(folder, { recursive: true, encoding: 'utf8' })
 
 test('every failure the app can report has its own words', () => {
   const codes = [...rust.matchAll(/(?:Failure::(?:new|with)|self\.note|Err|ok_or)\(\s*"(\w+)"/g)].map((m) => m[1]);
-  const mapped = [...rust.matchAll(/=> "(\w+)",/g)].map((m) => m[1]).filter((c) => !(c in offers));
+  const mapped = [...rust.matchAll(/=> "(\w+)",/g)].map((m) => m[1]).filter((c) => !(c in en.offers.why));
   expect(codes.length).toBeGreaterThan(20);
   // "other" shows the detail, and "stopped" is the user's own choice, so nothing is shown.
   const missing = [...new Set([...codes, ...mapped])].filter(

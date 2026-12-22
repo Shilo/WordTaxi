@@ -17,12 +17,13 @@ h2, h3 { font-size: 15px; line-height: 22px; font-weight: 600 }
 .apart { justify-content: space-between }
 select {
   appearance: none;
-  padding-right: 32px;
+  padding-inline-end: 32px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8473' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 16px;
 }
+[dir=rtl] select { background-position-x: left 9px }
 option { background: var(--panel) }
 [id$='-model'] { max-width: 170px }
 input[type=password], #reply { flex: 1 1 180px; background: var(--page) }
@@ -81,13 +82,13 @@ details p { overflow-wrap: anywhere; user-select: text }
 
 .row { display: grid; grid-template-columns: 124px 1fr; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line) }
 .row:first-child { border-top: 0; padding-top: 0 }
-.row > h2 { padding-top: 6px }
+.row > h2 { padding-top: 6px; overflow-wrap: anywhere; hyphens: auto }
 .row .link { margin-top: 4px }
 .row .apart { flex-wrap: nowrap; align-items: flex-start }
 .row .apart > div { padding-top: 6px }
 .modes { display: grid; gap: 6px; padding-top: 6px }
 .modes label { display: flex; align-items: center; gap: 10px; cursor: pointer }
-.app { display: inline-flex; align-items: center; min-height: 34px; padding-left: 12px; border-radius: 6px; background: var(--hover) }
+.app { display: inline-flex; align-items: center; min-height: 34px; padding-inline-start: 12px; border-radius: 6px; background: var(--hover) }
 .bare { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none }
 .bare:hover { background: var(--line) }
 .row .line + .soft { margin-top: 6px }
@@ -100,11 +101,11 @@ section > h2 { margin-bottom: 8px }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px }
 .head h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 24px }
 .head .soft { margin-top: 2px }
-.used { display: inline-flex; align-items: center; gap: 3px; padding: 0 7px 0 4px; border: 1px solid currentColor; border-radius: 4px; font-size: 13px; line-height: 18px }
+.used { display: inline-flex; align-items: center; gap: 3px; padding-inline: 4px 7px; border: 1px solid currentColor; border-radius: 4px; font-size: 13px; line-height: 18px }
 .choice .news { margin-top: 0 }
 .services { display: flex; border: 1px solid var(--edge); border-radius: 6px }
 .services label { flex: 1; cursor: pointer }
-.services label + label { border-left: 1px solid var(--edge) }
+.services label + label { border-inline-start: 1px solid var(--edge) }
 .services input { position: absolute; opacity: 0 }
 .services span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 8px; border-radius: 5px }
 .services input:checked + span { background: var(--ink); color: var(--panel); font-weight: 600 }

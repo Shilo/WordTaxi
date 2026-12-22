@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { apart, h, icon, keys, ways, type Gesture, type Way } from './dom';
+import { apart, h, icon, keyNames, keys, type Gesture, type Way } from './dom';
+import { inOrder, languageName, listed, measure, speak, subscribe, t, together } from './i18n';
+import type en from './locales/en.json';
 import { plainText, type Failure } from './text';
 
 type Engine = 'chatgpt' | 'local' | Service;
@@ -9,7 +11,8 @@ type Service = 'deepseek' | 'claude' | 'opencode';
 type Job = 'read' | 'write';
 interface Model { id: string; name: string }
 interface Settings {
-  myLanguage: string;
+  /** Null means the language of Windows. */
+  myLanguage: string | null;
   read: Gesture;
   write: Gesture;
   taxi: boolean;
@@ -22,6 +25,8 @@ interface Settings {
 }
 interface View {
   settings: Settings;
+  /** The language of Windows, or English if it isn't one of ours. */
+  automatic: string;
   languages: string[];
   models: Record<Service, Model[]>;
   keys: Service[];
@@ -39,20 +44,10 @@ interface View {
 interface Tried { view: View; text: string; milliseconds: number }
 type Content = Parameters<typeof h>[2];
 
-const services: Record<Service, { name: string; note: string }> = {
-  deepseek: { name: 'DeepSeek', note: 'You pay DeepSeek for what you use.' },
-  claude: {
-    name: 'Claude',
-    note: "You pay Anthropic for what you use. It doesn't let other apps use a Claude subscription.",
-  },
-  opencode: {
-    name: 'OpenCode',
-    note: "Uses your OpenCode credit. The Go subscription and OpenCode's free models don't work here.",
-  },
-};
+const services: Record<Service, string> = { deepseek: 'DeepSeek', claude: 'Claude', opencode: 'OpenCode' };
 const isService = (engine: Engine | null): engine is Service => engine !== null && engine in services;
 const nameOf = (engine: Engine) =>
-  isService(engine) ? services[engine].name : engine === 'chatgpt' ? 'ChatGPT' : 'This PC';
+  isService(engine) ? services[engine] : engine === 'chatgpt' ? 'ChatGPT' : t('local.name');
 
 const page = document.getElementById('settings')!;
 /** For screen readers: it stays when the page is drawn again. */
@@ -101,7 +96,7 @@ async function refresh() {
 function switched(engine: Engine) {
   if (typed === null && !busy) goHome();
   else choosing = true; // they are in the middle of setting up another one
-  message = { at: choosing ? 'local' : 'translator', what: `Ready. WordTaxi now uses ${nameOf(engine)}.` };
+  message = { at: choosing ? 'local' : 'translator', what: t('translators.nowUses', { name: nameOf(engine) }) };
 }
 
 function fail(at: string, error: unknown) {
@@ -172,7 +167,7 @@ const link = (id: string, text: string, onclick: () => void) =>
 const web = (name: string, text: string, first?: Content) =>
   h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, first, text, icon('out'));
 
-const terms = () => h('footer', {}, web('terms', 'Terms & privacy', icon('file')));
+const terms = () => h('footer', {}, web('terms', t('settings.terms'), icon('file')));
 
 type Option = [value: string, name: string];
 
@@ -188,24 +183,31 @@ function select(id: string, options: (Option | { group: string; options: Option[
 }
 
 const details = (detail?: string) =>
-  detail ? h('details', {}, h('summary', {}, 'Details'), h('p', {}, detail)) : false;
+  detail ? h('details', {}, h('summary', {}, t('problem.details')), h('p', {}, detail)) : false;
 
 /** What is going on at this place, or how it ended. */
 function news(at: string): Content[] {
   if (busy?.at === at && busy.text) {
     return [h('div', { class: 'news' }, h('p', {}, busy.text),
-      busy.stop && h('button', { id: 'stop', class: 'plain', onclick: () => invoke(busy!.stop!) }, 'Cancel'))];
+      busy.stop && h('button', { id: 'stop', class: 'plain', onclick: () => invoke(busy!.stop!) }, t('translators.cancel')))];
   }
   if (message?.at !== at) return [];
   const { what, todo, detail, bad, fix } = message;
   return [h('div', { class: 'news' }, icon(bad ? 'alert' : 'tick'),
-    h('div', {}, h('p', { id: `${at}-news` }, what, todo && ` ${todo}`), details(detail)),
+    h('div', {}, h('p', { id: `${at}-news` }, together(what, todo ?? '')), details(detail)),
     fix && button('fix-it', fix.text, fix.act))];
 }
 
-const languagePicker = () =>
-  select('language', view.languages.map((l) => [l, l]), view.settings.myLanguage,
-    (l) => save('language', { myLanguage: l }), 'Your language');
+const myLanguage = () => view.settings.myLanguage ?? view.automatic;
+
+/** The languages have their own names, so that everybody finds theirs, whatever this window is in. */
+function languagePicker() {
+  const byName = new Map(view.languages.map((l) => [languageName(l, true), l]));
+  return select('language',
+    [['', t('settings.automatic', { language: languageName(view.automatic) })],
+      ...inOrder([...byName.keys()]).map((name): Option => [byName.get(name)!, name])],
+    view.settings.myLanguage ?? '', (l) => save('language', { myLanguage: l || null }), t('settings.language'));
+}
 
 const modelsOf = (engine: Engine) => (engine === 'chatgpt' ? plans : isService(engine) ? view.models[engine] : []);
 const modelOf = (engine: Engine) =>
@@ -216,12 +218,12 @@ const modelOf = (engine: Engine) =>
 /** Tries a translator. If it works, it is the one in use from then on. */
 async function use(at: string, engine: Engine, key?: string) {
   const before = view.settings.engine;
-  const tried = await run<Tried>(at, 'use_engine', { engine, key: key ?? null }, `Testing ${nameOf(engine)}…`);
+  const tried = await run<Tried>(at, 'use_engine', { engine, key: key ?? null }, t('translators.testing', { name: nameOf(engine) }));
   if (!tried) return;
   view = tried.view;
   typed = null;
   if (engine !== before) goHome();
-  const works = `It works: “${apart(tried.text)}” in ${(tried.milliseconds / 1000).toFixed(1)} s`;
+  const works = t('translators.works', { text: apart(tried.text), time: measure(tried.milliseconds / 1000, 'second') });
   message = { at: engine === before && at !== 'problem' ? at : 'translator', what: works };
   draw();
 }
@@ -250,7 +252,7 @@ const savedAccount = () => chosen ?? view.saved[0]?.id ?? '';
 
 async function signIn() {
   choosing = true;
-  const done = await change('chatgpt', 'sign_in', { saved: savedAccount() || null }, 'Finish signing in in your browser…', 'stop_sign_in');
+  const done = await change('chatgpt', 'sign_in', { saved: savedAccount() || null }, t('chatgpt.signingIn'), 'stop_sign_in');
   if (!done) return;
   chosen = null;
   goHome();
@@ -259,9 +261,9 @@ async function signIn() {
   if (localStorage.getItem('plan-notice')) return;
   localStorage.setItem('plan-notice', 'shown');
   const notice = h('dialog', { 'aria-labelledby': 'plan-title' },
-    h('h2', { id: 'plan-title' }, "You're using your ChatGPT plan"),
-    h('p', {}, "Translations count toward your plan's usage. You can see and limit it in ChatGPT's settings."),
-    h('div', { class: 'line' }, h('button', { class: 'main', onclick: () => notice.close() }, 'Got it'), web('usage', 'Manage usage')));
+    h('h2', { id: 'plan-title' }, t('chatgpt.noticeTitle')),
+    h('p', {}, t('chatgpt.notice')),
+    h('div', { class: 'line' }, h('button', { class: 'main', onclick: () => notice.close() }, t('chatgpt.gotIt')), web('usage', t('chatgpt.manageUsage'))));
   notice.addEventListener('close', () => notice.remove());
   document.body.append(notice);
   notice.showModal();
@@ -309,12 +311,12 @@ function choice(engine: Engine, title: string, first: string, note: string, acti
   return h('section', { class: 'choice', 'aria-labelledby': `${id}-name` },
     h('div', { class: 'head' },
       h('div', {},
-        h('h3', { id: `${id}-name` }, title, used && h('span', { class: 'used' }, icon('tick'), 'In use')),
+        h('h3', { id: `${id}-name` }, title, used && h('span', { class: 'used' }, icon('tick'), t('translators.inUse'))),
         h('p', {}, first),
         h('p', { class: 'soft' }, note)),
       action),
     ...more,
-    ...(problem ? [h('div', { class: 'news' }, icon('alert'), h('div', {}, h('p', {}, plainText(problem.code).join(' ')), details(problem.detail)))] : news(id)));
+    ...(problem ? [h('div', { class: 'news' }, icon('alert'), h('div', {}, h('p', {}, together(...plainText(problem.code))), details(problem.detail)))] : news(id)));
 }
 
 /** The model and what else there is for a translator that is ready. */
@@ -322,10 +324,10 @@ function ready(at: string, engine: Engine, ...links: Content[]) {
   const used = view.settings.engine === engine;
   const models = modelsOf(engine);
   return h('div', { class: 'line' },
-    models.length > 0 && h('label', { class: 'line' }, 'Model',
+    models.length > 0 && h('label', { class: 'line' }, t('translators.model'),
       select(`${at}-model`, models.map((m) => [m.id, m.name]), modelOf(engine).id,
-        (id) => save(at, { models: { ...view.settings.models, [engine]: id } }), 'Model')),
-    used ? button(`${at}-test`, 'Test', () => use(at, engine)) : button(`${at}-use`, `Use ${nameOf(engine)}`, () => use(at, engine), 'main'),
+        (id) => save(at, { models: { ...view.settings.models, [engine]: id } }), t('translators.model'))),
+    used ? button(`${at}-test`, t('translators.test'), () => use(at, engine)) : button(`${at}-use`, t('translators.use', { name: nameOf(engine) }), () => use(at, engine), 'main'),
     ...links);
 }
 
@@ -333,51 +335,53 @@ function chatgpt() {
   const refused = view.settings.engine === 'chatgpt' && ['signin', 'rejected', 'declined'].includes(view.problem?.code ?? '');
   const signedIn = view.account !== null && !refused;
   const waiting = busy?.at === 'chatgpt';
-  const accounts = view.saved.map((a): [string, string] => [a.id, a.email ?? 'The account you used before']);
+  const accounts = view.saved.map((a): [string, string] => [a.id, a.email ?? t('chatgpt.usedBefore')]);
   return choice('chatgpt', 'ChatGPT',
-    signedIn ? `Your plan${view.account && `, ${view.account}`}` : 'Needs a Plus or Pro plan',
-    "Good with slang. Counts toward your plan's usage. Your messages go to OpenAI.",
-    !signedIn && !waiting && button('sign-in', 'Continue with ChatGPT', signIn, 'black'),
-    !signedIn && !waiting && accounts.length > 0 && h('label', { class: 'line' }, 'Account',
-      select('account', [...accounts, ['', 'Another account']], savedAccount(), (value) => { chosen = value; }, 'ChatGPT account')),
-    signedIn && ready('chatgpt', 'chatgpt', web('usage', 'Manage usage'),
-      link('sign-out', 'Sign out', () => change('chatgpt', 'sign_out', {}, 'Signing out…'))));
+    !signedIn ? t('chatgpt.needs') : view.account ? t('chatgpt.yourPlanOf', { account: view.account }) : t('chatgpt.yourPlan'),
+    t('chatgpt.note'),
+    !signedIn && !waiting && button('sign-in', t('chatgpt.signIn'), signIn, 'black'),
+    !signedIn && !waiting && accounts.length > 0 && h('label', { class: 'line' }, t('chatgpt.account'),
+      select('account', [...accounts, ['', t('chatgpt.another')]], savedAccount(), (value) => { chosen = value; }, t('chatgpt.accountLabel'))),
+    signedIn && ready('chatgpt', 'chatgpt', web('usage', t('chatgpt.manageUsage')),
+      link('sign-out', t('chatgpt.signOut'), () => change('chatgpt', 'sign_out', {}, t('chatgpt.signingOut')))));
 }
+
+const download = () => t('local.download', { size: measure(1.4, 'gigabyte') });
 
 function local() {
   const loading = view.downloading !== null;
   const starting = installing && !loading;
-  return choice('local', 'This PC', 'Free, no account',
-    'Weaker with slang. Your messages stay on this PC. Needs 2 GB of memory.',
-    !view.installed && !loading && !starting && button('download', 'Download (1.4 GB)', install, view.settings.engine || service ? 'plain' : 'main'),
+  return choice('local', t('local.name'), t('local.free'),
+    t('local.note', { memory: measure(2, 'gigabyte') }),
+    !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service ? 'plain' : 'main'),
     loading && h('div', { class: 'loading' },
-      h('progress', { max: 100, value: view.downloading, 'aria-label': 'Download' }),
-      h('div', { class: 'line' }, h('p', { class: 'soft' }, 'Downloading. You can close this window.'),
-        h('button', { id: 'stop-download', class: 'plain', onclick: () => invoke('stop_install') }, 'Cancel'))),
-    starting && h('p', { class: 'soft' }, 'Starting it for the first time…'),
+      h('progress', { max: 100, value: view.downloading, 'aria-label': t('local.progress') }),
+      h('div', { class: 'line' }, h('p', { class: 'soft' }, t('local.downloading')),
+        h('button', { id: 'stop-download', class: 'plain', onclick: () => invoke('stop_install') }, t('translators.cancel')))),
+    starting && h('p', { class: 'soft' }, t('local.starting')),
     view.installed && !loading && !starting && ready('local', 'local'));
 }
 
 function apiKey() {
   const { engine } = view.settings;
   const used = isService(engine) ? engine : null;
-  const about = ['For DeepSeek, Claude or OpenCode. Your messages go to the one you pick.', 'You pay for what you use'];
+  const about = [t('key.name'), t('key.pay'), t('key.about')] as const;
   if (!service && !used) {
     const open = () => {
       service = view.keys[0] ?? 'deepseek';
       draw();
       document.getElementById('key')?.focus();
     };
-    return choice('deepseek', 'API key', about[1], about[0], button('open-key', view.keys.length ? 'Show' : 'Enter a key', open));
+    return choice('deepseek', ...about, button('open-key', t(view.keys.length ? 'key.show' : 'key.enter'), open));
   }
   const now = service ?? used!;
-  const { name, note } = services[now];
+  const name = services[now];
   const saved = view.keys.includes(now);
   const pick = (id: Service) => { service = id; typed = null; message = null; draw(); };
   const box = () => {
     const input = h('input', {
-      id: 'key', type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': `${name} API key`,
-      placeholder: 'Paste it here', disabled: busy !== null, value: typed ?? '', oninput: () => { typed = input.value; },
+      id: 'key', type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': t('key.field', { name }),
+      placeholder: t('key.paste'), disabled: busy !== null, value: typed ?? '', oninput: () => { typed = input.value; },
     });
     const store = (event: Event) => {
       event.preventDefault();
@@ -385,20 +389,20 @@ function apiKey() {
       else input.focus();
     };
     return h('form', { onsubmit: store },
-      h('div', { class: 'line apart' }, h('label', { for: 'key' }, `Your ${name} key`), web(now, 'Get a key')),
+      h('div', { class: 'line apart' }, h('label', { for: 'key' }, t('key.yours', { name })), web(now, t('key.get'))),
       h('div', { class: 'line' }, input,
-        h('button', { id: 'save-key', type: 'submit', class: 'main', disabled: busy !== null }, used === now ? 'Save' : `Use ${name}`),
-        saved && link('keep-key', 'Cancel', () => { typed = null; message = null; draw(); })));
+        h('button', { id: 'save-key', type: 'submit', class: 'main', disabled: busy !== null }, used === now ? t('key.save') : t('translators.use', { name })),
+        saved && link('keep-key', t('translators.cancel'), () => { typed = null; message = null; draw(); })));
   };
-  return choice(used ?? now, 'API key', about[1], about[0], false,
-    h('div', { class: 'services', role: 'radiogroup', 'aria-label': 'Service' },
+  return choice(used ?? now, ...about, false,
+    h('div', { class: 'services', role: 'radiogroup', 'aria-label': t('key.service') },
       ...(Object.keys(services) as Service[]).map((id) => h('label', {},
         h('input', { id: `service-${id}`, type: 'radio', name: 'service', checked: id === now, disabled: busy !== null, onchange: () => pick(id) }),
-        h('span', {}, services[id].name, id === used && icon('tick'))))),
-    h('p', { class: 'soft' }, note),
+        h('span', {}, services[id], id === used && icon('tick'))))),
+    h('p', { class: 'soft' }, t(`key.${now}`)),
     saved && typed === null
-      ? ready('key', now, link('new-key', 'Replace key', () => { typed = ''; draw(); document.getElementById('key')?.focus(); }),
-        link('remove-key', 'Remove key', () => change('key', 'remove_key', { engine: now })))
+      ? ready('key', now, link('new-key', t('key.replace'), () => { typed = ''; draw(); document.getElementById('key')?.focus(); }),
+        link('remove-key', t('key.remove'), () => change('key', 'remove_key', { engine: now })))
       : box());
 }
 
@@ -408,18 +412,18 @@ function translators() {
   if (engine) {
     return [
       h('header', {},
-        button('back', icon('back'), () => { goHome(); draw(); }, 'plain back', 'Back'),
-        h('div', {}, h('h1', { tabindex: -1 }, 'Change translator'),
-          h('p', { class: 'soft' }, view.problem ? 'Choose another one, or fix the one in use.' : `${nameOf(engine)} stays in use until another one works.`))),
+        button('back', icon('back'), () => { goHome(); draw(); }, 'plain back', t('translators.back')),
+        h('div', {}, h('h1', { tabindex: -1 }, t('translators.title')),
+          h('p', { class: 'soft' }, view.problem ? t('translators.chooseOrFix') : t('translators.staysInUse', { name: nameOf(engine) })))),
       list,
     ];
   }
   return [
     h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, 'Set up WordTaxi'), h('p', { class: 'soft' }, summary()))),
-    h('section', {}, h('h2', {}, 'Which language do you read?'), languagePicker(), ...news('language')),
-    h('section', {}, h('h2', {}, 'Choose a translator'), list),
-    h('p', { class: 'soft' }, 'WordTaxi reads a message only when you ask for it. It never sends one for you.'),
+      h('div', {}, h('h1', { tabindex: -1 }, t('setup.title')), h('p', { class: 'soft' }, summary()))),
+    h('section', {}, h('h2', {}, t('setup.whichLanguage')), languagePicker(), ...news('language')),
+    h('section', {}, h('h2', {}, t('setup.chooseTranslator')), list),
+    h('p', { class: 'soft' }, t('setup.promise')),
     terms(),
   ];
 }
@@ -427,8 +431,7 @@ function translators() {
 /** What this app does, in one line. */
 function summary() {
   const { read, write } = view.settings;
-  const how = isSame(read, write) ? `when you ${ways[read.way].toLowerCase()} ${read.keys}` : 'with your own shortcuts';
-  return `It translates your chats ${how}.`;
+  return isSame(read, write) ? t(`setup.how.${read.way}`, { keys: keyNames(read.keys) }) : t('setup.how.own');
 }
 
 // ---- Once it is set up ----
@@ -438,54 +441,49 @@ function trouble({ code, detail }: Failure) {
   const { engine } = view.settings;
   const [what, todo] = plainText(code);
   const tried = message?.at === 'problem' && message.bad && message.what === what;
-  const again = button('again', 'Try again', () => use('problem', engine!));
-  const other = (look = 'plain') => button('fix', 'Change translator', () => choose(), look);
+  const again = button('again', t('problem.tryAgain'), () => use('problem', engine!));
+  const other = (look = 'plain') => button('fix', t('settings.changeTranslator'), () => choose(), look);
   const fixes: Record<string, () => Content[]> = {
-    signin: () => [button('fix', 'Continue with ChatGPT', signIn, 'black')],
-    nokey: () => [button('fix', 'Add a key', () => choose(true), 'main')],
-    key: () => [button('fix', 'Enter a new key', () => choose(true), 'main'), again],
-    model: () => [button('fix', 'Pick another model', () => choose(), 'main'), again],
-    download: () => [button('fix', 'Download (1.4 GB)', install, 'main'), other()],
+    signin: () => [button('fix', t('chatgpt.signIn'), signIn, 'black')],
+    nokey: () => [button('fix', t('problem.addKey'), () => choose(true), 'main')],
+    key: () => [button('fix', t('problem.newKey'), () => choose(true), 'main'), again],
+    model: () => [button('fix', t('problem.pickModel'), () => choose(), 'main'), again],
+    download: () => [button('fix', download(), install, 'main'), other()],
     plan: () => [other('main')],
-    planlimit: () => [h('button', { id: 'open-usage', class: 'main', onclick: () => invoke('open_page', { page: 'usage' }) }, 'Manage usage'), other(), again],
+    planlimit: () => [h('button', { id: 'open-usage', class: 'main', onclick: () => invoke('open_page', { page: 'usage' }) }, t('chatgpt.manageUsage')), other(), again],
   };
   fixes.rejected = fixes.declined = fixes.signin;
-  return h('section', { class: 'trouble', 'aria-label': 'Problem' }, icon('alert'),
+  return h('section', { class: 'trouble', 'aria-label': t('problem.title') }, icon('alert'),
     h('div', {}, h('h2', {}, what), todo && h('p', {}, todo),
       h('div', { class: 'line' }, ...(fixes[code] ?? (() => [other('main'), again]))()),
-      tried ? h('p', { class: 'soft' }, "Tried again. It still doesn't work.") : false,
+      tried ? h('p', { class: 'soft' }, t('problem.stillThere')) : false,
       details(detail), ...(tried ? [] : news('problem'))));
 }
 
-const jobs: Record<Job, { title: string; hint: string }> = {
-  read: { title: 'Read a message', hint: 'Point at it first.' },
-  write: { title: 'Translate what you typed', hint: 'Do it again to undo. You press Enter to send.' },
-};
-const wayNames: [Way, string][] = [['twice', 'Double-tap'], ['hold', 'Hold'], ['once', 'Press once']];
+const allWays: Way[] = ['twice', 'hold', 'once'];
 const usual: Gesture = { way: 'twice', keys: 'Ctrl' };
 const isSame = (a: Gesture, b: Gesture) => a.way === b.way && a.keys === b.keys;
-const prompt = (way: Way) =>
-  way === 'once' ? 'Press the keys, or Esc to cancel.' : `${ways[way]} Ctrl or Shift, or press other keys. Esc cancels.`;
+const prompt = (way: Way) => t(`shortcuts.press.${way}`);
 
 function shortcut(job: Job) {
   const { way, keys: value } = view.settings[job];
-  const { title, hint } = jobs[job];
+  const title = t(`shortcuts.${job}.title`);
   const now = listening?.job === job ? listening : null;
   const taken = view.taken.includes(value);
   const change = h('button', { id: `${job}-keys`, class: 'plain change', disabled: busy !== null,
-    'aria-label': now ? 'Cancel' : `Change ${value} for “${title}”`, 'aria-describedby': !!now && `${job}-news`,
+    'aria-label': now ? t('shortcuts.cancel') : t('shortcuts.change', { keys: keyNames(value), job: title }), 'aria-describedby': !!now && `${job}-news`,
     onclick: () => (now ? stop() : listenFor(job, way)) },
-  ...(now ? ['Cancel'] : [keys(value), icon('pen')]));
+  ...(now ? [t('shortcuts.cancel')] : [keys(value), icon('pen')]));
   return h('div', { class: taken ? 'shortcut off' : 'shortcut' },
     h('div', { class: 'head' },
-      h('div', {}, h('b', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : hint)),
+      h('div', {}, h('b', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : t(`shortcuts.${job}.hint`))),
       change),
     h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
-      ...wayNames.map(([id, name]) => h('label', {},
+      ...allWays.map((id) => h('label', {},
         h('input', { id: `${job}-${id}`, type: 'radio', name: job, checked: id === (now?.way ?? way), disabled: busy !== null,
           onchange: () => setShortcut(job, { way: id, keys: value }, true) }),
-        h('span', {}, name)))),
-    taken && !now && message?.at !== job && h('div', { class: 'news' }, icon('alert'), h('p', {}, 'Another program uses these keys. Change them.')),
+        h('span', {}, t(`shortcuts.way.${id}`))))),
+    taken && !now && message?.at !== job && h('div', { class: 'news' }, icon('alert'), h('p', {}, t('shortcuts.taken'))),
     ...news(job));
 }
 
@@ -496,7 +494,7 @@ const refusals = ['shortcut', 'onlyalone', 'typing', 'editing', 'altgr', 'altalo
 let picks = 0;
 
 function saveShortcuts(at: string, new_: Partial<Settings>, failed?: (why: Failure) => void) {
-  said = ''; // that was about the old ones
+  said = 'start'; // that was about the old ones
   return save(at, new_, failed);
 }
 
@@ -513,22 +511,22 @@ async function setShortcut(job: Job, gesture: Gesture, picked = false) {
 /** One press can't share its keys, because it would act before the second tap. Offers a way out. */
 function clash(job: Job, wanted: Gesture) {
   const other: Job = job === 'read' ? 'write' : 'read';
-  const { title } = jobs[other];
-  if (wanted.way === 'once') {
-    const before = ways[view.settings[other].way].toLowerCase();
+  const title = t(`shortcuts.${other}.title`);
+  const { way: before } = view.settings[other];
+  if (wanted.way === 'once' && before !== 'once') {
     message = {
-      at: job, bad: true, what: `One press would act before you can ${before} the keys for “${title}”.`,
-      fix: { text: 'Pick other keys', act: () => listenFor(job, 'once', true) },
+      at: job, bad: true, what: t(`shortcuts.tooSoon.${before}`, { job: title }),
+      fix: { text: t('shortcuts.pickOthers'), act: () => listenFor(job, 'once', true) },
     };
   } else {
-    const way: Way = wanted.way === 'hold' ? 'twice' : 'hold';
+    const way = wanted.way === 'hold' ? 'twice' : 'hold';
     const act = () => {
       focusLater('fix-it', `${job}-keys`);
       void saveShortcuts(job, { [job]: wanted, [other]: { way, keys: wanted.keys } });
     };
     message = {
-      at: job, bad: true, what: `“${title}” already acts on one press of these keys.`,
-      fix: { text: `${ways[way]} them for “${title}”`, act },
+      at: job, bad: true, what: t('shortcuts.alreadyOnce', { job: title }),
+      fix: { text: t(`shortcuts.instead.${way}`, { job: title }), act },
     };
   }
   draw();
@@ -541,25 +539,31 @@ function underShortcuts() {
     void saveShortcuts('shortcuts', { read: usual, write: usual });
   };
   return h('div', { class: 'under' },
-    isSame(read, write) && h('p', { class: 'soft' }, 'Same for both: it reads if you last moved the mouse, and translates if you last typed.'),
+    isSame(read, write) && h('p', { class: 'soft' }, t('shortcuts.same')),
     h('div', { class: 'line' },
-      link('try', trying ? 'Close the sample chat' : 'Try it here', () => { trying = !trying; said = ''; draw(); }),
-      !(isSame(read, usual) && isSame(write, usual)) && link('reset', 'Reset', reset)),
+      link('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }),
+      !(isSame(read, usual) && isSame(write, usual)) && link('reset', t('shortcuts.reset'), reset)),
     ...news('shortcuts'));
 }
 
 // ---- The sample chat ----
 
-const reply = ['sure, see you at 8', 'dale, nos vemos a las 8'];
-let written = reply[0];
-let said = '';
+/** The other one writes Spanish, or English to somebody who reads Spanish. */
+const mateo = () => (myLanguage() === 'Spanish'
+  ? { lang: 'en', says: 'want to play at 8?', yours: 'sure, see you at 8' }
+  : { lang: 'es', says: '¿jugamos a las 8?', yours: 'dale, nos vemos a las 8' });
+/** What the user typed there. Null means the reply that is there at first. */
+let written: string | null = null;
+/** What the app did there last. */
+let said: keyof typeof en.sample = 'start';
+const saying = () => t(`sample.${said}`, { text: t('sample.theirs') });
 
 function tryIt() {
-  const box = h('input', { id: 'reply', type: 'text', value: written, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your reply', oninput: () => { written = box.value; } });
-  return h('section', { class: 'sample', 'aria-label': 'Sample chat' },
-    h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: 'es' }, '¿jugamos a las 8?')),
+  const box = h('input', { id: 'reply', type: 'text', value: written ?? t('sample.mine'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('sample.yourReply'), oninput: () => { written = box.value; } });
+  return h('section', { class: 'sample', 'aria-label': t('sample.title') },
+    h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: mateo().lang }, mateo().says)),
     box,
-    h('p', { id: 'said', class: 'soft', role: 'status' }, said || 'Point at the message or type in your reply. Then do your shortcut.'));
+    h('p', { id: 'said', class: 'soft', role: 'status' }, saying()));
 }
 
 /** The app noticed a shortcut in this window. It decides here in the same way as in a chat. */
@@ -567,17 +571,18 @@ function tried({ read, write, typed }: { read: boolean; write: boolean; typed: b
   const box = document.getElementById('reply') as HTMLInputElement | null;
   if (!box) return;
   const pointed = document.querySelector('#sample:hover') !== null;
-  const reads = read && (!write || (pointed && !(typed && written.trim())));
-  if (reads && !pointed) said = 'That works. Now point at the message first.';
-  else if (reads) said = 'That reads the message: “want to play at 8?”';
-  else if (!written.trim()) said = 'That works. Now type something first.';
-  else if (!reply.includes(written)) said = 'That works. In a chat, it swaps your words for their translation.';
+  const reply = [t('sample.mine'), mateo().yours];
+  const now = box.value;
+  const reads = read && (!write || (pointed && !(typed && now.trim())));
+  if (reads) said = pointed ? 'reads' : 'pointFirst';
+  else if (!now.trim()) said = 'typeFirst';
+  else if (!reply.includes(now)) said = 'swaps';
   else {
-    const back = written === reply[1];
-    said = back ? 'That puts your own words back.' : 'That translates what you typed.';
+    const back = now === reply[1];
+    said = back ? 'back' : 'translates';
     box.value = written = reply[back ? 0 : 1];
   }
-  document.getElementById('said')!.textContent = said;
+  document.getElementById('said')!.textContent = saying();
 }
 
 /** Whether the app was asked to tell about shortcuts in this window. It may still do so after F5. */
@@ -686,8 +691,8 @@ function apps() {
     ]);
     const others = installed.filter((a) => !apps.includes(a.exe) && !open.includes(a.exe));
     toAdd = [
-      { group: 'Open now', options: open.filter((a) => !apps.includes(a)).map((a): Option => [a, installed.find((i) => i.exe === a)?.name ?? appName(a)]) },
-      { group: 'Not open', options: others.map((a): Option => [a.exe, a.name]) },
+      { group: t('settings.openNow'), options: open.filter((a) => !apps.includes(a)).map((a): Option => [a, installed.find((i) => i.exe === a)?.name ?? appName(a)]) },
+      { group: t('settings.notOpen'), options: others.map((a): Option => [a.exe, a.name]) },
     ].filter((g) => g.options.length);
     draw();
     document.getElementById('app')?.focus();
@@ -697,14 +702,14 @@ function apps() {
   return h('div', {},
     h('div', { class: 'line' },
       ...apps.map((a) => h('span', { class: 'app' }, appName(a),
-        button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', `Remove ${appName(a)}`))),
+        button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', t('settings.removeApp', { app: appName(a) })))),
       toAdd
-        ? select('app', [['', 'Pick an app'], ...toAdd], '',
-          (exe) => exe && set([...apps, exe]), 'Apps', () => { toAdd = null; later(); })
-        : button('add-app', 'Add an app', add)),
-    h('p', { class: 'soft' }, 'Works best in Discord. In apps that hide their text from Windows, like Gajim, WordTaxi uses your clipboard for a moment.'),
-    h('div', { class: 'modes' }, h('label', {}, all, 'In all other apps too, but only the shortcuts')),
-    everywhere && h('p', { class: 'soft' }, "WordTaxi then watches for your shortcuts in every app that isn't full screen. There is no taxi there. To translate what you type in an app that hides its text, add it above."),
+        ? select('app', [['', t('settings.pickApp')], ...toAdd], '',
+          (exe) => exe && set([...apps, exe]), t('settings.apps'), () => { toAdd = null; later(); })
+        : button('add-app', t('settings.addApp'), add)),
+    h('p', { class: 'soft' }, t('settings.appsHint')),
+    h('div', { class: 'modes' }, h('label', {}, all, t('settings.everywhere'))),
+    everywhere && h('p', { class: 'soft' }, t('settings.everywhereHint')),
     ...news('apps'));
 }
 
@@ -712,8 +717,10 @@ function home() {
   const { engine, apps: works, everywhere, keepBoth } = view.settings;
   const problem = view.problem;
   const model = modelOf(engine!)?.name;
-  const where = everywhere ? 'every app' : works.length > 2 ? `your ${works.length} apps` : works.map(appName).join(' and ');
-  const about = engine === 'local' ? 'Free and private' : [engine === 'chatgpt' ? view.account : 'API key', model].filter(Boolean).join(', ');
+  const where = everywhere ? t('status.readyEverywhere')
+    : works.length > 2 ? t('status.readyMany', { count: works.length }) : t('status.ready', { apps: listed(works.map(appName)) });
+  const about = engine === 'local' ? t('settings.freeAndPrivate')
+    : listed([engine === 'chatgpt' ? view.account : t('key.name'), model].filter((part) => !!part) as string[], 'unit');
   const mode = (both: boolean, text: string) => h('label', {},
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
   const showTaxi = h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null,
@@ -721,37 +728,37 @@ function home() {
   const startup = h('input', { id: 'startup', type: 'checkbox', checked: view.startup, disabled: busy !== null,
     onchange: () => startWithWindows(startup.checked) });
   const row = (name: string, ...content: Content[]) => h('div', { class: 'row' }, h('h2', {}, name), h('div', {}, ...content));
-  const status = problem ? "Can't translate right now"
-    : !works.length && !everywhere ? 'Add an app below to start'
-      : view.taken.length ? "A shortcut doesn't work" : '';
+  const status = problem ? t('status.cannot')
+    : !works.length && !everywhere ? t('status.noApps')
+      : view.taken.length ? t('status.badShortcut') : '';
   return [
     h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, 'WordTaxi'), h('p', { class: status ? 'state bad' : 'state' }, status || `Ready in ${where}`))),
+      h('div', {}, h('h1', { tabindex: -1 }, 'WordTaxi'), h('p', { class: status ? 'state bad' : 'state' }, status || where))),
     problem && trouble(problem),
-    h('section', { class: problem || !(works.length || everywhere) ? 'shortcuts off' : 'shortcuts', 'aria-label': 'Shortcuts' },
+    h('section', { class: problem || !(works.length || everywhere) ? 'shortcuts off' : 'shortcuts', 'aria-label': t('shortcuts.title') },
       shortcut('read'), shortcut('write')),
     underShortcuts(),
     trying && tryIt(),
     h('div', { class: 'rows' },
-      row('Your language', languagePicker(), ...news('language')),
-      row('Translator',
+      row(t('settings.language'), languagePicker(), h('p', { class: 'soft' }, t('settings.languageHint')), ...news('language')),
+      row(t('settings.translator'),
         h('div', { class: 'line apart' },
-          h('div', {}, h('p', {}, engine === 'chatgpt' ? 'Using ChatGPT plan' : nameOf(engine!)), about && h('p', { class: 'soft' }, about)),
-          button('change', 'Change', () => choose(), 'plain', 'Change translator')),
-        engine === 'chatgpt' && web('usage', 'Manage usage'),
+          h('div', {}, h('p', {}, engine === 'chatgpt' ? t('chatgpt.usingPlan') : nameOf(engine!)), about && h('p', { class: 'soft' }, about)),
+          button('change', t('settings.change'), () => choose(), 'plain', t('settings.changeTranslator'))),
+        engine === 'chatgpt' && web('usage', t('chatgpt.manageUsage')),
         ...news('translator')),
-      row('Your text',
-        h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Your text' },
-          mode(false, 'Replace it with the translation'), mode(true, 'Keep it, and add the translation under it')),
+      row(t('settings.text'),
+        h('div', { class: 'modes', role: 'radiogroup', 'aria-label': t('settings.text') },
+          mode(false, t('settings.replace')), mode(true, t('settings.keepBoth'))),
         ...news('mode')),
-      row('Works in', apps()),
-      row('Taxi',
-        h('div', { class: 'modes' }, h('label', {}, showTaxi, 'Show a taxi beside what would be translated')),
-        h('p', { class: 'soft' }, 'Click it to translate, if you forget the keys. Beside messages, it shows only in Discord. In apps that hide their text, like Gajim, it never shows.'),
+      row(t('settings.worksIn'), apps()),
+      row(t('settings.taxi'),
+        h('div', { class: 'modes' }, h('label', {}, showTaxi, t('settings.showTaxi'))),
+        h('p', { class: 'soft' }, t('settings.taxiHint')),
         ...news('taxi')),
-      row('Startup',
-        h('div', { class: 'modes' }, h('label', {}, startup, 'Start with Windows')),
-        h('p', { class: 'soft' }, 'WordTaxi then waits in the background, with its icon beside the clock.'),
+      row(t('settings.startup'),
+        h('div', { class: 'modes' }, h('label', {}, startup, t('settings.startWithWindows'))),
+        h('p', { class: 'soft' }, t('settings.startupHint')),
         ...news('startup'))),
     terms(),
   ];
@@ -780,13 +787,16 @@ function draw() {
   else if (kept) document.getElementById(kept)?.focus();
   waiting = !moved && document.activeElement?.id !== kept ? kept : '';
   const words = busy?.text || (listening ? `${message ? `${message.what} ${message.todo ?? ''} ` : ''}${prompt(listening.way)}`
-    : message ? `${message.what} ${message.todo ?? ''}${message.fix ? `Button: ${message.fix.text}.` : ''}` : installing ? 'Downloading. You can close this window.' : '');
+    : message ? `${message.what} ${message.todo ?? ''}${message.fix ? t('shortcuts.button', { name: message.fix.text }) : ''}` : installing ? t('local.downloading') : '');
   if (spoken.textContent !== words) spoken.textContent = words;
   tellTrying();
+  void speak(myLanguage());
 }
 
 view = await invoke<View>('view');
+await speak(myLanguage()); // so that it starts in the right one
 draw();
+subscribe(draw);
 if (view.downloading !== null) void watchDownload();
 // After a translation, which may have shown that something is wrong, or a finished download.
 void listen('changed', refresh);

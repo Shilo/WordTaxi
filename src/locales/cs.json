@@ -1,0 +1,424 @@
+{
+  "tray": {
+    "settings": "Nastavení",
+    "quit": "Ukončit"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Zpráva:",
+    "selection": "Vybráno:",
+    "screen": "Na obrazovce:",
+    "showAll": "Zobrazit celé",
+    "showLess": "Zobrazit jeden řádek",
+    "copyOriginal": "Kopírovat originál",
+    "copyTranslation": "Kopírovat překlad",
+    "copyMine": "Kopírovat svůj text",
+    "settings": "Nastavení",
+    "close": "Zavřít",
+    "openSettings": "Otevřít nastavení",
+    "working": {
+      "theirs": "Překládám zprávu…",
+      "mine": "Překládám váš text…",
+      "undo": "Vracím váš text…"
+    },
+    "fromTo": "{from} → {to}",
+    "alreadyIn": "Tohle už je {language}",
+    "nowIn": "Teď je to {language}",
+    "unknown": "Neznámý jazyk",
+    "change": "Změnit jazyk",
+    "changeFrom": "Jazyk originálu: {language}. Změnit jazyk",
+    "changeTo": "Jazyk překladu: {language}. Změnit jazyk",
+    "changeAlready": "Tohle už je {language}. Změnit jazyk",
+    "changeNow": "Teď je to {language}. Změnit jazyk",
+    "more": "Další",
+    "undo": {
+      "twice": "Vrátit: dvakrát stiskněte {keys}",
+      "hold": "Vrátit: podržte {keys}",
+      "once": "Vrátit: stiskněte {keys}"
+    },
+    "aboutScreen": "O textu z obrazovky",
+    "screenSelect": "Tato aplikace text neposkytla, takže byl přečten ze snímku obrazovky. Některé písmeno může být špatně. Pokud chcete přesný text, nejdřív ho vyberte a pak přeložte.",
+    "screenAdd": "Tato aplikace text neposkytla, takže byl přečten ze snímku obrazovky. Některé písmeno může být špatně. Pokud chcete přesný text, přidejte tuto aplikaci v nastavení do části „{worksIn}“. Pak můžete text nejdřív vybrat.",
+    "reply": "Odpovědět",
+    "writeReply": "Napsat odpověď a zkopírovat ji",
+    "writeAnother": "Napsat jinou odpověď a zkopírovat ji",
+    "writingReply": "Píšu odpověď…",
+    "replyCopied": "Odpověď je zkopírovaná.",
+    "paste": "Vložte ji: {keys}",
+    "whichLanguage": "{chat}: do jakého jazyka překládat?",
+    "askedOnce": "Tato otázka se objeví jednou pro každý chat. Jazyk můžete později změnit.",
+    "askedForAll": "Platí to pro všechny chaty v aplikaci {chat}. Jazyk můžete později změnit."
+  },
+  "offers": {
+    "notChanged": "Váš text se nezměnil.",
+    "notPutBack": "Váš text se nepodařilo vrátit.",
+    "check": "Před odesláním zkontrolujte textové pole.",
+    "why": {
+      "changed": "Mezitím se něco změnilo.",
+      "rich": "Je v něm zmínka, emoji nebo kód a ty by se rozbily.",
+      "lost": "V překladu se změnil odkaz nebo zmizelo emoji.",
+      "clipboard": "Je k tomu potřeba schránka, ale ta je obsazená nebo je v ní něco, co by nešlo vrátit.",
+      "fixed": "Tato aplikace nový text nepřijala.",
+      "unsure": "Aplikace neukazuje, co WordTaxi píše. Tady je váš vlastní text:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Něco se pokazilo."
+    },
+    "nothing": {
+      "what": "Najeďte myší na zprávu, nebo nejdřív napište svou."
+    },
+    "nomessage": {
+      "what": "Najeďte myší na zprávu a zkuste to znovu."
+    },
+    "notext": {
+      "what": "V této zprávě není žádný text."
+    },
+    "notextbox": {
+      "what": "Nejdřív klikněte do pole, kam píšete zprávu."
+    },
+    "notlisted": {
+      "what": "Tato aplikace skrývá, co píšete.",
+      "todo": "Nejdřív ji v nastavení přidejte do části „{worksIn}“."
+    },
+    "nothingcopied": {
+      "what": "Klikněte do zprávy, kterou píšete, a zkuste to znovu."
+    },
+    "clipboard": {
+      "what": "WordTaxi teď nemůže použít schránku.",
+      "todo": "Zkopírujte něco jiného a zkuste to znovu."
+    },
+    "nodraft": {
+      "what": "Nejdřív napište svou zprávu."
+    },
+    "composing": {
+      "what": "Nejdřív dopište rozepsané slovo."
+    },
+    "long": {
+      "what": "Text je na překlad příliš dlouhý."
+    },
+    "copy": {
+      "what": "Nepodařilo se to zkopírovat."
+    },
+    "engine": {
+      "what": "WordTaxi zatím nemá překladač.",
+      "todo": "Nejdřív nějaký vyberte."
+    },
+    "nokey": {
+      "what": "Chybí klíč API.",
+      "todo": "Nejdřív ho přidejte."
+    },
+    "key": {
+      "what": "Klíč API nebyl přijat.",
+      "todo": "Zkontrolujte, že je celý a pořád platí."
+    },
+    "credit": {
+      "what": "Na vašem účtu u této služby došel kredit.",
+      "todo": "Dobijte ho, nebo změňte překladač."
+    },
+    "limit": {
+      "what": "Příliš mnoho požadavků.",
+      "todo": "Chvíli počkejte."
+    },
+    "model": {
+      "what": "Tento model není dostupný.",
+      "todo": "Vyberte jiný."
+    },
+    "down": {
+      "what": "Služba má teď potíže.",
+      "todo": "Zkuste to znovu."
+    },
+    "offline": {
+      "what": "Nepodařilo se spojit se službou.",
+      "todo": "Zkontrolujte připojení k internetu."
+    },
+    "timeout": {
+      "what": "Trvalo to příliš dlouho.",
+      "todo": "Zkuste to znovu."
+    },
+    "refused": {
+      "what": "Model to odmítl přeložit."
+    },
+    "empty": {
+      "what": "Model nic neodpověděl.",
+      "todo": "Zkuste to znovu."
+    },
+    "noreply": {
+      "what": "Model v tomto počítači umí jen překládat."
+    },
+    "cut": {
+      "what": "Překlad není celý.",
+      "todo": "Zkuste to znovu."
+    },
+    "signin": {
+      "what": "Vaše přihlášení k ChatGPT vypršelo.",
+      "todo": "Přihlaste se znovu."
+    },
+    "turneddown": {
+      "what": "OpenAI toto přihlášení odmítla.",
+      "todo": "Pokud používáte jiný účet než minule, vyberte nejdřív „{another}“."
+    },
+    "rejected": {
+      "what": "OpenAI vaše přihlášení nepřijala.",
+      "todo": "Přihlaste se znovu."
+    },
+    "declined": {
+      "what": "WordTaxi zatím nesmí používat vaše předplatné ChatGPT.",
+      "todo": "Přihlaste se znovu a povolte to."
+    },
+    "otheraccount": {
+      "what": "Přihlášení proběhlo k jinému účtu, než je vybraný tady.",
+      "todo": "Vyberte „{another}“ a zkuste to znovu."
+    },
+    "plan": {
+      "what": "Tento účet ChatGPT tu nejde použít.",
+      "todo": "OpenAI povoluje jen předplatné Plus a Pro."
+    },
+    "blocked": {
+      "what": "OpenAI tento požadavek nepovolila."
+    },
+    "planlimit": {
+      "what": "Limit vašeho předplatného ChatGPT je vyčerpaný.",
+      "todo": "Podívejte se na využití, nebo změňte překladač."
+    },
+    "notrevoked": {
+      "what": "Tady odhlášení proběhlo, ale nepodařilo se o něm informovat OpenAI.",
+      "todo": "WordTaxi můžete odpojit i v nastavení ChatGPT."
+    },
+    "browser": {
+      "what": "Nepodařilo se otevřít prohlížeč."
+    },
+    "download": {
+      "what": "Model v tomto počítači ještě není.",
+      "todo": "Nejdřív ho stáhněte."
+    },
+    "disk": {
+      "what": "Model se nepodařilo připravit."
+    },
+    "shortcut": {
+      "what": "Použijte písmeno nebo číslici s Ctrl či Alt, nebo klávesu F1–F11."
+    },
+    "onlyalone": {
+      "what": "Samotná tato klávesa nestačí, je součástí jiných zkratek.",
+      "todo": "Vyberte klávesu F1–F11, nebo písmeno s Ctrl či Alt."
+    },
+    "typing": {
+      "what": "Tato klávesa slouží k psaní.",
+      "todo": "Stiskněte ji s Ctrl či Alt, nebo vyberte klávesu F1–F11."
+    },
+    "editing": {
+      "what": "Tyto klávesy potřebujete ke kopírování a úpravám.",
+      "todo": "Vyberte jiné."
+    },
+    "altgr": {
+      "what": "Na mnoha klávesnicích se pomocí Ctrl a Alt píšou zvláštní znaky.",
+      "todo": "Vyberte jiné klávesy."
+    },
+    "altalone": {
+      "what": "Alt otevírá nabídky.",
+      "todo": "Použijte Ctrl či Shift, nebo s ním stiskněte další klávesu."
+    },
+    "closes": {
+      "what": "Tyto klávesy zavírají okno.",
+      "todo": "Vyberte jiné."
+    },
+    "winkey": {
+      "what": "Klávesa Windows patří systému Windows.",
+      "todo": "Vyberte jinou."
+    },
+    "f12": {
+      "what": "Klávesa F12 je vyhrazená pro Windows.",
+      "todo": "Vyberte jinou."
+    },
+    "clash": {
+      "what": "Už první stisk by spustil tu druhou akci."
+    },
+    "save": {
+      "what": "Nepodařilo se to uložit."
+    },
+    "startup": {
+      "what": "Systém Windows to nepovolil."
+    }
+  },
+  "status": {
+    "ready": "Připraveno pro {apps}",
+    "readyMany": {
+      "one": "Připraveno pro {count} aplikaci",
+      "few": "Připraveno pro {count} aplikace",
+      "many": "Připraveno pro {count} aplikace",
+      "other": "Připraveno pro {count} aplikací"
+    },
+    "readyEverywhere": "Připraveno pro všechny aplikace",
+    "cannot": "Teď nejde překládat",
+    "noApps": "Začněte tím, že níže přidáte aplikaci",
+    "badShortcut": "Některá zkratka nefunguje"
+  },
+  "problem": {
+    "title": "Problém",
+    "tryAgain": "Zkusit znovu",
+    "stillThere": "Další pokus nepomohl. Pořád to nefunguje.",
+    "addKey": "Přidat klíč",
+    "newKey": "Zadat nový klíč",
+    "pickModel": "Vybrat jiný model",
+    "details": "Podrobnosti"
+  },
+  "shortcuts": {
+    "title": "Zkratky",
+    "read": {
+      "title": "Přečíst zprávu",
+      "hint": "Nejdřív na ni najeďte myší."
+    },
+    "write": {
+      "title": "Přeložit svůj text",
+      "hint": "Opakováním ho vrátíte. Odesíláte vy, klávesou Enter."
+    },
+    "way": {
+      "twice": "Dvojí stisk",
+      "hold": "Podržení",
+      "once": "Jeden stisk"
+    },
+    "press": {
+      "twice": "Dvakrát stiskněte Ctrl či Shift, nebo stiskněte jiné klávesy. Esc výběr zruší.",
+      "hold": "Podržte Ctrl či Shift, nebo stiskněte jiné klávesy. Esc výběr zruší.",
+      "once": "Stiskněte klávesy. Esc výběr zruší."
+    },
+    "change": "Změnit {keys} pro „{job}“",
+    "cancel": "Zrušit",
+    "taken": "Tyto klávesy používá jiný program. Změňte je.",
+    "tooSoon": {
+      "twice": "Jeden stisk by zafungoval dřív, než stihnete dvojí stisk pro „{job}“.",
+      "hold": "Jeden stisk by zafungoval dřív, než stihnete klávesy podržet pro „{job}“."
+    },
+    "alreadyOnce": "„{job}“ už reaguje na jeden stisk těchto kláves.",
+    "pickOthers": "Vybrat jiné klávesy",
+    "instead": {
+      "twice": "Dvojí stisk pro „{job}“",
+      "hold": "Podržení pro „{job}“"
+    },
+    "same": "Obojí má stejné klávesy: po pohybu myší WordTaxi přečte zprávu, po psaní přeloží váš text.",
+    "reset": "Obnovit výchozí",
+    "button": "Tlačítko: {name}."
+  },
+  "sample": {
+    "open": "Vyzkoušet tady",
+    "close": "Zavřít zkušební chat",
+    "title": "Zkušební chat",
+    "theirs": "zahrajeme si v 8?",
+    "mine": "jasně, uvidíme se v 8",
+    "yourReply": "Vaše odpověď",
+    "start": "Najeďte myší na zprávu, nebo napište odpověď. Potom použijte svou zkratku.",
+    "pointFirst": "Funguje to. Teď nejdřív najeďte myší na zprávu.",
+    "reads": "Takhle si přečtete zprávu: „{text}“",
+    "typeFirst": "Funguje to. Teď nejdřív něco napište.",
+    "swaps": "Funguje to. V chatu se váš text vymění za překlad.",
+    "translates": "Takhle přeložíte svůj text.",
+    "back": "Takhle vrátíte svůj text."
+  },
+  "settings": {
+    "language": "Váš jazyk",
+    "automatic": "Automaticky ({language})",
+    "languageHint": "Překládají se do něj zprávy a používá ho i WordTaxi.",
+    "translator": "Překladač",
+    "change": "Změnit",
+    "changeTranslator": "Změnit překladač",
+    "freeAndPrivate": "Zdarma a soukromě",
+    "text": "Váš text",
+    "replace": "Nahradit ho překladem",
+    "keepBoth": "Nechat ho a pod něj přidat překlad",
+    "worksIn": "Kde funguje",
+    "addApp": "Přidat aplikaci",
+    "pickApp": "Vyberte aplikaci",
+    "apps": "Aplikace",
+    "openNow": "Právě otevřené",
+    "notOpen": "Neotevřené",
+    "removeApp": "Odebrat {app}",
+    "appsHint": "Nejlépe funguje v aplikaci Discord. V aplikacích, které svůj text před Windows skrývají, jako je Gajim, použije WordTaxi na chvíli schránku.",
+    "everywhere": "I ve všech ostatních aplikacích, ale jen zkratky",
+    "everywhereHint": "WordTaxi pak čeká na vaše zkratky v každé aplikaci, která není na celou obrazovku. Taxík se tam neukazuje. Pokud chcete překládat svůj text v aplikaci, která ho skrývá, přidejte ji výše.",
+    "taxi": "Taxík",
+    "showTaxi": "Zobrazovat taxík vedle toho, co se přeloží",
+    "taxiHint": "Když zapomenete klávesy, klikněte na taxík a text se přeloží. Vedle zpráv se ukazuje jen v aplikaci Discord. V aplikacích, které svůj text skrývají, jako je Gajim, se neukazuje nikdy.",
+    "startup": "Spouštění",
+    "startWithWindows": "Spouštět s Windows",
+    "startupHint": "WordTaxi pak čeká na pozadí a jeho ikona je vedle hodin.",
+    "terms": "Podmínky a soukromí"
+  },
+  "setup": {
+    "title": "Nastavte si WordTaxi",
+    "how": {
+      "twice": "Překládá vaše chaty, když dvakrát stisknete {keys}.",
+      "hold": "Překládá vaše chaty, když podržíte {keys}.",
+      "once": "Překládá vaše chaty, když stisknete {keys}.",
+      "own": "Překládá vaše chaty pomocí vašich vlastních zkratek."
+    },
+    "whichLanguage": "V jakém jazyce čtete?",
+    "chooseTranslator": "Vyberte překladač",
+    "promise": "WordTaxi čte zprávu, jen když o to požádáte. Nikdy nic neodesílá za vás."
+  },
+  "translators": {
+    "title": "Změnit překladač",
+    "back": "Zpět",
+    "staysInUse": "Dokud nebude fungovat jiný, používá se {name}.",
+    "chooseOrFix": "Vyberte jiný, nebo opravte ten současný.",
+    "inUse": "Používá se",
+    "use": "Použít {name}",
+    "test": "Vyzkoušet",
+    "testing": "Zkouším {name}…",
+    "works": "Funguje: „{text}“ za {time}",
+    "nowUses": "Hotovo. Teď překládá {name}.",
+    "model": "Model",
+    "cancel": "Zrušit"
+  },
+  "chatgpt": {
+    "needs": "Vyžaduje předplatné Plus nebo Pro",
+    "yourPlan": "Vaše předplatné",
+    "yourPlanOf": "Vaše předplatné, {account}",
+    "note": "Dobře rozumí slangu. Čerpá limit vašeho předplatného. Vaše zprávy se posílají do OpenAI.",
+    "usingPlan": "Přes předplatné ChatGPT",
+    "signIn": "Pokračovat s ChatGPT",
+    "signOut": "Odhlásit se",
+    "signingIn": "Dokončete přihlášení v prohlížeči…",
+    "signingOut": "Odhlašuji…",
+    "account": "Účet",
+    "accountLabel": "Účet ChatGPT",
+    "another": "Jiný účet",
+    "usedBefore": "Dříve používaný účet",
+    "manageUsage": "Spravovat využití",
+    "noticeTitle": "Používáte své předplatné ChatGPT",
+    "notice": "Překlady čerpají limit vašeho předplatného. Využití můžete zjistit a omezit v nastavení ChatGPT.",
+    "gotIt": "Rozumím"
+  },
+  "local": {
+    "name": "Tento počítač",
+    "free": "Zdarma, bez účtu",
+    "note": "Slangu rozumí hůř. Vaše zprávy zůstávají v tomto počítači. Potřebuje {memory} paměti.",
+    "download": "Stáhnout ({size})",
+    "progress": "Stahování",
+    "downloading": "Stahuje se. Toto okno můžete zavřít.",
+    "starting": "První spuštění…"
+  },
+  "key": {
+    "name": "Klíč API",
+    "pay": "Platíte za to, co využijete",
+    "about": "Pro DeepSeek, Claude nebo OpenCode. Vaše zprávy se posílají vybrané službě.",
+    "deepseek": "Službě DeepSeek platíte za to, co využijete.",
+    "claude": "Společnosti Anthropic platíte za to, co využijete. Ta nedovoluje používat předplatné Claude v jiných aplikacích.",
+    "opencode": "Čerpá váš kredit u OpenCode. Předplatné Go ani bezplatné modely OpenCode tu nefungují.",
+    "show": "Zobrazit",
+    "enter": "Zadat klíč",
+    "service": "Služba",
+    "yours": "Váš klíč {name}",
+    "field": "Klíč API {name}",
+    "paste": "Vložte ho sem",
+    "get": "Získat klíč",
+    "save": "Uložit",
+    "replace": "Vyměnit klíč",
+    "remove": "Odebrat klíč"
+  }
+}

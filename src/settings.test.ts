@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test, vi } from 'vitest';
+import es from './locales/es.json';
 
 type Commands = Record<string, (input: any) => unknown>;
 let commands: Commands;
@@ -19,7 +20,7 @@ const ctrl = { way: 'twice', keys: 'Ctrl' };
 const models = { deepseek: [{ id: 'flash', name: 'Flash' }, { id: 'pro', name: 'V4 Pro' }], claude: [{ id: 'opus', name: 'Opus' }], opencode: [] };
 const view = (more: object = {}, settings: object = {}) => ({
   settings: { myLanguage: 'English', read: ctrl, write: ctrl, taxi: true, keepBoth: false, engine: null, models: {}, apps: ['discord'], ...settings },
-  languages: ['English', 'Hebrew'], models, keys: [], account: null, saved: [], plans: [], installed: false,
+  automatic: 'English', languages: ['English', 'Hebrew'], models, keys: [], account: null, saved: [], plans: [], installed: false,
   downloading: null, installFailure: null, taken: [], gap: 500, problem: null, startup: false, ...more,
 });
 const problem = (code: string) => ({ code, detail: '' });
@@ -371,6 +372,30 @@ test('two quick changes are both kept', async () => {
   at('both-true').dispatchEvent(new Event('change'));
   await settle(30);
   expect(asked.at(-1)![1].new).toMatchObject({ myLanguage: 'Hebrew', keepBoth: true });
+});
+
+test('your language is also the language of this window', async () => {
+  await open(view({ languages: ['English', 'Spanish', 'Hebrew'] }, { engine: 'local', myLanguage: null }), {
+    save: ({ new: s }) => view({ languages: ['English', 'Spanish', 'Hebrew'] }, s),
+  });
+  const pickLanguage = async (name: string) => {
+    at('language').value = name;
+    at('language').dispatchEvent(new Event('change'));
+    await settle(20);
+  };
+  expect(at('language').value, 'automatic').toBe('');
+  const names = () => [...at('language').querySelectorAll('option')].map((o) => o.textContent);
+  expect(names()).toEqual(['Automatic (English)', 'English', 'Español', 'עברית']);
+  await pickLanguage('Spanish');
+  expect(saved().at(-1).myLanguage).toBe('Spanish');
+  await vi.waitFor(() => expect(text()).toContain(es.settings.languageHint));
+  expect(document.documentElement.lang).toBe('es');
+  // The one who writes in the sample chat then writes in another language.
+  at('try').click();
+  expect(document.querySelector('#sample p')!.getAttribute('lang')).toBe('en');
+  await pickLanguage('');
+  expect(saved().at(-1).myLanguage).toBeNull();
+  await vi.waitFor(() => expect(text()).toContain('WordTaxi uses it too'));
 });
 
 test('an app can be added without opening it', async () => {

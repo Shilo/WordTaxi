@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Ayarlar",
+    "quit": "Çık"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Mesaj:",
+    "selection": "Seçilen:",
+    "screen": "Ekranda:",
+    "showAll": "Tümünü göster",
+    "showLess": "Tek satır göster",
+    "copyOriginal": "Orijinali kopyala",
+    "copyTranslation": "Çeviriyi kopyala",
+    "copyMine": "Kendi metnimi kopyala",
+    "settings": "Ayarlar",
+    "close": "Kapat",
+    "openSettings": "Ayarları aç",
+    "working": {
+      "theirs": "Bu mesaj çevriliyor…",
+      "mine": "Metniniz çevriliyor…",
+      "undo": "Metniniz geri getiriliyor…"
+    },
+    "fromTo": "{from} → {to}",
+    "alreadyIn": "Bu zaten {language}",
+    "nowIn": "Artık {language}",
+    "unknown": "Bilinmeyen dil",
+    "change": "Dili değiştir",
+    "changeFrom": "Şu dilden: {language}. Dili değiştir",
+    "changeTo": "Şu dile: {language}. Dili değiştir",
+    "changeAlready": "Bu zaten {language}. Dili değiştir",
+    "changeNow": "Artık {language}. Dili değiştir",
+    "more": "Daha fazla",
+    "undo": {
+      "twice": "Geri almak için iki kez {keys}",
+      "hold": "Geri almak için basılı tutun: {keys}",
+      "once": "Geri almak için {keys}"
+    },
+    "aboutScreen": "Ekranınızdan okunan metin hakkında",
+    "screenSelect": "Bu uygulama metni paylaşmadı, bu yüzden WordTaxi onu ekranınızın görüntüsünden okudu. Bir harf yanlış olabilir. Metnin aslı için önce onu seçin, sonra çevirin.",
+    "screenAdd": "Bu uygulama metni paylaşmadı, bu yüzden WordTaxi onu ekranınızın görüntüsünden okudu. Bir harf yanlış olabilir. Metnin aslı için bu uygulamayı ayarlardaki “{worksIn}” bölümüne ekleyin. Ardından önce metni seçebilirsiniz.",
+    "reply": "Yanıtla",
+    "writeReply": "Yanıt yaz ve kopyala",
+    "writeAnother": "Başka bir yanıt yaz ve kopyala",
+    "writingReply": "Yanıt yazılıyor…",
+    "replyCopied": "Yanıt kopyalandı.",
+    "paste": "Yapıştırmak için {keys}",
+    "whichLanguage": "{chat} için hangi dil?",
+    "askedOnce": "Bu, her sohbet için bir kez sorulur. Daha sonra değiştirebilirsiniz.",
+    "askedForAll": "Bu, {chat} uygulamasındaki tüm sohbetler için geçerlidir. Daha sonra değiştirebilirsiniz."
+  },
+  "offers": {
+    "notChanged": "Metniniz değiştirilmedi.",
+    "notPutBack": "Kendi metniniz geri getirilmedi.",
+    "check": "Göndermeden önce metin kutusunu kontrol edin.",
+    "why": {
+      "changed": "Bu arada bir şey değişti.",
+      "rich": "İçinde bozulacak bir bahsetme, emoji veya kod var.",
+      "lost": "Çeviri bir bağlantıyı değiştirdi veya bir emojiyi kaybetti.",
+      "clipboard": "Bunun için panonuz gerekiyor, ama pano meşgul ya da içinde geri konulamayacak bir şey var.",
+      "fixed": "Bu uygulama yeni metni kabul etmedi.",
+      "unsure": "Uygulama, WordTaxi’nin ne yazdığını göstermiyor. Kendi metniniz şu:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Bir şeyler ters gitti."
+    },
+    "nothing": {
+      "what": "Fareyle bir mesajın üzerine gelin veya önce kendi mesajınızı yazın."
+    },
+    "nomessage": {
+      "what": "Fareyle bir mesajın üzerine gelin, sonra yeniden deneyin."
+    },
+    "notext": {
+      "what": "Bu mesajda metin yok."
+    },
+    "notextbox": {
+      "what": "Önce mesajınızı yazdığınız kutuya tıklayın."
+    },
+    "notlisted": {
+      "what": "Bu uygulama yazdıklarınızı gizliyor.",
+      "todo": "Önce onu ayarlardaki “{worksIn}” bölümüne ekleyin."
+    },
+    "nothingcopied": {
+      "what": "Yazmakta olduğunuz mesaja tıklayın, sonra yeniden deneyin."
+    },
+    "clipboard": {
+      "what": "WordTaxi şu anda panonuzu kullanamıyor.",
+      "todo": "Başka bir şey kopyalayın, sonra yeniden deneyin."
+    },
+    "nodraft": {
+      "what": "Önce mesajınızı yazın."
+    },
+    "composing": {
+      "what": "Önce yazmakta olduğunuz kelimeyi bitirin."
+    },
+    "long": {
+      "what": "Bu, çevrilemeyecek kadar uzun."
+    },
+    "copy": {
+      "what": "Kopyalanamadı."
+    },
+    "engine": {
+      "what": "WordTaxi’nin henüz bir çeviricisi yok.",
+      "todo": "Önce birini seçin."
+    },
+    "nokey": {
+      "what": "API anahtarı eksik.",
+      "todo": "Önce onu ekleyin."
+    },
+    "key": {
+      "what": "API anahtarı kabul edilmedi.",
+      "todo": "Eksiksiz ve hâlâ geçerli olduğunu kontrol edin."
+    },
+    "credit": {
+      "what": "Bu hizmetteki hesabınızda bakiye kalmadı.",
+      "todo": "Oradan bakiye ekleyin veya çeviriciyi değiştirin."
+    },
+    "limit": {
+      "what": "Çok fazla istek gönderildi.",
+      "todo": "Biraz bekleyin."
+    },
+    "model": {
+      "what": "Bu model kullanılamıyor.",
+      "todo": "Başka bir model seçin."
+    },
+    "down": {
+      "what": "Hizmette şu anda bir sorun var.",
+      "todo": "Yeniden deneyin."
+    },
+    "offline": {
+      "what": "Hizmete ulaşılamadı.",
+      "todo": "Bağlantınızı kontrol edin."
+    },
+    "timeout": {
+      "what": "Çok uzun sürdü.",
+      "todo": "Yeniden deneyin."
+    },
+    "refused": {
+      "what": "Model bunu çevirmeyi reddetti."
+    },
+    "empty": {
+      "what": "Model hiçbir şey göndermedi.",
+      "todo": "Yeniden deneyin."
+    },
+    "noreply": {
+      "what": "Bu bilgisayardaki model yalnızca çeviri yapabilir."
+    },
+    "cut": {
+      "what": "Çeviri yarıda kesildi.",
+      "todo": "Yeniden deneyin."
+    },
+    "signin": {
+      "what": "ChatGPT oturumunuz sona erdi.",
+      "todo": "Yeniden oturum açın."
+    },
+    "turneddown": {
+      "what": "OpenAI bu oturum açma isteğini geri çevirdi.",
+      "todo": "Geçen sefer farklı bir hesap kullandıysanız önce “{another}” seçeneğini seçin."
+    },
+    "rejected": {
+      "what": "OpenAI oturumunuzu kabul etmedi.",
+      "todo": "Yeniden oturum açın."
+    },
+    "declined": {
+      "what": "WordTaxi’nin ChatGPT planınızı kullanma izni henüz yok.",
+      "todo": "Yeniden oturum açın ve izin verin."
+    },
+    "otheraccount": {
+      "what": "Burada seçili olandan farklı bir hesapla oturum açtınız.",
+      "todo": "“{another}” seçeneğini seçin ve yeniden deneyin."
+    },
+    "plan": {
+      "what": "Bu ChatGPT hesabı burada kullanılamaz.",
+      "todo": "OpenAI yalnızca Plus ve Pro planlarına izin veriyor."
+    },
+    "blocked": {
+      "what": "OpenAI bu isteğe izin vermedi."
+    },
+    "planlimit": {
+      "what": "ChatGPT planınızın bir sınırına ulaştınız.",
+      "todo": "Kullanımınıza bakın veya çeviriciyi değiştirin."
+    },
+    "notrevoked": {
+      "what": "Buradaki oturumunuz kapandı, ama OpenAI’a bildirilemedi.",
+      "todo": "WordTaxi’nin bağlantısını ChatGPT ayarlarından da kesebilirsiniz."
+    },
+    "browser": {
+      "what": "Tarayıcınız açılamadı."
+    },
+    "download": {
+      "what": "Model henüz bu bilgisayarda değil.",
+      "todo": "Önce onu indirin."
+    },
+    "disk": {
+      "what": "Model kurulamadı."
+    },
+    "shortcut": {
+      "what": "Ctrl veya Alt ile bir harf ya da rakam veya tek başına bir F tuşu kullanın."
+    },
+    "onlyalone": {
+      "what": "Bu tuş tek başına başka kısayolların parçası.",
+      "todo": "Bir F tuşu seçin ya da Ctrl veya Alt ile bir harf kullanın."
+    },
+    "typing": {
+      "what": "Bu tuş yazı yazmak için kullanılıyor.",
+      "todo": "Onunla birlikte Ctrl veya Alt tuşuna basın ya da bir F tuşu seçin."
+    },
+    "editing": {
+      "what": "Bu tuşlar kopyalama ve düzenleme için gerekli.",
+      "todo": "Başka tuşlar seçin."
+    },
+    "altgr": {
+      "what": "Ctrl ile Alt birlikte birçok klavyede özel harfler yazar.",
+      "todo": "Başka tuşlar seçin."
+    },
+    "altalone": {
+      "what": "Alt tuşu menüleri açar.",
+      "todo": "Ctrl veya Shift kullanın ya da Alt ile birlikte başka bir tuşa basın."
+    },
+    "closes": {
+      "what": "Bu tuşlar pencereyi kapatır.",
+      "todo": "Başka tuşlar seçin."
+    },
+    "winkey": {
+      "what": "Windows tuşu Windows’a ait.",
+      "todo": "Başka bir tuş seçin."
+    },
+    "f12": {
+      "what": "Windows, F12 tuşunu kendine ayırıyor.",
+      "todo": "Başka bir tuş seçin."
+    },
+    "clash": {
+      "what": "İlk basış zaten diğer işi başlatırdı."
+    },
+    "save": {
+      "what": "Kaydedilemedi."
+    },
+    "startup": {
+      "what": "Windows buna izin vermedi."
+    }
+  },
+  "status": {
+    "ready": "Hazır: {apps}",
+    "readyMany": {
+      "one": "{count} uygulamada hazır",
+      "other": "{count} uygulamada hazır"
+    },
+    "readyEverywhere": "Tüm uygulamalarda hazır",
+    "cannot": "Şu anda çeviri yapılamıyor",
+    "noApps": "Başlamak için aşağıdan bir uygulama ekleyin",
+    "badShortcut": "Bir kısayol çalışmıyor"
+  },
+  "problem": {
+    "title": "Sorun",
+    "tryAgain": "Yeniden dene",
+    "stillThere": "Yeniden denendi. Hâlâ çalışmıyor.",
+    "addKey": "Anahtar ekle",
+    "newKey": "Yeni anahtar gir",
+    "pickModel": "Başka bir model seç",
+    "details": "Ayrıntılar"
+  },
+  "shortcuts": {
+    "title": "Kısayollar",
+    "read": {
+      "title": "Mesaj oku",
+      "hint": "Önce fareyle üzerine gelin."
+    },
+    "write": {
+      "title": "Yazdığınızı çevir",
+      "hint": "Geri almak için aynısını yapın. Göndermek için Enter’a siz basarsınız."
+    },
+    "way": {
+      "twice": "İki kez bas",
+      "hold": "Basılı tut",
+      "once": "Bir kez bas"
+    },
+    "press": {
+      "twice": "Ctrl veya Shift tuşuna iki kez basın ya da başka tuşlara basın. Esc iptal eder.",
+      "hold": "Ctrl veya Shift tuşunu basılı tutun ya da başka tuşlara basın. Esc iptal eder.",
+      "once": "Tuşlara basın. Esc iptal eder."
+    },
+    "change": "“{job}” için {keys} kısayolunu değiştir",
+    "cancel": "İptal",
+    "taken": "Bu tuşları başka bir program kullanıyor. Başka tuşlar seçin.",
+    "tooSoon": {
+      "twice": "Tek basış, siz “{job}” için tuşlara iki kez basamadan devreye girerdi.",
+      "hold": "Tek basış, siz “{job}” için tuşları basılı tutamadan devreye girerdi."
+    },
+    "alreadyOnce": "“{job}” zaten bu tuşlara bir kez basınca çalışıyor.",
+    "pickOthers": "Başka tuşlar seç",
+    "instead": {
+      "twice": "“{job}” için iki kez bas",
+      "hold": "“{job}” için basılı tut"
+    },
+    "same": "İkisi için de aynı: En son fareyi oynattıysanız mesajı okur, yazı yazdıysanız metninizi çevirir.",
+    "reset": "Sıfırla",
+    "button": "Düğme: {name}."
+  },
+  "sample": {
+    "open": "Burada dene",
+    "close": "Deneme sohbetini kapat",
+    "title": "Deneme sohbeti",
+    "theirs": "8’de oynayalım mı?",
+    "mine": "olur, 8’de görüşürüz",
+    "yourReply": "Yanıtınız",
+    "start": "Fareyle mesajın üzerine gelin veya yanıtınızı yazın. Sonra kısayolunuzu kullanın.",
+    "pointFirst": "Çalışıyor. Şimdi önce fareyle mesajın üzerine gelin.",
+    "reads": "Mesaj böyle okunur: “{text}”",
+    "typeFirst": "Çalışıyor. Şimdi önce bir şey yazın.",
+    "swaps": "Çalışıyor. Bir sohbette, yazdıklarınızın yerine çevirisini koyar.",
+    "translates": "Yazdıklarınız böyle çevrilir.",
+    "back": "Kendi metniniz böyle geri gelir."
+  },
+  "settings": {
+    "language": "Diliniz",
+    "automatic": "Otomatik ({language})",
+    "languageHint": "Mesajlar bu dile çevrilir. WordTaxi de bu dili kullanır.",
+    "translator": "Çevirici",
+    "change": "Değiştir",
+    "changeTranslator": "Çeviriciyi değiştir",
+    "freeAndPrivate": "Ücretsiz ve gizli",
+    "text": "Metniniz",
+    "replace": "Yerine çevirisini koy",
+    "keepBoth": "Koru ve altına çevirisini ekle",
+    "worksIn": "Çalıştığı yerler",
+    "addApp": "Uygulama ekle",
+    "pickApp": "Bir uygulama seçin",
+    "apps": "Uygulamalar",
+    "openNow": "Şu anda açık",
+    "notOpen": "Açık değil",
+    "removeApp": "{app} uygulamasını kaldır",
+    "appsHint": "En iyi Discord’da çalışır. Gajim gibi metnini Windows’tan gizleyen uygulamalarda WordTaxi kısa bir süre panonuzu kullanır.",
+    "everywhere": "Diğer tüm uygulamalarda da, ama yalnızca kısayollar",
+    "everywhereHint": "O zaman WordTaxi, tam ekran olmayan her uygulamada kısayollarınızı bekler. Oralarda taksi görünmez. Metnini gizleyen bir uygulamada yazdıklarınızı çevirmek için o uygulamayı yukarıdan ekleyin.",
+    "taxi": "Taksi",
+    "showTaxi": "Çevrilecek metnin yanında bir taksi göster",
+    "taxiHint": "Tuşları unutursanız çevirmek için ona tıklayın. Mesajların yanında yalnızca Discord’da görünür. Gajim gibi metnini gizleyen uygulamalarda hiç görünmez.",
+    "startup": "Başlangıç",
+    "startWithWindows": "Windows ile birlikte başlat",
+    "startupHint": "O zaman WordTaxi arka planda bekler, simgesi de saatin yanında durur.",
+    "terms": "Koşullar ve gizlilik"
+  },
+  "setup": {
+    "title": "WordTaxi kurulumu",
+    "how": {
+      "twice": "{keys} tuşuna iki kez bastığınızda sohbetlerinizi çevirir.",
+      "hold": "{keys} tuşunu basılı tuttuğunuzda sohbetlerinizi çevirir.",
+      "once": "{keys} tuşuna bastığınızda sohbetlerinizi çevirir.",
+      "own": "Sohbetlerinizi kendi kısayollarınızla çevirir."
+    },
+    "whichLanguage": "Hangi dilde okuyorsunuz?",
+    "chooseTranslator": "Bir çevirici seçin",
+    "promise": "WordTaxi bir mesajı yalnızca siz istediğinizde okur. Sizin yerinize asla mesaj göndermez."
+  },
+  "translators": {
+    "title": "Çeviriciyi değiştir",
+    "back": "Geri",
+    "staysInUse": "Başka bir çevirici çalışana kadar {name} kullanımda kalır.",
+    "chooseOrFix": "Başka bir çevirici seçin veya kullandığınızı düzeltin.",
+    "inUse": "Kullanımda",
+    "use": "Şunu kullan: {name}",
+    "test": "Test et",
+    "testing": "{name} test ediliyor…",
+    "works": "Çalışıyor: “{text}” ({time})",
+    "nowUses": "Hazır. WordTaxi’nin yeni çeviricisi: {name}.",
+    "model": "Model",
+    "cancel": "İptal"
+  },
+  "chatgpt": {
+    "needs": "Plus veya Pro planı gerekir",
+    "yourPlan": "Planınız",
+    "yourPlanOf": "Planınız, {account}",
+    "note": "Argoda iyidir. Planınızın kullanım hakkından düşer. Mesajlarınız OpenAI’a gider.",
+    "usingPlan": "ChatGPT planı kullanılıyor",
+    "signIn": "ChatGPT ile devam et",
+    "signOut": "Oturumu kapat",
+    "signingIn": "Tarayıcınızda oturum açmayı tamamlayın…",
+    "signingOut": "Oturum kapatılıyor…",
+    "account": "Hesap",
+    "accountLabel": "ChatGPT hesabı",
+    "another": "Başka bir hesap",
+    "usedBefore": "Daha önce kullandığınız hesap",
+    "manageUsage": "Kullanımı yönet",
+    "noticeTitle": "ChatGPT planınızı kullanıyorsunuz",
+    "notice": "Çeviriler planınızın kullanım hakkından düşer. Kullanımınızı ChatGPT ayarlarında görebilir ve sınırlayabilirsiniz.",
+    "gotIt": "Anladım"
+  },
+  "local": {
+    "name": "Bu bilgisayar",
+    "free": "Ücretsiz, hesap gerekmez",
+    "note": "Argoda daha zayıftır. Mesajlarınız bu bilgisayarda kalır. {memory} bellek gerektirir.",
+    "download": "İndir ({size})",
+    "progress": "İndirme",
+    "downloading": "İndiriliyor. Bu pencereyi kapatabilirsiniz.",
+    "starting": "İlk kez başlatılıyor…"
+  },
+  "key": {
+    "name": "API anahtarı",
+    "pay": "Kullandığınız kadar ödersiniz",
+    "about": "DeepSeek, Claude veya OpenCode için. Mesajlarınız seçtiğiniz hizmete gider.",
+    "deepseek": "DeepSeek’e kullandığınız kadar ödersiniz.",
+    "claude": "Anthropic’e kullandığınız kadar ödersiniz. Anthropic, diğer uygulamaların Claude aboneliği kullanmasına izin vermez.",
+    "opencode": "OpenCode bakiyenizi kullanır. Go aboneliği ve OpenCode’un ücretsiz modelleri burada çalışmaz.",
+    "show": "Göster",
+    "enter": "Anahtar gir",
+    "service": "Hizmet",
+    "yours": "{name} anahtarınız",
+    "field": "{name} API anahtarı",
+    "paste": "Buraya yapıştırın",
+    "get": "Anahtar al",
+    "save": "Kaydet",
+    "replace": "Anahtarı değiştir",
+    "remove": "Anahtarı kaldır"
+  }
+}

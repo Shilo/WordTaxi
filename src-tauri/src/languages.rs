@@ -68,9 +68,9 @@ pub fn find(name: &str) -> Option<&'static str> {
         })
 }
 
-/// The language Windows shows its own menus in, if it is on the list.
-pub fn of_windows() -> Option<&'static str> {
-    named(unsafe { GetUserDefaultUILanguage() })
+/// The language Windows shows its own menus in, or English if it isn't on the list.
+pub fn of_windows() -> &'static str {
+    named(unsafe { GetUserDefaultUILanguage() }).unwrap_or("English")
 }
 
 fn named(id: u16) -> Option<&'static str> {

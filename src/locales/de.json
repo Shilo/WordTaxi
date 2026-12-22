@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Einstellungen",
+    "quit": "Beenden"
+  },
+  "keys": {
+    "Ctrl": "Strg",
+    "Shift": "Umschalt",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Nachricht:",
+    "selection": "Markiert:",
+    "screen": "Auf dem Bildschirm:",
+    "showAll": "Ganz anzeigen",
+    "showLess": "Nur eine Zeile anzeigen",
+    "copyOriginal": "Original kopieren",
+    "copyTranslation": "Übersetzung kopieren",
+    "copyMine": "Deinen Text kopieren",
+    "settings": "Einstellungen",
+    "close": "Schließen",
+    "openSettings": "Einstellungen öffnen",
+    "working": {
+      "theirs": "Nachricht wird übersetzt…",
+      "mine": "Dein Text wird übersetzt…",
+      "undo": "Dein Text wird zurückgeholt…"
+    },
+    "fromTo": "Von {from} nach {to}",
+    "alreadyIn": "Das ist schon auf {language}",
+    "nowIn": "Jetzt auf {language}",
+    "unknown": "Unbekannt",
+    "change": "Sprache ändern",
+    "changeFrom": "Von {language}. Sprache ändern",
+    "changeTo": "Nach {language}. Sprache ändern",
+    "changeAlready": "Das ist schon auf {language}. Sprache ändern",
+    "changeNow": "Jetzt auf {language}. Sprache ändern",
+    "more": "Mehr",
+    "undo": {
+      "twice": "Rückgängig: {keys} zweimal drücken",
+      "hold": "Rückgängig: {keys} gedrückt halten",
+      "once": "Rückgängig: {keys} drücken"
+    },
+    "aboutScreen": "Über Text von deinem Bildschirm",
+    "screenSelect": "Diese App hat den Text nicht weitergegeben, deshalb hat WordTaxi ihn von einem Bild deines Bildschirms abgelesen. Ein Buchstabe kann falsch sein. Für den genauen Text markierst du ihn zuerst und übersetzt dann.",
+    "screenAdd": "Diese App hat den Text nicht weitergegeben, deshalb hat WordTaxi ihn von einem Bild deines Bildschirms abgelesen. Ein Buchstabe kann falsch sein. Für den genauen Text fügst du diese App in den Einstellungen unter „{worksIn}“ hinzu. Dann kannst du den Text vor dem Übersetzen markieren.",
+    "reply": "Antworten",
+    "writeReply": "Antwort schreiben und kopieren",
+    "writeAnother": "Andere Antwort schreiben und kopieren",
+    "writingReply": "Antwort wird geschrieben…",
+    "replyCopied": "Antwort kopiert.",
+    "paste": "Einfügen mit {keys}",
+    "whichLanguage": "Welche Sprache für {chat}?",
+    "askedOnce": "Das wirst du pro Chat einmal gefragt. Du kannst es später ändern.",
+    "askedForAll": "Das gilt für alle Chats in {chat}. Du kannst es später ändern."
+  },
+  "offers": {
+    "notChanged": "Dein Text wurde nicht geändert.",
+    "notPutBack": "Dein eigener Text wurde nicht zurückgeholt.",
+    "check": "Prüf das Textfeld, bevor du abschickst.",
+    "why": {
+      "changed": "In der Zwischenzeit hat sich etwas geändert.",
+      "rich": "Er enthält eine Erwähnung, ein Emoji oder Code. Das würde kaputtgehen.",
+      "lost": "Die Übersetzung hat einen Link verändert oder ein Emoji verloren.",
+      "clipboard": "Dafür braucht WordTaxi deine Zwischenablage. Die ist gerade belegt oder enthält etwas, das danach verloren wäre.",
+      "fixed": "Diese App hat den neuen Text nicht angenommen.",
+      "unsure": "Es zeigt nicht, was WordTaxi geschrieben hat. Das ist dein eigener Text:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Etwas ist schiefgelaufen."
+    },
+    "nothing": {
+      "what": "Zeig mit der Maus auf eine Nachricht oder schreib zuerst deine eigene."
+    },
+    "nomessage": {
+      "what": "Zeig mit der Maus auf eine Nachricht und versuch es noch mal."
+    },
+    "notext": {
+      "what": "Diese Nachricht hat keinen Text."
+    },
+    "notextbox": {
+      "what": "Klick zuerst in das Feld, in das du deine Nachricht schreibst."
+    },
+    "notlisted": {
+      "what": "Diese App verbirgt, was du schreibst.",
+      "todo": "Füg sie zuerst in den Einstellungen unter „{worksIn}“ hinzu."
+    },
+    "nothingcopied": {
+      "what": "Klick in die Nachricht, die du gerade schreibst, und versuch es noch mal."
+    },
+    "clipboard": {
+      "what": "WordTaxi kann deine Zwischenablage gerade nicht nutzen.",
+      "todo": "Kopier etwas anderes und versuch es noch mal."
+    },
+    "nodraft": {
+      "what": "Schreib zuerst deine Nachricht."
+    },
+    "composing": {
+      "what": "Schreib erst das Wort zu Ende."
+    },
+    "long": {
+      "what": "Das ist zu lang zum Übersetzen."
+    },
+    "copy": {
+      "what": "Kopieren hat nicht geklappt."
+    },
+    "engine": {
+      "what": "WordTaxi hat noch keinen Übersetzer.",
+      "todo": "Wähle zuerst einen aus."
+    },
+    "nokey": {
+      "what": "Der API-Schlüssel fehlt.",
+      "todo": "Füg ihn zuerst hinzu."
+    },
+    "key": {
+      "what": "Der API-Schlüssel wurde nicht angenommen.",
+      "todo": "Prüf, ob er vollständig ist und noch funktioniert."
+    },
+    "credit": {
+      "what": "Dein Guthaben bei diesem Dienst ist aufgebraucht.",
+      "todo": "Lade es dort auf oder wechsle den Übersetzer."
+    },
+    "limit": {
+      "what": "Zu viele Anfragen.",
+      "todo": "Warte einen Moment."
+    },
+    "model": {
+      "what": "Dieses Modell ist nicht verfügbar.",
+      "todo": "Wähle ein anderes."
+    },
+    "down": {
+      "what": "Der Dienst hat gerade ein Problem.",
+      "todo": "Versuch es noch mal."
+    },
+    "offline": {
+      "what": "Der Dienst ist nicht erreichbar.",
+      "todo": "Prüf deine Internetverbindung."
+    },
+    "timeout": {
+      "what": "Es hat zu lange gedauert.",
+      "todo": "Versuch es noch mal."
+    },
+    "refused": {
+      "what": "Das Modell wollte das nicht übersetzen."
+    },
+    "empty": {
+      "what": "Das Modell hat nichts zurückgeschickt.",
+      "todo": "Versuch es noch mal."
+    },
+    "noreply": {
+      "what": "Das Modell auf diesem Gerät kann nur übersetzen."
+    },
+    "cut": {
+      "what": "Die Übersetzung wurde abgeschnitten.",
+      "todo": "Versuch es noch mal."
+    },
+    "signin": {
+      "what": "Du bist nicht mehr bei ChatGPT angemeldet.",
+      "todo": "Melde dich neu an."
+    },
+    "turneddown": {
+      "what": "OpenAI hat diese Anmeldung abgelehnt.",
+      "todo": "Falls du ein anderes Konto genutzt hast als beim letzten Mal, wähle zuerst „{another}“."
+    },
+    "rejected": {
+      "what": "OpenAI hat deine Anmeldung nicht angenommen.",
+      "todo": "Melde dich neu an."
+    },
+    "declined": {
+      "what": "WordTaxi darf dein ChatGPT-Abo noch nicht nutzen.",
+      "todo": "Melde dich neu an und erlaube es."
+    },
+    "otheraccount": {
+      "what": "Du hast dich mit einem anderen Konto angemeldet, als hier ausgewählt ist.",
+      "todo": "Wähle „{another}“ und versuch es noch mal."
+    },
+    "plan": {
+      "what": "Dieses ChatGPT-Konto lässt sich hier nicht nutzen.",
+      "todo": "OpenAI erlaubt nur Plus- und Pro-Abos."
+    },
+    "blocked": {
+      "what": "OpenAI hat diese Anfrage nicht erlaubt."
+    },
+    "planlimit": {
+      "what": "Du hast ein Limit deines ChatGPT-Abos erreicht.",
+      "todo": "Sieh dir deine Nutzung an oder wechsle den Übersetzer."
+    },
+    "notrevoked": {
+      "what": "Du bist hier abgemeldet, aber das ließ sich OpenAI nicht mitteilen.",
+      "todo": "Du kannst WordTaxi auch in den Einstellungen von ChatGPT trennen."
+    },
+    "browser": {
+      "what": "Dein Browser ließ sich nicht öffnen."
+    },
+    "download": {
+      "what": "Das Modell ist noch nicht auf diesem Gerät.",
+      "todo": "Lade es zuerst herunter."
+    },
+    "disk": {
+      "what": "Das Modell ließ sich nicht einrichten."
+    },
+    "shortcut": {
+      "what": "Nimm einen Buchstaben oder eine Zahl mit Strg oder Alt, oder eine F-Taste."
+    },
+    "onlyalone": {
+      "what": "Diese Taste allein gehört schon zu anderen Tastenkürzeln.",
+      "todo": "Nimm eine F-Taste oder einen Buchstaben mit Strg oder Alt."
+    },
+    "typing": {
+      "what": "Diese Taste ist zum Schreiben da.",
+      "todo": "Drück Strg oder Alt dazu oder nimm eine F-Taste."
+    },
+    "editing": {
+      "what": "Diese Tasten brauchst du zum Kopieren und Bearbeiten.",
+      "todo": "Nimm andere."
+    },
+    "altgr": {
+      "what": "Strg mit Alt schreibt auf vielen Tastaturen Sonderzeichen.",
+      "todo": "Nimm andere."
+    },
+    "altalone": {
+      "what": "Alt öffnet Menüs.",
+      "todo": "Nimm Strg oder Umschalt oder drück eine andere Taste dazu."
+    },
+    "closes": {
+      "what": "Diese Tasten schließen das Fenster.",
+      "todo": "Nimm andere."
+    },
+    "winkey": {
+      "what": "Die Windows-Taste gehört Windows.",
+      "todo": "Nimm eine andere."
+    },
+    "f12": {
+      "what": "F12 behält Windows für sich.",
+      "todo": "Nimm eine andere."
+    },
+    "clash": {
+      "what": "Das erste Drücken würde schon die andere Aktion auslösen."
+    },
+    "save": {
+      "what": "Speichern hat nicht geklappt."
+    },
+    "startup": {
+      "what": "Windows hat das nicht erlaubt."
+    }
+  },
+  "status": {
+    "ready": "Bereit in {apps}",
+    "readyMany": {
+      "one": "Bereit in {count} App",
+      "other": "Bereit in deinen {count} Apps"
+    },
+    "readyEverywhere": "Bereit in allen Apps",
+    "cannot": "Kann gerade nicht übersetzen",
+    "noApps": "Füg unten eine App hinzu, um loszulegen",
+    "badShortcut": "Ein Tastenkürzel funktioniert nicht"
+  },
+  "problem": {
+    "title": "Problem",
+    "tryAgain": "Noch mal versuchen",
+    "stillThere": "Noch mal versucht. Es funktioniert immer noch nicht.",
+    "addKey": "Schlüssel hinzufügen",
+    "newKey": "Neuen Schlüssel eingeben",
+    "pickModel": "Anderes Modell wählen",
+    "details": "Details"
+  },
+  "shortcuts": {
+    "title": "Tastenkürzel",
+    "read": {
+      "title": "Nachricht lesen",
+      "hint": "Zeig zuerst mit der Maus darauf."
+    },
+    "write": {
+      "title": "Deinen Text übersetzen",
+      "hint": "Mach es noch mal, um es rückgängig zu machen. Zum Abschicken drückst du Enter."
+    },
+    "way": {
+      "twice": "Zweimal drücken",
+      "hold": "Halten",
+      "once": "Einmal drücken"
+    },
+    "press": {
+      "twice": "Drück zweimal schnell Strg oder Umschalt, oder drück andere Tasten. Esc bricht ab.",
+      "hold": "Halte Strg oder Umschalt gedrückt, oder drück andere Tasten. Esc bricht ab.",
+      "once": "Drück die Tasten, oder Esc zum Abbrechen."
+    },
+    "change": "{keys} für „{job}“ ändern",
+    "cancel": "Abbrechen",
+    "taken": "Ein anderes Programm nutzt diese Tasten. Nimm andere.",
+    "tooSoon": {
+      "twice": "Einmal drücken würde schon etwas auslösen, bevor du die Tasten für „{job}“ zweimal drücken kannst.",
+      "hold": "Einmal drücken würde schon etwas auslösen, bevor du die Tasten für „{job}“ gedrückt halten kannst."
+    },
+    "alreadyOnce": "„{job}“ reagiert schon, wenn du diese Tasten einmal drückst.",
+    "pickOthers": "Andere Tasten wählen",
+    "instead": {
+      "twice": "Für „{job}“ zweimal drücken",
+      "hold": "Für „{job}“ gedrückt halten"
+    },
+    "same": "Für beides gleich: Hast du zuletzt die Maus bewegt, liest du die Nachricht. Hast du zuletzt geschrieben, wird dein Text übersetzt.",
+    "reset": "Zurücksetzen",
+    "button": "Schaltfläche: {name}."
+  },
+  "sample": {
+    "open": "Hier ausprobieren",
+    "close": "Beispielchat schließen",
+    "title": "Beispielchat",
+    "theirs": "lust, um 8 zu zocken?",
+    "mine": "klar, bis um 8",
+    "yourReply": "Deine Antwort",
+    "start": "Zeig mit der Maus auf die Nachricht oder schreib etwas in deine Antwort. Nutz dann dein Tastenkürzel.",
+    "pointFirst": "Das klappt. Zeig jetzt zuerst mit der Maus auf die Nachricht.",
+    "reads": "So liest du die Nachricht: „{text}“",
+    "typeFirst": "Das klappt. Schreib jetzt zuerst etwas.",
+    "swaps": "Das klappt. In einem Chat werden deine Worte durch die Übersetzung ersetzt.",
+    "translates": "So übersetzt du, was du geschrieben hast.",
+    "back": "So bekommst du deine eigenen Worte zurück."
+  },
+  "settings": {
+    "language": "Deine Sprache",
+    "automatic": "Automatisch ({language})",
+    "languageHint": "Nachrichten werden in diese Sprache übersetzt, und WordTaxi nutzt sie auch selbst.",
+    "translator": "Übersetzer",
+    "change": "Wechseln",
+    "changeTranslator": "Übersetzer wechseln",
+    "freeAndPrivate": "Kostenlos und privat",
+    "text": "Dein Text",
+    "replace": "Durch die Übersetzung ersetzen",
+    "keepBoth": "Behalten und die Übersetzung darunter einfügen",
+    "worksIn": "Funktioniert in",
+    "addApp": "App hinzufügen",
+    "pickApp": "App auswählen",
+    "apps": "Apps",
+    "openNow": "Gerade geöffnet",
+    "notOpen": "Nicht geöffnet",
+    "removeApp": "{app} entfernen",
+    "appsHint": "Funktioniert am besten in Discord. In Apps, die ihren Text vor Windows verbergen, wie Gajim, nutzt WordTaxi kurz deine Zwischenablage.",
+    "everywhere": "Auch in allen anderen Apps, aber nur die Tastenkürzel",
+    "everywhereHint": "WordTaxi achtet dann in jeder App, die nicht im Vollbild ist, auf deine Tastenkürzel. Ein Taxi gibt es dort nicht. Willst du übersetzen, was du in einer App schreibst, die ihren Text verbirgt, dann füg sie oben hinzu.",
+    "taxi": "Taxi",
+    "showTaxi": "Ein Taxi neben dem Text zeigen, der übersetzt würde",
+    "taxiHint": "Klick es zum Übersetzen an, falls du die Tasten vergisst. Neben Nachrichten erscheint es nur in Discord. In Apps, die ihren Text verbergen, wie Gajim, erscheint es nie.",
+    "startup": "Autostart",
+    "startWithWindows": "Mit Windows starten",
+    "startupHint": "WordTaxi wartet dann im Hintergrund, mit seinem Symbol neben der Uhr.",
+    "terms": "Bedingungen & Datenschutz"
+  },
+  "setup": {
+    "title": "WordTaxi einrichten",
+    "how": {
+      "twice": "Es übersetzt deine Chats, wenn du zweimal schnell {keys} drückst.",
+      "hold": "Es übersetzt deine Chats, wenn du {keys} gedrückt hältst.",
+      "once": "Es übersetzt deine Chats, wenn du {keys} drückst.",
+      "own": "Es übersetzt deine Chats mit deinen eigenen Tastenkürzeln."
+    },
+    "whichLanguage": "In welcher Sprache willst du lesen?",
+    "chooseTranslator": "Übersetzer auswählen",
+    "promise": "WordTaxi liest eine Nachricht nur, wenn du es willst. Es schickt nie eine für dich ab."
+  },
+  "translators": {
+    "title": "Übersetzer wechseln",
+    "back": "Zurück",
+    "staysInUse": "{name} bleibt aktiv, bis ein anderer Übersetzer funktioniert.",
+    "chooseOrFix": "Wähle einen anderen oder bring den aktiven wieder zum Laufen.",
+    "inUse": "Aktiv",
+    "use": "{name} nutzen",
+    "test": "Testen",
+    "testing": "{name} wird getestet…",
+    "works": "Es funktioniert: „{text}“ in {time}",
+    "nowUses": "Fertig. {name} ist jetzt dein Übersetzer.",
+    "model": "Modell",
+    "cancel": "Abbrechen"
+  },
+  "chatgpt": {
+    "needs": "Nur mit Plus- oder Pro-Abo",
+    "yourPlan": "Dein Abo",
+    "yourPlanOf": "Dein Abo, {account}",
+    "note": "Versteht Slang gut. Zählt zur Nutzung deines Abos. Deine Nachrichten gehen an OpenAI.",
+    "usingPlan": "Mit deinem ChatGPT-Abo",
+    "signIn": "Weiter mit ChatGPT",
+    "signOut": "Abmelden",
+    "signingIn": "Schließ die Anmeldung im Browser ab…",
+    "signingOut": "Du wirst abgemeldet…",
+    "account": "Konto",
+    "accountLabel": "ChatGPT-Konto",
+    "another": "Anderes Konto",
+    "usedBefore": "Das zuvor genutzte Konto",
+    "manageUsage": "Nutzung verwalten",
+    "noticeTitle": "Du nutzt dein ChatGPT-Abo",
+    "notice": "Übersetzungen zählen zur Nutzung deines Abos. In den Einstellungen von ChatGPT kannst du sie sehen und begrenzen.",
+    "gotIt": "Alles klar"
+  },
+  "local": {
+    "name": "Dieses Gerät",
+    "free": "Kostenlos, ohne Konto",
+    "note": "Versteht Slang schlechter. Deine Nachrichten bleiben auf diesem Gerät. Braucht {memory} Arbeitsspeicher.",
+    "download": "Herunterladen ({size})",
+    "progress": "Download",
+    "downloading": "Wird heruntergeladen. Du kannst dieses Fenster schließen.",
+    "starting": "Wird zum ersten Mal gestartet…"
+  },
+  "key": {
+    "name": "API-Schlüssel",
+    "pay": "Du zahlst für das, was du nutzt",
+    "about": "Für DeepSeek, Claude oder OpenCode. Deine Nachrichten gehen an den Dienst, den du wählst.",
+    "deepseek": "Du bezahlst DeepSeek für das, was du nutzt.",
+    "claude": "Du bezahlst Anthropic für das, was du nutzt. Ein Claude-Abo dürfen andere Apps nicht nutzen.",
+    "opencode": "Nutzt dein OpenCode-Guthaben. Das Go-Abo und die kostenlosen Modelle von OpenCode funktionieren hier nicht.",
+    "show": "Anzeigen",
+    "enter": "Schlüssel eingeben",
+    "service": "Dienst",
+    "yours": "Dein Schlüssel für {name}",
+    "field": "API-Schlüssel für {name}",
+    "paste": "Hier einfügen",
+    "get": "Schlüssel holen",
+    "save": "Speichern",
+    "replace": "Schlüssel ersetzen",
+    "remove": "Schlüssel entfernen"
+  }
+}

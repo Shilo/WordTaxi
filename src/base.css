@@ -41,6 +41,8 @@ button:active { transform: translateY(1px) }
 button:disabled { opacity: .55; cursor: default; transform: none }
 
 .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+/* Arrows that point along the text */
+[dir=rtl] :is(.icon-back, .icon-reply, .icon-out) { transform: scaleX(-1) }
 .icon-alert { width: 18px; height: 18px; margin-top: 2px; fill: var(--bad); fill-rule: evenodd; stroke: none }
 .soft { color: var(--soft); font-size: 13px; line-height: 18px }
 

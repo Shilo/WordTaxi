@@ -1,0 +1,422 @@
+{
+  "tray": {
+    "settings": "Mga setting",
+    "quit": "Lumabas"
+  },
+  "keys": {
+    "Ctrl": "Ctrl",
+    "Shift": "Shift",
+    "Alt": "Alt",
+    "Win": "Win"
+  },
+  "bubble": {
+    "message": "Mensahe:",
+    "selection": "Naka-select:",
+    "screen": "Nasa screen:",
+    "showAll": "Ipakita lahat",
+    "showLess": "Isang linya lang",
+    "copyOriginal": "Kopyahin ang orihinal",
+    "copyTranslation": "Kopyahin ang translation",
+    "copyMine": "Kopyahin ang text mo",
+    "settings": "Mga setting",
+    "close": "Isara",
+    "openSettings": "Buksan ang mga setting",
+    "working": {
+      "theirs": "Tina-translate ang mensaheng ito…",
+      "mine": "Tina-translate ang text mo…",
+      "undo": "Ibinabalik ang text mo…"
+    },
+    "fromTo": "Mula {from} patungong {to}",
+    "alreadyIn": "Nasa {language} na ito",
+    "nowIn": "Nasa {language} na ngayon",
+    "unknown": "Di matukoy",
+    "change": "Palitan ang wika",
+    "changeFrom": "Mula {language}. Palitan ang wika",
+    "changeTo": "Patungong {language}. Palitan ang wika",
+    "changeAlready": "Nasa {language} na ito. Palitan ang wika",
+    "changeNow": "Nasa {language} na ngayon. Palitan ang wika",
+    "more": "Iba pa",
+    "undo": {
+      "twice": "2 pindot sa {keys} para i-undo",
+      "hold": "I-hold ang {keys} para i-undo",
+      "once": "Pindutin ang {keys} para i-undo"
+    },
+    "aboutScreen": "Tungkol sa text mula sa screen mo",
+    "screenSelect": "Hindi ibinigay ng app na ito ang text, kaya binasa ito ng WordTaxi mula sa larawan ng screen mo. Baka may maling letra. Para sa eksaktong text, i-select muna ito, saka i-translate.",
+    "screenAdd": "Hindi ibinigay ng app na ito ang text, kaya binasa ito ng WordTaxi mula sa larawan ng screen mo. Baka may maling letra. Para sa eksaktong text, idagdag ang app na ito sa “{worksIn}” sa mga setting. Pagkatapos, puwede mo nang i-select muna ang text.",
+    "reply": "Mag-reply",
+    "writeReply": "Magsulat ng reply at kopyahin ito",
+    "writeAnother": "Magsulat ng ibang reply at kopyahin ito",
+    "writingReply": "Nagsusulat ng reply…",
+    "replyCopied": "Nakopya na ang reply.",
+    "paste": "I-paste gamit ang {keys}",
+    "whichLanguage": "Anong wika para sa {chat}?",
+    "askedOnce": "Isang beses ka lang tatanungin sa bawat chat. Puwede mo itong palitan mamaya.",
+    "askedForAll": "Para ito sa lahat ng chat sa {chat}. Puwede mo itong palitan mamaya."
+  },
+  "offers": {
+    "notChanged": "Hindi napalitan ang text mo.",
+    "notPutBack": "Hindi naibalik ang sarili mong text.",
+    "check": "Tingnan ang text box bago ka mag-send.",
+    "why": {
+      "changed": "May nagbago habang naghihintay.",
+      "rich": "May mention, emoji, o code ito na masisira.",
+      "lost": "May link na binago o emoji na nawala sa translation.",
+      "clipboard": "Kailangan nito ang clipboard mo, pero ginagamit pa ito o may lamang hindi na maibabalik.",
+      "fixed": "Hindi tinanggap ng app na ito ang bagong text.",
+      "unsure": "Hindi ipinapakita ng app kung ano ang na-type ng WordTaxi. Ito ang sarili mong text:"
+    }
+  },
+  "failures": {
+    "unknown": {
+      "what": "Nagkaroon ng problema."
+    },
+    "nothing": {
+      "what": "Itapat ang mouse sa isang mensahe, o i-type muna ang sa iyo."
+    },
+    "nomessage": {
+      "what": "Itapat ang mouse sa isang mensahe, saka subukan ulit."
+    },
+    "notext": {
+      "what": "Walang text ang mensaheng ito."
+    },
+    "notextbox": {
+      "what": "I-click muna ang box kung saan ka nagta-type ng mensahe."
+    },
+    "notlisted": {
+      "what": "Itinatago ng app na ito ang tina-type mo.",
+      "todo": "Idagdag muna ito sa “{worksIn}” sa mga setting."
+    },
+    "nothingcopied": {
+      "what": "I-click ang mensaheng tina-type mo, saka subukan ulit."
+    },
+    "clipboard": {
+      "what": "Hindi magamit ng WordTaxi ang clipboard mo ngayon.",
+      "todo": "Kumopya ng iba, saka subukan ulit."
+    },
+    "nodraft": {
+      "what": "I-type muna ang mensahe mo."
+    },
+    "composing": {
+      "what": "Tapusin muna ang salitang tina-type mo."
+    },
+    "long": {
+      "what": "Masyado itong mahaba para i-translate."
+    },
+    "copy": {
+      "what": "Hindi makopya."
+    },
+    "engine": {
+      "what": "Wala pang translator ang WordTaxi.",
+      "todo": "Pumili muna ng isa."
+    },
+    "nokey": {
+      "what": "Wala pang API key.",
+      "todo": "Idagdag muna ito."
+    },
+    "key": {
+      "what": "Hindi tinanggap ang API key.",
+      "todo": "Tingnan kung kumpleto ito at gumagana pa."
+    },
+    "credit": {
+      "what": "Ubos na ang credit ng account mo sa serbisyong ito.",
+      "todo": "Magdagdag doon, o palitan ang translator."
+    },
+    "limit": {
+      "what": "Masyadong maraming request.",
+      "todo": "Maghintay sandali."
+    },
+    "model": {
+      "what": "Hindi available ang model na ito.",
+      "todo": "Pumili ng iba."
+    },
+    "down": {
+      "what": "May problema ang serbisyo ngayon.",
+      "todo": "Subukan ulit."
+    },
+    "offline": {
+      "what": "Hindi makakonekta sa serbisyo.",
+      "todo": "Tingnan ang koneksyon mo."
+    },
+    "timeout": {
+      "what": "Masyadong natagalan.",
+      "todo": "Subukan ulit."
+    },
+    "refused": {
+      "what": "Tumanggi ang model na i-translate ito."
+    },
+    "empty": {
+      "what": "Walang ibinalik ang model.",
+      "todo": "Subukan ulit."
+    },
+    "noreply": {
+      "what": "Pag-translate lang ang kaya ng model sa PC na ito."
+    },
+    "cut": {
+      "what": "Naputol ang translation.",
+      "todo": "Subukan ulit."
+    },
+    "signin": {
+      "what": "Nag-expire na ang pag-sign in mo sa ChatGPT.",
+      "todo": "Mag-sign in ulit."
+    },
+    "turneddown": {
+      "what": "Tinanggihan ng OpenAI ang pag-sign in na ito.",
+      "todo": "Kung iba ang ginamit mong account kaysa noong huli, piliin muna ang “{another}”."
+    },
+    "rejected": {
+      "what": "Hindi tinanggap ng OpenAI ang pag-sign in mo.",
+      "todo": "Mag-sign in ulit."
+    },
+    "declined": {
+      "what": "Hindi pa puwedeng gamitin ng WordTaxi ang ChatGPT plan mo.",
+      "todo": "Mag-sign in ulit at payagan ito."
+    },
+    "otheraccount": {
+      "what": "Iba ang account na ginamit mo sa pag-sign in kaysa sa napili rito.",
+      "todo": "Piliin ang “{another}” at subukan ulit."
+    },
+    "plan": {
+      "what": "Hindi magagamit dito ang ChatGPT account na ito.",
+      "todo": "Mga Plus at Pro plan lang ang pinapayagan ng OpenAI."
+    },
+    "blocked": {
+      "what": "Hindi pinayagan ng OpenAI ang request na ito."
+    },
+    "planlimit": {
+      "what": "Naabot mo na ang isang limit ng ChatGPT plan mo.",
+      "todo": "Tingnan ang usage mo, o palitan ang translator."
+    },
+    "notrevoked": {
+      "what": "Naka-sign out ka na rito, pero hindi ito naipaalam sa OpenAI.",
+      "todo": "Puwede mo ring idiskonekta ang WordTaxi sa mga setting ng ChatGPT."
+    },
+    "browser": {
+      "what": "Hindi mabuksan ang browser mo."
+    },
+    "download": {
+      "what": "Wala pa sa PC na ito ang model.",
+      "todo": "I-download muna ito."
+    },
+    "disk": {
+      "what": "Hindi ma-set up ang model."
+    },
+    "shortcut": {
+      "what": "Gumamit ng letra o numero kasama ang Ctrl o Alt, o ng F key."
+    },
+    "onlyalone": {
+      "what": "Ang key na ito mismo ay bahagi na ng ibang mga shortcut.",
+      "todo": "Gumamit ng F key, o ng letra kasama ang Ctrl o Alt."
+    },
+    "typing": {
+      "what": "Para sa pagta-type ang key na ito.",
+      "todo": "Pindutin ito kasama ang Ctrl o Alt, o gumamit ng F key."
+    },
+    "editing": {
+      "what": "Kailangan mo ang mga key na ito sa pagkopya at pag-edit.",
+      "todo": "Pumili ng iba."
+    },
+    "altgr": {
+      "what": "Sa maraming keyboard, pang-type ng mga espesyal na letra ang Ctrl at Alt.",
+      "todo": "Pumili ng iba."
+    },
+    "altalone": {
+      "what": "Nagbubukas ng mga menu ang Alt.",
+      "todo": "Gumamit ng Ctrl o Shift, o pumindot ng ibang key kasama nito."
+    },
+    "closes": {
+      "what": "Isinasara ng mga key na ito ang window.",
+      "todo": "Pumili ng iba."
+    },
+    "winkey": {
+      "what": "Para sa Windows lang ang Windows key.",
+      "todo": "Pumili ng iba."
+    },
+    "f12": {
+      "what": "Nakareserba sa Windows ang F12.",
+      "todo": "Pumili ng iba."
+    },
+    "clash": {
+      "what": "Sa unang pindot pa lang, gagana na ang kabilang shortcut."
+    },
+    "save": {
+      "what": "Hindi ma-save."
+    },
+    "startup": {
+      "what": "Hindi ito pinayagan ng Windows."
+    }
+  },
+  "status": {
+    "ready": "Handa na sa {apps}",
+    "readyMany": {
+      "one": "Handa na sa {count} app mo",
+      "other": "Handa na sa {count} na app mo"
+    },
+    "readyEverywhere": "Handa na sa lahat ng app",
+    "cannot": "Hindi makapag-translate ngayon",
+    "noApps": "Magdagdag ng app sa ibaba para magsimula",
+    "badShortcut": "May shortcut na hindi gumagana"
+  },
+  "problem": {
+    "title": "Problema",
+    "tryAgain": "Subukan ulit",
+    "stillThere": "Sinubukan ulit. Hindi pa rin gumagana.",
+    "addKey": "Magdagdag ng key",
+    "newKey": "Maglagay ng bagong key",
+    "pickModel": "Pumili ng ibang model",
+    "details": "Mga detalye"
+  },
+  "shortcuts": {
+    "title": "Mga shortcut",
+    "read": {
+      "title": "Magbasa ng mensahe",
+      "hint": "Itapat muna ang mouse sa mensahe."
+    },
+    "write": {
+      "title": "I-translate ang na-type mo",
+      "hint": "Ulitin para i-undo. Ikaw ang pipindot ng Enter para mag-send."
+    },
+    "way": {
+      "twice": "2 pindot",
+      "hold": "I-hold",
+      "once": "1 pindot"
+    },
+    "press": {
+      "twice": "Pindutin nang dalawang beses ang Ctrl o Shift, o pumindot ng ibang key. Esc para kanselahin.",
+      "hold": "I-hold ang Ctrl o Shift, o pumindot ng ibang key. Esc para kanselahin.",
+      "once": "Pindutin ang mga key, o Esc para kanselahin."
+    },
+    "change": "Palitan ang {keys} para sa “{job}”",
+    "cancel": "Kanselahin",
+    "taken": "Ginagamit ng ibang program ang mga key na ito. Palitan ang mga ito.",
+    "tooSoon": {
+      "twice": "Sa isang pindot, gagana na ito bago mo pa mapindot nang dalawang beses ang mga key para sa “{job}”.",
+      "hold": "Sa isang pindot, gagana na ito bago mo pa ma-hold ang mga key para sa “{job}”."
+    },
+    "alreadyOnce": "Gumagana na ang “{job}” sa isang pindot ng mga key na ito.",
+    "pickOthers": "Pumili ng ibang key",
+    "instead": {
+      "twice": "Gawing 2 pindot ang “{job}”",
+      "hold": "Gawing hold ang “{job}”"
+    },
+    "same": "Pareho para sa dalawa: nagbabasa ito kung mouse ang huli mong ginalaw, at nagta-translate kung huli kang nag-type.",
+    "reset": "I-reset",
+    "button": "Button: {name}."
+  },
+  "sample": {
+    "open": "Subukan dito",
+    "close": "Isara ang sample na chat",
+    "title": "Sample na chat",
+    "theirs": "laro tayo mamayang 8?",
+    "mine": "sige, kita tayo ng 8",
+    "yourReply": "Reply mo",
+    "start": "Itapat ang mouse sa mensahe o mag-type sa reply mo. Saka gawin ang shortcut mo.",
+    "pointFirst": "Gumagana iyan. Ngayon, itapat muna ang mouse sa mensahe.",
+    "reads": "Nabasa ang mensahe: “{text}”",
+    "typeFirst": "Gumagana iyan. Ngayon, mag-type muna ng kahit ano.",
+    "swaps": "Gumagana iyan. Sa chat, pinapalitan nito ng translation ang mga salita mo.",
+    "translates": "Na-translate ang na-type mo.",
+    "back": "Naibalik ang sarili mong mga salita."
+  },
+  "settings": {
+    "language": "Wika mo",
+    "automatic": "Awtomatiko ({language})",
+    "languageHint": "Sa wikang ito tina-translate ang mga mensahe, at ito rin ang gamit ng WordTaxi.",
+    "translator": "Translator",
+    "change": "Palitan",
+    "changeTranslator": "Palitan ang translator",
+    "freeAndPrivate": "Libre at pribado",
+    "text": "Text mo",
+    "replace": "Palitan ito ng translation",
+    "keepBoth": "Panatilihin ito, at idagdag ang translation sa ilalim",
+    "worksIn": "Gumagana sa",
+    "addApp": "Magdagdag ng app",
+    "pickApp": "Pumili ng app",
+    "apps": "Mga app",
+    "openNow": "Bukas ngayon",
+    "notOpen": "Hindi bukas",
+    "removeApp": "Alisin ang {app}",
+    "appsHint": "Pinakamaganda ang takbo sa Discord. Sa mga app na itinatago ang text nila sa Windows, gaya ng Gajim, saglit na ginagamit ng WordTaxi ang clipboard mo.",
+    "everywhere": "Sa lahat ng iba pang app din, pero mga shortcut lang",
+    "everywhereHint": "Hihintayin ng WordTaxi ang mga shortcut mo sa bawat app na hindi naka-full screen. Walang taxi roon. Para ma-translate ang tina-type mo sa app na itinatago ang text nito, idagdag ang app sa itaas.",
+    "taxi": "Taxi",
+    "showTaxi": "Magpakita ng taxi sa tabi ng ita-translate",
+    "taxiHint": "I-click ito para mag-translate kung nakalimutan mo ang mga key. Sa tabi ng mga mensahe, sa Discord lang ito lumalabas. Sa mga app na itinatago ang text nila, gaya ng Gajim, hindi ito lumalabas kailanman.",
+    "startup": "Pagsisimula",
+    "startWithWindows": "Magsimula kasabay ng Windows",
+    "startupHint": "Maghihintay ang WordTaxi sa background, at nasa tabi ng orasan ang icon nito.",
+    "terms": "Mga tuntunin at privacy"
+  },
+  "setup": {
+    "title": "I-set up ang WordTaxi",
+    "how": {
+      "twice": "Tina-translate nito ang mga chat mo kapag pinindot mo nang dalawang beses ang {keys}.",
+      "hold": "Tina-translate nito ang mga chat mo kapag naka-hold ang {keys}.",
+      "once": "Tina-translate nito ang mga chat mo kapag pinindot mo ang {keys}.",
+      "own": "Tina-translate nito ang mga chat mo gamit ang sarili mong mga shortcut."
+    },
+    "whichLanguage": "Anong wika ang binabasa mo?",
+    "chooseTranslator": "Pumili ng translator",
+    "promise": "Nagbabasa lang ng mensahe ang WordTaxi kapag hiniling mo. Hindi ito kailanman nagse-send para sa iyo."
+  },
+  "translators": {
+    "title": "Palitan ang translator",
+    "back": "Bumalik",
+    "staysInUse": "Gagamitin pa rin ang {name} hanggang may gumanang iba.",
+    "chooseOrFix": "Pumili ng iba, o ayusin ang ginagamit ngayon.",
+    "inUse": "Ginagamit",
+    "use": "Gamitin ang {name}",
+    "test": "I-test",
+    "testing": "Tine-test ang {name}…",
+    "works": "Gumagana ito: “{text}” sa loob ng {time}",
+    "nowUses": "Handa na. Ginagamit na ng WordTaxi ang {name}.",
+    "model": "Model",
+    "cancel": "Kanselahin"
+  },
+  "chatgpt": {
+    "needs": "Kailangan ng Plus o Pro plan",
+    "yourPlan": "Plan mo",
+    "yourPlanOf": "Plan mo, {account}",
+    "note": "Magaling sa slang. Kasama sa usage ng plan mo. Napupunta sa OpenAI ang mga mensahe mo.",
+    "usingPlan": "Gamit ang ChatGPT plan",
+    "signIn": "Magpatuloy gamit ang ChatGPT",
+    "signOut": "Mag-sign out",
+    "signingIn": "Tapusin ang pag-sign in sa browser mo…",
+    "signingOut": "Nagsa-sign out…",
+    "account": "Account",
+    "accountLabel": "ChatGPT account",
+    "another": "Ibang account",
+    "usedBefore": "Ang account na ginamit mo dati",
+    "manageUsage": "Pamahalaan ang usage",
+    "noticeTitle": "Ginagamit mo ang ChatGPT plan mo",
+    "notice": "Kasama sa usage ng plan mo ang mga translation. Makikita at malilimitahan mo ito sa mga setting ng ChatGPT.",
+    "gotIt": "Nakuha ko"
+  },
+  "local": {
+    "name": "PC na ito",
+    "free": "Libre, walang account",
+    "note": "Mas mahina sa slang. Nananatili sa PC na ito ang mga mensahe mo. Kailangan ng {memory} na memory.",
+    "download": "I-download ({size})",
+    "progress": "Pag-download",
+    "downloading": "Nagda-download. Puwede mong isara ang window na ito.",
+    "starting": "Sinisimulan ito sa unang pagkakataon…"
+  },
+  "key": {
+    "name": "API key",
+    "pay": "Babayaran mo ang nagamit mo",
+    "about": "Para sa DeepSeek, Claude, o OpenCode. Napupunta ang mga mensahe mo sa pipiliin mo.",
+    "deepseek": "Magbabayad ka sa DeepSeek para sa nagamit mo.",
+    "claude": "Magbabayad ka sa Anthropic para sa nagamit mo. Hindi nito pinapayagan ang ibang app na gumamit ng Claude subscription.",
+    "opencode": "Ginagamit nito ang OpenCode credit mo. Hindi gumagana rito ang Go subscription at ang mga libreng model ng OpenCode.",
+    "show": "Ipakita",
+    "enter": "Maglagay ng key",
+    "service": "Serbisyo",
+    "yours": "{name} key mo",
+    "field": "API key ng {name}",
+    "paste": "I-paste dito",
+    "get": "Kumuha ng key",
+    "save": "I-save",
+    "replace": "Palitan ang key",
+    "remove": "Alisin ang key"
+  }
+}
