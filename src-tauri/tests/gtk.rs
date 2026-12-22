@@ -1,23 +1,21 @@
 //! Swaps a draft in a GTK text box, the kind Gajim has, on a hidden desktop. Windows sees nothing in
-//! it, so the draft goes over the clipboard. That is the user's own: this waits until nobody has used
-//! the computer for some seconds, and puts back what was on it.
+//! it, so the draft goes over the clipboard, here one of this test's own.
 //!
 //! Needs a Python with GTK 4 and GtkSourceView in GTK_PYTHON, such as the one in Gajim's folder.
 //! Run with `cargo test --test gtk -- --ignored --nocapture`.
 
 mod hidden;
 
-use hidden::{post, post_keys, share_keyboard, until, wait_until_idle};
+use hidden::until;
 use std::{
     cell::Cell,
+    io::Write,
     time::{Duration, Instant},
 };
 use windows::Win32::{
     Foundation::HWND,
-    UI::{
-        Input::KeyboardAndMouse::{SetFocus, VIRTUAL_KEY, VK_F2},
-        WindowsAndMessaging::IsWindowVisible,
-    },
+    System::DataExchange::{CloseClipboard, OpenClipboard},
+    UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_F2},
 };
 use wordtaxi::{
     clipboard::Borrowed,
@@ -29,6 +27,7 @@ struct Chat {
     uia: Uia,
     window: HWND,
     log: std::path::PathBuf,
+    keys: std::path::PathBuf,
     _hidden: hidden::Hidden,
 }
 
@@ -37,9 +36,12 @@ impl Chat {
         let python = std::env::var("GTK_PYTHON").expect("GTK_PYTHON");
         let here = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
         let log = std::env::temp_dir().join(format!("wordtaxi-gtk-{}.log", std::process::id()));
+        let keys = log.with_extension("keys");
+        std::fs::write(&keys, "").unwrap();
         let command = format!(
-            "\"{python}\" \"{here}/../test/gtk/chat.py\" \"{}\"",
-            log.display()
+            "\"{python}\" \"{here}/../test/gtk/chat.py\" \"{}\" \"{}\"",
+            log.display(),
+            keys.display()
         );
         // Drawing without the graphics card, which a hidden desktop doesn't have.
         let extra = [
@@ -47,21 +49,17 @@ impl Chat {
             ("GDK_DISABLE", "gl,vulkan,dcomp,d3d12"),
         ];
         let hidden = hidden::start("gtk", &command, &extra);
-        let window = hidden.window("the chat window", |w| {
-            title(w) == "Gajim" && unsafe { IsWindowVisible(w) }.as_bool()
-        });
+        let window = hidden.window("the chat window", |w| title(w) == "Gajim");
         let chat = Self {
             uia: Uia::new().unwrap(),
             window,
             log,
+            keys,
             _hidden: hidden,
         };
         until("the text box", || {
             chat.lines().contains(&"ready".into()).then_some(())
         });
-        share_keyboard(window);
-        let _ = unsafe { SetFocus(Some(window)) };
-        std::thread::sleep(Duration::from_millis(300));
         chat
     }
 
@@ -78,7 +76,17 @@ impl Chat {
     }
 
     fn press(&self, what: Press) -> bool {
-        post(self.window, what)
+        let (with_ctrl, after) = what.keys();
+        self.keys(with_ctrl, after);
+        true
+    }
+
+    fn keys(&self, with_ctrl: &[VIRTUAL_KEY], after: &[VIRTUAL_KEY]) {
+        let with_ctrl = with_ctrl.iter().map(|k| format!("ctrl {}\n", k.0));
+        let after = after.iter().map(|k| format!("only {}\n", k.0));
+        let lines: String = with_ctrl.chain(after).collect();
+        let mut file = std::fs::File::options().append(true).open(&self.keys);
+        file.as_mut().unwrap().write_all(lines.as_bytes()).unwrap();
     }
 
     fn draft(&self) -> Result<Draft, DraftError> {
@@ -86,13 +94,11 @@ impl Chat {
     }
 
     fn write(&self, letters: &str) {
-        for letter in letters.bytes() {
-            post_keys(
-                self.window,
-                false,
-                &[VIRTUAL_KEY(letter.to_ascii_uppercase().into())],
-            );
-        }
+        let key = |letter: u8| VIRTUAL_KEY(letter.to_ascii_uppercase().into());
+        let keys: Vec<_> = letters.bytes().map(key).collect();
+        let longer = self.holds() + letters;
+        self.keys(&[], &keys);
+        until("the letters", || (self.holds() == longer).then_some(()));
     }
 
     fn replace(&self, draft: &Draft, new: &str) -> Result<(), Blocked> {
@@ -102,23 +108,21 @@ impl Chat {
 }
 
 #[test]
-#[ignore = "needs GTK, and the clipboard while nobody uses the computer"]
+#[ignore = "needs GTK"]
 fn swaps_a_draft_that_windows_cannot_see() {
-    wait_until_idle();
+    hidden::use_own_clipboard();
     let chat = Chat::open();
     assert!(
         chat.uia.shows_nothing(chat.window),
         "Windows can see into it"
     );
-    // Whatever happens below, this puts the user's clipboard back at the end.
-    let mut clipboard = Borrowed::new().expect("a clipboard that can be put back");
+    let mut clipboard = Borrowed::new().unwrap();
     assert!(clipboard.put("what the user had copied"));
 
     assert_eq!(chat.draft().err(), Some(DraftError::NothingCopied));
 
-    // GTK takes each posted letter twice, so what matters is what the box holds.
-    chat.write("hello there");
-    let own = chat.holds();
+    let own = "hello there";
+    chat.write(own);
     let mine = chat.draft().unwrap();
     assert_eq!(mine.text, own);
     assert_eq!(mine.chat, "Gajim");
@@ -130,10 +134,7 @@ fn swaps_a_draft_that_windows_cannot_see() {
 
     // The next key adds to the text instead of replacing it.
     chat.write("x");
-    let longer = format!("{theirs}xx");
-    until("the added letter", || {
-        (chat.holds() == longer).then_some(())
-    });
+    let longer = format!("{theirs}x");
 
     // Edited since: left alone.
     assert_eq!(chat.replace(&mine, "hola"), Err(Blocked::Changed));
@@ -141,7 +142,7 @@ fn swaps_a_draft_that_windows_cannot_see() {
 
     // And back to the user's own words.
     let now = chat.draft().unwrap();
-    assert_eq!(chat.replace(&now, &own), Ok(()));
+    assert_eq!(chat.replace(&now, own), Ok(()));
     assert_eq!(chat.holds(), own);
 
     // The user went elsewhere right after the text was copied: nothing is pasted.
@@ -153,8 +154,30 @@ fn swaps_a_draft_that_windows_cannot_see() {
     assert_eq!(result, Err(Blocked::Changed));
     assert_eq!(chat.holds(), own);
 
+    // Another program has the clipboard when GTK wants to paste, so it pastes late.
+    let both = format!("{own}\nhola");
+    let slow = |what: Press| {
+        if what == Press::PasteAll {
+            let (busy, now) = std::sync::mpsc::channel();
+            std::thread::spawn(move || unsafe {
+                OpenClipboard(None).unwrap();
+                busy.send(()).unwrap();
+                std::thread::sleep(Duration::from_millis(700));
+                CloseClipboard().unwrap();
+            });
+            now.recv().unwrap();
+        }
+        chat.press(what)
+    };
+    let start = Instant::now();
+    let result = chat.uia.replace_hidden(&mine, &both, || true, slow);
+    println!("replaced late in {} ms", start.elapsed().as_millis());
+    assert_eq!((result, chat.holds()), (Ok(()), both.clone()));
+    chat.write("x");
+    assert_eq!(chat.holds(), both + "x");
+
     // A selected message can be copied, but not replaced.
-    post_keys(chat.window, false, &[VK_F2]);
+    chat.keys(&[], &[VK_F2]);
     let message = chat.draft().unwrap();
     assert_eq!(message.text, "jajaja no mames wey, esa pelea estuvo brutal");
     assert_eq!(chat.replace(&message, "lol"), Err(Blocked::Fixed));
@@ -165,4 +188,5 @@ fn swaps_a_draft_that_windows_cannot_see() {
     assert_eq!(now, "what the user had copied");
     drop(clipboard);
     let _ = std::fs::remove_file(&chat.log);
+    let _ = std::fs::remove_file(&chat.keys);
 }

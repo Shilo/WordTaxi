@@ -153,6 +153,10 @@ pub fn type_text(text: &str) -> bool {
 pub enum Press {
     /// Leaves nothing selected, or the next key would replace the whole text.
     CopyAll,
+    /// The same, but leaves it selected for a paste that is still to come.
+    CopyAllSelected,
+    /// Goes to the end of what is selected.
+    Unselect,
     CopySelected,
     /// Over what is selected.
     Paste,
@@ -165,6 +169,8 @@ impl Press {
     pub fn keys(self) -> (&'static [VIRTUAL_KEY], &'static [VIRTUAL_KEY]) {
         match self {
             Self::CopyAll => (&[VK_A, VK_C], &[VK_RIGHT]),
+            Self::CopyAllSelected => (&[VK_A, VK_C], &[]),
+            Self::Unselect => (&[], &[VK_RIGHT]),
             Self::CopySelected => (&[VK_C], &[]),
             Self::Paste => (&[VK_V], &[]),
             Self::PasteAll => (&[VK_A, VK_V], &[]),
@@ -188,9 +194,11 @@ pub fn press_keys(what: Press) -> bool {
     let down = KEYBD_EVENT_FLAGS(0);
     let tap = |key: &VIRTUAL_KEY| [stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)];
     let mut inputs = let_go(is_down);
-    inputs.push(stroke(VK_CONTROL, down));
-    inputs.extend(with_ctrl.iter().flat_map(tap));
-    inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
+    if !with_ctrl.is_empty() {
+        inputs.push(stroke(VK_CONTROL, down));
+        inputs.extend(with_ctrl.iter().flat_map(tap));
+        inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
+    }
     inputs.extend(after.iter().flat_map(tap));
     send(&inputs)
 }

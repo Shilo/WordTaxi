@@ -717,7 +717,7 @@ function home() {
         ...news('translator')),
       row('Your text',
         h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Your text' },
-          mode(false, 'Replace it with the translation'), mode(true, `Keep it, and add the translation under it${works.some((a) => a !== 'discord') ? ' (only in Discord)' : ''}`)),
+          mode(false, 'Replace it with the translation'), mode(true, 'Keep it, and add the translation under it')),
         ...news('mode')),
       row('Works in', apps()),
       row('Taxi',

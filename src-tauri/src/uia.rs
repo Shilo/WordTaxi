@@ -650,11 +650,11 @@ impl Uia {
             return Err(Blocked::Rich);
         }
         let mut clipboard = Borrowed::new().ok_or(Blocked::Clipboard)?;
-        let copy = |clipboard: &mut Borrowed| {
-            let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
+        let copy = |clipboard: &mut Borrowed, how: Press| {
+            let copied = clipboard.copied(COPYING, || press(how));
             copied.map(|raw| draft::visible(&raw))
         };
-        if copy(&mut clipboard).as_deref() != Some(&draft.text) || !in_place() {
+        if copy(&mut clipboard, Press::CopyAll).as_deref() != Some(&draft.text) || !in_place() {
             return Err(Blocked::Changed);
         }
         if !clipboard.put(new) {
@@ -665,17 +665,28 @@ impl Uia {
         }
         let expected = draft::visible(new);
         let mut now = None;
-        wait_for(Duration::from_millis(1500), || {
+        let mut selected = false;
+        wait_for(Duration::from_millis(3000), || {
             // The app takes the text off the clipboard a moment later. Copying before that would take
             // it away.
             std::thread::sleep(Duration::from_millis(150));
             // The user left, and the keys would go to another window.
             if !in_place() {
+                selected = false;
                 return true;
             }
-            now = copy(&mut clipboard);
+            now = copy(&mut clipboard, Press::CopyAllSelected);
+            // GTK pastes only once it gets the clipboard, which another program can hold up for a
+            // second. Without a selection by then, it would add to the draft instead.
+            selected = now.as_ref().is_none_or(|now| *now == draft.text);
+            if !selected {
+                press(Press::Unselect);
+            }
             now.as_deref() == Some(&expected)
         });
+        if selected {
+            press(Press::Unselect);
+        }
         match now {
             Some(text) if text == expected => Ok(()),
             Some(text) if text == draft.text => Err(Blocked::Fixed),

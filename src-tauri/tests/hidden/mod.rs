@@ -6,28 +6,20 @@
 use std::time::{Duration, Instant};
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, WPARAM},
+        Foundation::{HANDLE, HWND, LPARAM},
         System::{
             Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
             StationsAndDesktops::*,
             SystemInformation::GetTickCount,
             Threading::{
-                AttachThreadInput, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentThreadId,
-                PROCESS_INFORMATION, STARTUPINFOW,
+                CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
             },
         },
-        UI::{
-            Accessibility::*,
-            Input::KeyboardAndMouse::*,
-            WindowsAndMessaging::{GetWindowThreadProcessId, PostMessageW, WM_KEYDOWN, WM_KEYUP},
-        },
+        UI::Accessibility::*,
     },
     core::{BOOL, BSTR, HSTRING, PWSTR},
 };
-use wordtaxi::{
-    job::Job,
-    keys::{Press, last_input},
-};
+use wordtaxi::{job::Job, keys::last_input};
 
 pub struct Hidden {
     desktop: HDESK,
@@ -53,6 +45,27 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
+/// Leaves the user's session: from here on, the clipboard is this test's own. Key presses don't work
+/// there, not even posted ones, because it has no keyboard.
+pub fn use_own_clipboard() {
+    const ALL: u32 = 0x37f; // WINSTA_ALL_ACCESS
+    unsafe {
+        let own = CreateWindowStationW(None, 0, ALL, None).unwrap();
+        SetProcessWindowStation(own).unwrap();
+    }
+}
+
+fn station() -> String {
+    let mut name = [0u16; 200];
+    unsafe {
+        let here = HANDLE(GetProcessWindowStation().unwrap().0);
+        let room = Some(name.as_mut_ptr().cast());
+        GetUserObjectInformationW(here, UOI_NAME, room, size_of_val(&name) as u32, None).unwrap();
+    }
+    let end = name.iter().position(|u| *u == 0).unwrap();
+    String::from_utf16_lossy(&name[..end])
+}
+
 /// Starts it there, and moves this thread there too. The program ends with the returned value.
 pub fn start(name: &str, command: &str, extra: &[(&str, &str)]) -> Hidden {
     let access = [
@@ -75,7 +88,7 @@ pub fn start(name: &str, command: &str, extra: &[(&str, &str)]) -> Hidden {
         let desktop =
             CreateDesktopW(&label, None, None, DESKTOP_CONTROL_FLAGS(0), access, None).unwrap();
         SetThreadDesktop(desktop).unwrap();
-        let mut place = wide(&format!("winsta0\\translator-{name}"));
+        let mut place = wide(&format!("{}\\translator-{name}", station()));
         let startup = STARTUPINFOW {
             cb: size_of::<STARTUPINFOW>() as u32,
             lpDesktop: PWSTR(place.as_mut_ptr()),
@@ -162,7 +175,7 @@ impl Reader {
     }
 }
 
-/// The clipboard is the user's own, also on a hidden desktop. Waits until nobody has used the
+/// Waits until nobody has used the
 /// computer for some seconds.
 pub fn wait_until_idle() {
     let start = Instant::now();
@@ -171,43 +184,4 @@ pub fn wait_until_idle() {
         assert!(start.elapsed() < patience, "someone is using the computer");
         std::thread::sleep(Duration::from_millis(100));
     }
-}
-
-/// Lets `post` hold Ctrl for this window.
-pub fn share_keyboard(window: HWND) {
-    unsafe {
-        let thread = GetWindowThreadProcessId(window, None);
-        assert!(AttachThreadInput(GetCurrentThreadId(), thread, true).as_bool());
-    }
-}
-
-/// Key presses need the visible desktop, so these go straight to the window.
-pub fn post(window: HWND, what: Press) -> bool {
-    let (with_ctrl, after) = what.keys();
-    post_keys(window, true, with_ctrl);
-    post_keys(window, false, after);
-    true
-}
-
-pub fn post_keys(window: HWND, ctrl: bool, keys: &[VIRTUAL_KEY]) {
-    let hold = |down: bool| {
-        let mut state = [0u8; 256];
-        for key in [VK_CONTROL, VK_LCONTROL] {
-            state[usize::from(key.0)] = if down { 0x80 } else { 0 };
-        }
-        unsafe { SetKeyboardState(&state) }.unwrap();
-    };
-    let send = |message, key: VIRTUAL_KEY, up: isize| unsafe {
-        let place = (MapVirtualKeyW(key.0.into(), MAPVK_VK_TO_VSC) as isize) << 16;
-        let arrow = if key == VK_RIGHT { 1 << 24 } else { 0 };
-        let bits = LPARAM(1 | place | arrow | up);
-        PostMessageW(Some(window), message, WPARAM(key.0.into()), bits).unwrap();
-    };
-    hold(ctrl);
-    for key in keys {
-        send(WM_KEYDOWN, *key, 0);
-        send(WM_KEYUP, *key, 0xC000_0000);
-    }
-    std::thread::sleep(Duration::from_millis(60)); // it looks at Ctrl when it gets the key
-    hold(false);
 }

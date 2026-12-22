@@ -1,5 +1,6 @@
 # A chat window made with GTK 4, like Gajim: Windows sees nothing in it but a picture.
 # Writes what is in its text box, and whether it "sent" anything, to the file it is given.
+# A second file holds key presses to act on, one a line, where there is no keyboard: "ctrl 65".
 import sys
 
 import gi
@@ -40,6 +41,31 @@ def activate(app):
     window.set_child(box)
     window.present()
     view.grab_focus()
+
+    def press(ctrl, code):  # does what GTK does for these keys
+        at = window.get_focus()
+        if ctrl and code == "A":
+            at.emit("select-all", True) if at == view else at.select_region(0, -1)
+        elif ctrl and code == "C":
+            at.emit("copy-clipboard")
+        elif ctrl and code == "V":
+            if at == view:
+                view.emit("paste-clipboard")
+        elif code == "\x27":  # the right arrow
+            at.emit("move-cursor", Gtk.MovementStep.VISUAL_POSITIONS, 1, False)
+        elif code == "\x71":  # F2
+            key(None, Gdk.KEY_F2, 0, Gdk.ModifierType(0))
+        elif at == view:
+            view.emit("insert-at-cursor", code.lower())
+
+    def follow(presses):
+        while line := presses.readline():
+            kind, code = line.split()
+            press(kind == "ctrl", chr(int(code)))
+        return True
+
+    if len(sys.argv) > 2:
+        GLib.timeout_add(5, follow, open(sys.argv[2], encoding="ascii"))
 
     def ready():  # and where the first message is in the window, in pixels
         surface = window.get_surface()
