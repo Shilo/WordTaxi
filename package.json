@@ -2,7 +2,7 @@
   "name": "wordtaxi",
   "version": "0.2.0",
   "private": true,
-  "description": "Read and write any language in your chat apps with a double-tap of Ctrl.",
+  "description": "Takes your words to any language. A Windows translator for Discord and other chat apps: double-tap Ctrl to read a message in your language or turn what you typed into theirs, with a free model on your PC, ChatGPT or an API key.",
   "license": "MIT",
   "type": "module",
   "scripts": {
