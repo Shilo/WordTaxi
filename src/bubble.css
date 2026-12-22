@@ -28,8 +28,8 @@ html { background: transparent; overflow: hidden }
 .open .words { min-height: 50px }
 .open .words span { max-height: 140px; margin-right: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .open .words .icon { transform: rotate(180deg) }
-/* Under the arrow, in the corner */
-.original .tool { position: absolute; right: 0; bottom: 0 }
+/* Right under the arrow, however long the text is */
+.original .tool { position: absolute; right: 0; top: 23px }
 
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }

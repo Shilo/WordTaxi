@@ -3,9 +3,15 @@
 
 mod hidden;
 
-use hidden::{Reader, until};
+use hidden::{Hidden, Reader, until};
 use std::path::{Path, PathBuf};
-use windows::{Win32::UI::Accessibility::*, core::Interface};
+use windows::{
+    Win32::{
+        System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegDeleteTreeW, RegGetValueW},
+        UI::Accessibility::*,
+    },
+    core::{HSTRING, Interface, w},
+};
 use wordtaxi::{
     presses::{Gesture, Way},
     store::{Files, Settings},
@@ -19,28 +25,66 @@ fn new_folder(name: &str) -> PathBuf {
     folder
 }
 
-/// Starts the app, does `test` with its settings window and what it saves, and cleans up.
-fn with_window(name: &str, folder: &Path, test: impl FnOnce(&Page, &Files)) {
-    let program = format!(
-        "\"{}/target/release/wordtaxi.exe\"",
-        env!("CARGO_MANIFEST_DIR")
-    );
+/// What the app would have Windows start, in this test's own part of the registry.
+fn startup_entry(folder: &Path) -> Option<String> {
+    let name = folder.file_name().unwrap().to_str().unwrap();
+    let key = HSTRING::from(format!(r"Software\WordTaxi test {name}\Run"));
+    let mut text = [0u16; 1000];
+    let mut size = size_of_val(&text) as u32;
+    let (data, app) = (Some(text.as_mut_ptr().cast()), w!("WordTaxi"));
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &key,
+            app,
+            RRF_RT_REG_SZ,
+            None,
+            data,
+            Some(&mut size),
+        )
+    }
+    .ok()
+    .ok()?;
+    Some(String::from_utf16_lossy(&text[..size as usize / 2 - 1]))
+}
+
+fn forget_startup(folder: &Path) {
+    let name = folder.file_name().unwrap().to_str().unwrap();
+    let key = HSTRING::from(format!(r"Software\WordTaxi test {name}"));
+    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &key) };
+}
+
+fn start(name: &str, folder: &Path, command: &str) -> Hidden {
     // Its own browser data too, or it would join the browser of a copy that the user has open.
     let folder_name = folder.to_str().unwrap();
     let own = [
         ("WORDTAXI_FOLDER", folder_name),
         ("WEBVIEW2_USER_DATA_FOLDER", folder_name),
     ];
-    let app = hidden::start(name, &program, &own);
+    hidden::start(name, command, &own)
+}
+
+fn end(app: Hidden, folder: &Path) {
+    drop(app);
+    until("the browser to let go of its files", || {
+        std::fs::remove_dir_all(folder).ok()
+    });
+}
+
+/// Starts the app and does `test` with its settings window and what it saves.
+fn with_window(name: &str, folder: &Path, test: impl FnOnce(&Page, &Files)) -> Hidden {
+    let here = env!("CARGO_MANIFEST_DIR");
+    let app = start(
+        name,
+        folder,
+        &format!("\"{here}/target/release/wordtaxi.exe\""),
+    );
     let window = app.window("the settings window", |w| title(w) == "WordTaxi");
     test(
         &Page(Reader::new(window)),
         &Files::new(folder.to_path_buf()),
     );
-    drop(app);
-    until("the browser to let go of its files", || {
-        std::fs::remove_dir_all(folder).ok()
-    });
+    app
 }
 
 struct Page(Reader);
@@ -78,7 +122,7 @@ impl Page {
 #[ignore = "starts the app on a hidden desktop"]
 fn the_first_start_asks_for_a_language_and_a_translator() {
     let folder = new_folder("first");
-    with_window("first", &folder, |page, files| {
+    let app = with_window("first", &folder, |page, files| {
         let language: IUIAutomationValuePattern = page.usable("Your language", UIA_ValuePatternId);
         assert_eq!(
             unsafe { language.CurrentValue() }.unwrap().to_string(),
@@ -90,6 +134,7 @@ fn the_first_start_asks_for_a_language_and_a_translator() {
         // Looking is not choosing.
         assert_eq!(files.settings().unwrap().engine, None);
     });
+    end(app, &folder);
 }
 
 #[test]
@@ -102,7 +147,7 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
         ..Settings::default()
     };
     files.save_settings(&settings).unwrap();
-    with_window("home", &folder, |page, files| {
+    let app = with_window("home", &folder, |page, files| {
         // There is no key, so the window opens and says so, with the button that fixes it.
         page.named("The API key is missing.");
         page.named("Change Ctrl for “Read a message”");
@@ -119,8 +164,40 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
         until("the saved choice", || {
             files.settings().unwrap().keep_both.then_some(())
         });
+        let startup: IUIAutomationTogglePattern =
+            page.usable("Start with Windows", UIA_TogglePatternId);
+        assert_eq!(startup_entry(&folder), None);
+        let _ = unsafe { startup.Toggle() };
+        let command = until("the entry", || startup_entry(&folder));
+        assert!(command.starts_with('"') && command.ends_with("wordtaxi.exe\" --startup"));
+        until("the saved choice", || {
+            files.settings().unwrap().startup.then_some(())
+        });
         page.press("Add a key");
         page.named("DeepSeek API key");
         assert_eq!(files.settings().unwrap().engine, Some(Engine::Deepseek));
     });
+
+    end(app, &folder);
+
+    // An installer took the entry away. The app puts it back at the next start, which is a quiet one,
+    // even though there is something to say.
+    let command = startup_entry(&folder).unwrap();
+    forget_startup(&folder);
+    files
+        .save_settings(&Settings {
+            startup: true,
+            ..settings
+        })
+        .unwrap();
+    let app = start("quiet", &folder, &command);
+    app.window("the bubble", |w| title(w) == "WordTaxi bubble");
+    until("the entry again", || {
+        (startup_entry(&folder)? == command).then_some(())
+    });
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    let settings = app.windows().into_iter().any(|w| title(w) == "WordTaxi");
+    assert!(!settings, "it opened the settings");
+    end(app, &folder);
+    forget_startup(&folder);
 }

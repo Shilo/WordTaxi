@@ -5,12 +5,13 @@ use crate::{
     desktop::{self, Desktop, Event},
     languages::LANGUAGES,
     presses::{self, Gesture},
+    startup::{self, Startup},
     store::{self, Settings},
     translate::{self, Engine, Failure, Model, chatgpt, signin},
     windows_list,
 };
 use serde::Serialize;
-use std::{collections::HashMap, sync::Arc, time::Instant};
+use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder,
     menu::{Menu, MenuItem},
@@ -54,6 +55,8 @@ struct View {
     gap: u32,
     /// Why the translator in use can't translate.
     problem: Option<Failure>,
+    /// Whether Windows starts the app.
+    startup: bool,
 }
 
 #[derive(Serialize)]
@@ -105,6 +108,7 @@ fn describe(app: &App) -> View {
         install_failure: app.local.failure(),
         taken,
         gap: presses::longest_gap(),
+        startup: startup().is_on(),
         settings,
     }
 }
@@ -133,6 +137,7 @@ async fn save(
         *s = Settings {
             chats: std::mem::take(&mut s.chats),
             engine: s.engine,
+            startup: s.startup,
             ..new
         }
     })?;
@@ -141,6 +146,19 @@ async fn save(
     }
     desktop.send(Event::SettingsChanged);
     Ok(describe(&app))
+}
+
+#[tauri::command]
+fn start_with_windows(on: bool, app: Shared) -> Result<View, Failure> {
+    startup().set(on).map_err(|e| Failure::with("startup", e))?;
+    app.update_settings(|s| s.startup = on)?;
+    Ok(describe(&app))
+}
+
+/// The user may have changed it in the Task Manager meanwhile.
+#[tauri::command]
+fn starts_with_windows() -> bool {
+    startup().is_on()
 }
 
 /// Loads the local model if it is picked, and frees its memory if not.
@@ -393,6 +411,10 @@ fn own_folder() -> Option<std::ffi::OsString> {
     std::env::var_os("WORDTAXI_FOLDER")
 }
 
+fn startup() -> Startup {
+    Startup::new(own_folder().as_deref().map(Path::new))
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let folder = match own_folder() {
@@ -434,8 +456,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(app)?;
 
-    // The first start, or the translator lost its key, sign-in or model.
-    if shared.settings().engine.is_none() || describe(&shared).problem.is_some() {
+    if shared.settings().startup && !cfg!(debug_assertions) {
+        let _ = startup().restore(); // the settings show whether it is on
+    }
+    // The first start, or the translator lost its key, sign-in or model. Nobody asked for a window
+    // when Windows starts the app, and the bubble says it too.
+    let quiet = std::env::args().any(|a| a == startup::ARGUMENT);
+    if !quiet && (shared.settings().engine.is_none() || describe(&shared).problem.is_some()) {
         open_settings(&handle)?;
     }
     Ok(())
@@ -445,8 +472,10 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
     // A copy with its own folder runs beside the user's, instead of handing over to it.
     if own_folder().is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|handle, _, _| {
-            drop(open_settings(handle))
+        builder = builder.plugin(tauri_plugin_single_instance::init(|handle, args, _| {
+            if !args.iter().any(|a| a == startup::ARGUMENT) {
+                drop(open_settings(handle));
+            }
         }));
     }
     let result = builder
@@ -454,6 +483,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             view,
             save,
+            start_with_windows,
+            starts_with_windows,
             use_engine,
             remove_key,
             sign_in,

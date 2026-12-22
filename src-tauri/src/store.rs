@@ -35,6 +35,8 @@ pub struct Settings {
     pub taxi: bool,
     /// Send my text and the translation under it, instead of only the translation.
     pub keep_both: bool,
+    /// They want Windows to start the app. Whether it does is up to Windows, see `startup`.
+    pub startup: bool,
     pub engine: Option<Engine>,
     pub models: HashMap<Engine, String>,
     /// Programs where the shortcuts work, by file name. "discord" also covers its test versions.
@@ -51,6 +53,7 @@ impl Default for Settings {
             write: Gesture::default(),
             taxi: true,
             keep_both: false,
+            startup: false,
             engine: None,
             models: HashMap::new(),
             apps: vec!["discord".into()],

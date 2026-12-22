@@ -32,6 +32,7 @@ interface View {
   taken: string[];
   gap: number;
   problem: Failure | null;
+  startup: boolean;
 }
 interface Tried { view: View; text: string; milliseconds: number }
 type Content = Parameters<typeof h>[2];
@@ -154,6 +155,8 @@ async function change(at: string, command: string, input = {}, text = '', stop?:
 let saving = Promise.resolve(true);
 const save = (at: string, new_: Partial<Settings>, failed?: (why: Failure) => void) =>
   (saving = saving.then(() => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } }, '', undefined, failed)));
+
+const startWithWindows = (on: boolean) => (saving = saving.then(() => change('startup', 'start_with_windows', { on })));
 
 // ---- Small parts ----
 
@@ -695,6 +698,8 @@ function home() {
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
   const showTaxi = h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null,
     onchange: () => save('taxi', { taxi: showTaxi.checked }) });
+  const startup = h('input', { id: 'startup', type: 'checkbox', checked: view.startup, disabled: busy !== null,
+    onchange: () => startWithWindows(startup.checked) });
   const row = (name: string, ...content: Content[]) => h('div', { class: 'row' }, h('h2', {}, name), h('div', {}, ...content));
   const status = problem ? "Can't translate right now"
     : !works.length ? 'Add an app below to start'
@@ -723,7 +728,11 @@ function home() {
       row('Taxi',
         h('div', { class: 'modes' }, h('label', {}, showTaxi, 'Show a taxi beside what would be translated')),
         h('p', { class: 'soft' }, 'Click it to translate, if you forget the keys. Beside messages, it shows only in Discord. In apps that hide their text, like Gajim, it never shows.'),
-        ...news('taxi'))),
+        ...news('taxi')),
+      row('Startup',
+        h('div', { class: 'modes' }, h('label', {}, startup, 'Start with Windows')),
+        h('p', { class: 'soft' }, 'WordTaxi then waits in the background, with its icon beside the clock.'),
+        ...news('startup'))),
   ];
 }
 
@@ -760,6 +769,15 @@ draw();
 if (view.downloading !== null) void watchDownload();
 // After a translation, which may have shown that something is wrong, or a finished download.
 void listen('changed', refresh);
+// It can also be turned off in the Task Manager. Only the box changes, because drawing everything
+// again would swallow the click that brought them back to this window.
+addEventListener('focus', async () => {
+  const on = await invoke<boolean>('starts_with_windows');
+  if (busy) return;
+  view.startup = on;
+  const box = document.getElementById('startup') as HTMLInputElement | null;
+  if (box) box.checked = on;
+});
 void listen<Parameters<typeof tried>[0]>('tried', ({ payload }) => tried(payload));
 if (view.account !== null) {
   try {

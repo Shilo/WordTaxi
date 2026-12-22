@@ -20,7 +20,7 @@ const models = { deepseek: [{ id: 'flash', name: 'Flash' }, { id: 'pro', name: '
 const view = (more: object = {}, settings: object = {}) => ({
   settings: { myLanguage: 'English', read: ctrl, write: ctrl, taxi: true, keepBoth: false, engine: null, models: {}, apps: ['discord'], ...settings },
   languages: ['English', 'Hebrew'], models, keys: [], account: null, saved: [], plans: [], installed: false,
-  downloading: null, installFailure: null, taken: [], gap: 500, problem: null, ...more,
+  downloading: null, installFailure: null, taken: [], gap: 500, problem: null, startup: false, ...more,
 });
 const problem = (code: string) => ({ code, detail: '' });
 
@@ -363,6 +363,37 @@ test('two quick changes are both kept', async () => {
   at('both-true').dispatchEvent(new Event('change'));
   await settle(30);
   expect(asked.at(-1)![1].new).toMatchObject({ myLanguage: 'Hebrew', keepBoth: true });
+});
+
+test('it starts with Windows only if you say so, and shows what Windows does', async () => {
+  let on = false;
+  await openHome({}, {
+    start_with_windows: async ({ on: now }) => { await settle(5); on = now; return view({ startup: on }, { engine: 'local' }); },
+    starts_with_windows: () => on,
+  });
+  expect(at('startup').checked).toBe(false);
+  at('startup').click();
+  await settle(20);
+  expect(at('startup').checked).toBe(true);
+  at('startup').click();
+  at('startup').click();
+  await settle(40);
+  expect(asked.filter(([name]) => name === 'start_with_windows').map(([, input]) => input.on)).toEqual([true, false, true]);
+  expect(at('startup').checked).toBe(true);
+  expect(saved()).toEqual([]);
+
+  on = false; // in the Task Manager
+  const box = at('startup');
+  dispatchEvent(new Event('focus'));
+  await settle();
+  expect(at('startup'), 'nothing else is drawn again').toBe(box);
+  expect(box.checked).toBe(false);
+
+  commands.start_with_windows = async () => { throw { code: 'startup', detail: 'Access is denied.' }; };
+  box.click();
+  await settle(20);
+  expect(at('startup').checked).toBe(false);
+  expect(text()).toContain("Windows didn't allow this.");
 });
 
 test('two quick clicks on the taxi leave it on', async () => {

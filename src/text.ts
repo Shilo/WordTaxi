@@ -58,6 +58,7 @@ const failures: Record<string, string> = {
   f12: 'Windows keeps F12 for itself. Pick another one.',
   clash: 'The first press would already do the other job.',
   save: "Couldn't save.",
+  startup: "Windows didn't allow this.",
 };
 
 /** Codes where the service's own words help, because ours can't say what is wrong. */

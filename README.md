@@ -24,6 +24,8 @@ The first time you reply in a chat, it asks which language to use, and remembers
 
 A small taxi sits beside what the next double-tap will translate: the message you point at, or your own text. You can also click it. You can turn it off in the settings.
 
+WordTaxi stays in the background, with its icon beside the clock. If you want it there after every restart, turn on **Start with Windows** in the settings.
+
 ## Your own shortcuts
 
 In the settings, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**.

@@ -9,6 +9,7 @@ pub mod lines;
 pub mod message;
 pub mod presses;
 pub mod screen;
+pub mod startup;
 pub mod store;
 mod taxi;
 pub mod translate;

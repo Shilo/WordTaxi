@@ -117,17 +117,19 @@ pub fn start(name: &str, command: &str, extra: &[(&str, &str)]) -> Hidden {
 }
 
 impl Hidden {
-    pub fn window(&self, what: &str, found: impl Fn(HWND) -> bool) -> HWND {
+    pub fn windows(&self) -> Vec<HWND> {
         extern "system" fn collect(window: HWND, list: LPARAM) -> BOOL {
             unsafe { &mut *(list.0 as *mut Vec<HWND>) }.push(window);
             true.into()
         }
-        until(what, || {
-            let mut all: Vec<HWND> = Vec::new();
-            let list = LPARAM(&raw mut all as isize);
-            let _ = unsafe { EnumDesktopWindows(Some(self.desktop), Some(collect), list) };
-            all.into_iter().find(|w| found(*w))
-        })
+        let mut all: Vec<HWND> = Vec::new();
+        let list = LPARAM(&raw mut all as isize);
+        let _ = unsafe { EnumDesktopWindows(Some(self.desktop), Some(collect), list) };
+        all
+    }
+
+    pub fn window(&self, what: &str, found: impl Fn(HWND) -> bool) -> HWND {
+        until(what, || self.windows().into_iter().find(|w| found(*w)))
     }
 }
 
