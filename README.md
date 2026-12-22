@@ -57,8 +57,8 @@ A Claude subscription can't be used, because [Anthropic doesn't allow it in othe
 ## What it does with your messages
 
 - It reads one message or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
-- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your chat apps is in front, or the sample chat is open. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you did something, not what.
-- To know where to put the taxi, it looks where a message or your text box is, and whether the box is empty.
+- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your chat apps is in front, or the sample chat is open. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel.
+- To know where to put the taxi, it looks where a message or your text box is. It also reads the text box to see whether it is empty, forgets the text at once, and sends it nowhere.
 - Only that text goes to the service you picked. There are no logs and no telemetry.
 - Keys and sign-ins are encrypted for your Windows user. Chat names are stored only as hashes.
 - It leaves your text alone if anything changed while it was translating, or if a mention, emoji or code would be lost. You get a Copy button instead.

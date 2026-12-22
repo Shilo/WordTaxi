@@ -107,6 +107,10 @@ function show(bubble: Bubble) {
   }
 }
 
+// With one shortcut for both, it doesn't undo while the user points at a message.
+void listen<boolean>('undoable', ({ payload }) => {
+  box.querySelector<HTMLElement>('.undo')?.style.setProperty('visibility', payload ? 'visible' : 'hidden');
+});
 void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
   number = payload.number;
   show(payload);

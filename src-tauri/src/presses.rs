@@ -2,6 +2,7 @@
 
 use crate::keys::{MINE, Shortcut};
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM},
@@ -27,6 +28,8 @@ const TAP: u32 = 300;
 const HOLD: u32 = 500;
 /// A worn key can go down twice in one press.
 const BOUNCE: u32 = 40;
+/// Keys on Japanese keyboards that switch between two states. Windows counts one of the two as down.
+const SWITCHES: RangeInclusive<u16> = 0xF0..=0xF6;
 
 /// What the user does with the keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,6 +145,9 @@ pub struct Presses {
     held: Vec<VIRTUAL_KEY>,
     alone: Progress,
     together: Progress,
+    /// The key of a hold that has already counted, while it stays down.
+    used: Option<VIRTUAL_KEY>,
+    mistaken: bool,
     /// What came before this doesn't count.
     from: u32,
 }
@@ -157,6 +163,8 @@ impl Presses {
             held,
             alone: Progress::default(),
             together: Progress::default(),
+            used: None,
+            mistaken: false,
             from: now,
         }
     }
@@ -181,23 +189,41 @@ impl Presses {
         time.wrapping_sub(self.from) > u32::MAX / 2
     }
 
+    /// Something else came while a key was down: it was for that.
+    fn end_alone(&mut self) {
+        self.alone = Progress::default();
+        self.mistaken |= self.used.take().is_some();
+    }
+
+    /// Whether the last hold turned out to be the start of something else, like Ctrl+C.
+    pub fn was_mistaken(&mut self) -> bool {
+        std::mem::take(&mut self.mistaken)
+    }
+
+    pub fn is_held(&self, key: VIRTUAL_KEY) -> bool {
+        self.held.contains(&key)
+    }
+
     /// A key went down or up, wherever.
     pub fn key(&mut self, key: VIRTUAL_KEY, down: bool, time: u32) -> Option<Asked> {
         let keys = Keys::Alone(key);
         let old = self.is_old(time);
         if down {
-            if self.held.contains(&key) {
+            if self.is_held(key) {
                 return None; // it repeats while it is held
             }
             if self.is_mine(key) && self.held.is_empty() && !old {
                 self.alone.start(keys, time, self.gap);
             } else {
-                self.alone = Progress::default();
+                self.end_alone();
             }
-            self.held.push(key);
+            if !SWITCHES.contains(&key.0) {
+                self.held.push(key);
+            }
             return None;
         }
         self.held.retain(|k| *k != key);
+        self.used.take_if(|k| *k == key);
         let was = self.alone.down.take_if(|d| d.keys == keys && !old)?;
         match time.wrapping_sub(was.since) {
             HOLD.. => self.asked(keys, Way::Hold),
@@ -217,9 +243,11 @@ impl Presses {
 
     /// Whether this key changes the text in a text box, with the keys that are held now.
     pub fn writes(&self, key: VIRTUAL_KEY) -> bool {
-        let with = |k: &VIRTUAL_KEY| self.held.contains(k);
-        if [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].iter().any(with) {
-            return key == VK_V && with(&VK_CONTROL);
+        let with = |k| self.is_held(k);
+        // Together they are AltGr, which types.
+        let shortcut = with(VK_CONTROL) != with(VK_MENU) || with(VK_LWIN) || with(VK_RWIN);
+        if shortcut {
+            return key == VK_V && with(VK_CONTROL);
         }
         let keys = [
             VK_BACK..=VK_BACK,
@@ -249,7 +277,7 @@ impl Presses {
 
     /// A click or a turn of the wheel: Ctrl was for that.
     pub fn clicked(&mut self) {
-        self.alone = Progress::default();
+        self.end_alone();
     }
 
     /// Windows says that the shortcut of one of the jobs was pressed.
@@ -277,6 +305,7 @@ impl Presses {
     /// To call at least every `wait`, after all keys that Windows has for us.
     pub fn look(&mut self, now: u32, is_down: impl Fn(VIRTUAL_KEY) -> bool) -> Option<Asked> {
         self.held.retain(|k| is_down(*k)); // Windows doesn't always tell, while it is locked for example
+        self.used.take_if(|k| !self.held.contains(k));
         if let Some(down) = self.together.down
             && let Keys::Together(shortcut) = down.keys
             && !is_down(VIRTUAL_KEY(shortcut.key as u16))
@@ -289,8 +318,12 @@ impl Presses {
             let held = p.down.take_if(long)?;
             p.tapped = None;
             Some(held.keys)
-        });
-        self.asked(held?, Way::Hold)
+        })?;
+        let asked = self.asked(held, Way::Hold)?;
+        if let Keys::Alone(key) = held {
+            self.used = Some(key);
+        }
+        Some(asked)
     }
 
     /// How long until the next `look`, in milliseconds. None if nothing is held.
@@ -299,12 +332,6 @@ impl Presses {
         let alone = self.alone.down.map(left);
         let together = self.together.down.map(|d| left(d).min(50));
         [alone, together].into_iter().flatten().min()
-    }
-
-    /// Whether a click would end a double-tap or a hold now.
-    pub fn in_progress(&self, now: u32) -> bool {
-        let recent = |(_, began)| now.wrapping_sub(began) <= self.gap;
-        self.alone.down.is_some() || self.alone.tapped.is_some_and(recent)
     }
 }
 
@@ -643,6 +670,41 @@ mod tests {
     }
 
     #[test]
+    fn a_key_that_switches_is_not_held() {
+        let mut p = twice_ctrl();
+        p.key(VIRTUAL_KEY(0xF3), true, 500);
+        p.look(900, |_| true);
+        p.tap(VK_CONTROL, 1000, 80);
+        assert_eq!(p.tap(VK_CONTROL, 1200, 80), BOTH);
+        p.tap(VK_CONTROL, 2000, 80);
+        p.key(VIRTUAL_KEY(0xF4), true, 2100);
+        assert_eq!(p.tap(VK_CONTROL, 2200, 80), None);
+    }
+
+    #[test]
+    fn a_hold_can_turn_out_to_be_for_something_else() {
+        let held = || {
+            let mut p = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
+            p.key(VK_CONTROL, true, 1000);
+            assert_eq!(p.look(1500, |_| true), BOTH);
+            p.forget(1550); // the bubble has come up
+            p.key(VK_CONTROL, true, 1600); // it repeats
+            assert!(!p.was_mistaken());
+            p
+        };
+        let mut p = held();
+        p.key(VK_C, true, 1700);
+        assert!(p.was_mistaken() && !p.was_mistaken());
+        let mut p = held();
+        p.clicked();
+        assert!(p.was_mistaken());
+        let mut p = held();
+        p.key(VK_CONTROL, false, 1700);
+        p.key(VK_C, true, 1800);
+        assert!(!p.was_mistaken(), "it was let go before");
+    }
+
+    #[test]
     fn a_key_that_stays_down_acts_only_once() {
         let mut p = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
         p.key(VK_CONTROL, true, 1000);
@@ -669,6 +731,8 @@ mod tests {
         assert!(p.writes(VK_C) && !p.writes(VK_SHIFT));
         p.key(VK_CONTROL, true, 1000);
         assert!(p.writes(VK_V) && !p.writes(VK_C));
+        p.key(VK_MENU, true, 1000);
+        assert!(p.writes(VK_Q), "AltGr and Q is @ in Germany");
     }
 
     #[test]
