@@ -42,7 +42,7 @@ With a message in the bubble, you can also:
 - **Correct the language** if it guessed wrong, by clicking on it. For short messages in the same chat, it goes by that from then on.
 - **Change the language you read in**, also by clicking on it. This also changes **Your language** in the settings.
 
-The gear in the corner of every bubble opens the settings. The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
+The gear in the corner of every bubble opens the settings, and so does the taxi. The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
 
 The first time you reply in a chat, it asks which language to use, and remembers it.
 
