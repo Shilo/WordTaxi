@@ -1,0 +1,229 @@
+//! Borrows the user's clipboard for a moment and gives it back.
+
+use crate::windows_list::process_of;
+use std::time::{Duration, Instant};
+use windows::{
+    Win32::{
+        Foundation::{GlobalFree, HANDLE, HGLOBAL},
+        System::{
+            DataExchange::{
+                CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+                GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard,
+                RegisterClipboardFormatW, SetClipboardData,
+            },
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
+        },
+    },
+    core::{PCWSTR, w},
+};
+
+const TEXT: u32 = 13; // CF_UNICODETEXT
+/// More than a screenshot of several screens. Copying more than this aside would take too long.
+const LARGEST: usize = 256 * 1024 * 1024;
+
+/// Dropping it puts back what was on the clipboard, unless someone copied something else since.
+pub struct Borrowed {
+    kept: Vec<(u32, Vec<u8>)>,
+    /// Whose content is on the clipboard now: the chat app's or ours. Anyone else's stays.
+    owner: u32,
+    number: u32,
+}
+
+/// The clipboard, open. Only one program can have it open at a time.
+struct Open;
+
+impl Open {
+    fn new() -> Option<Self> {
+        let start = Instant::now();
+        while unsafe { OpenClipboard(None) }.is_err() {
+            if start.elapsed() > Duration::from_millis(300) {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseClipboard() };
+    }
+}
+
+impl Borrowed {
+    /// None if the clipboard is busy, or holds something that couldn't be put back.
+    pub fn new() -> Option<Self> {
+        let open = Open::new()?;
+        let kept = everything()?;
+        drop(open);
+        Some(Self {
+            kept,
+            owner: owner(),
+            number: number(),
+        })
+    }
+
+    /// The text that the chat app copies when `press` tells it to. None if it copies none in time.
+    pub fn copied(&mut self, limit: Duration, press: impl FnOnce() -> bool) -> Option<String> {
+        let before = number();
+        if !press() {
+            return None;
+        }
+        let start = Instant::now();
+        while start.elapsed() < limit {
+            // It empties the clipboard first and fills it a moment later.
+            if number() != before
+                && let Some(bytes) = Open::new().and_then(|_open| bytes_of(TEXT))
+            {
+                self.settle();
+                let (pairs, _) = bytes.as_chunks();
+                let units: Vec<u16> = pairs
+                    .iter()
+                    .map(|pair| u16::from_le_bytes(*pair))
+                    .take_while(|u| *u != 0)
+                    .collect();
+                return Some(String::from_utf16_lossy(&units));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.settle();
+        None
+    }
+
+    /// Puts text there for the chat app to paste.
+    pub fn put(&mut self, text: &str) -> bool {
+        let text = text.replace('\n', "\r\n");
+        let units = text.encode_utf16().chain([0]);
+        let done = fill(&[(TEXT, units.flat_map(u16::to_le_bytes).collect())]);
+        self.settle();
+        done
+    }
+
+    fn settle(&mut self) {
+        self.owner = owner();
+        self.number = number();
+    }
+}
+
+impl Drop for Borrowed {
+    fn drop(&mut self) {
+        // Ours has no owner, and neither has what some other programs put there. The chat app may
+        // still be adding to what it copied, which counts as a change but is no one else's.
+        if number() == self.number || (self.owner != 0 && owner() == self.owner) {
+            fill(&self.kept);
+        }
+    }
+}
+
+/// Goes up with every change.
+fn number() -> u32 {
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+/// The program that copied last, or 0.
+fn owner() -> u32 {
+    unsafe { GetClipboardOwner() }.map_or(0, process_of)
+}
+
+fn named(name: PCWSTR) -> u32 {
+    unsafe { RegisterClipboardFormatW(name) }
+}
+
+/// All that is on the open clipboard, or None if some of it can't be kept.
+fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
+    let mut formats = Vec::new();
+    let mut format = 0;
+    loop {
+        format = unsafe { EnumClipboardFormats(format) };
+        if format == 0 {
+            break;
+        }
+        formats.push(format);
+    }
+    // Files that exist only inside another program, such as an attachment in Outlook. Their content
+    // is handed over piece by piece while pasting, so there is nothing to keep.
+    if formats.contains(&named(w!("FileContents"))) {
+        return None;
+    }
+    // These only mean something while the program that copied is still the owner.
+    let tied = [named(w!("DataObject")), named(w!("Ole Private Data"))];
+    let mut kept: Vec<(u32, Vec<u8>)> = Vec::new();
+    let mut size = 0;
+    for format in &formats {
+        // Windows makes the other kinds of text and picture from the one that is there.
+        let made = match format {
+            1 | 7 => formats.contains(&TEXT),
+            8 | 17 => kept.iter().any(|(f, _)| matches!(f, 8 | 17)),
+            _ => false,
+        };
+        // Drawings, and what a program keeps for itself, aren't plain memory.
+        let memory = !matches!(format, 2 | 3 | 9 | 14 | 0x80..=0x8e | 0x200..=0x3ff);
+        if made || !memory || tied.contains(format) {
+            continue;
+        }
+        if let Some(bytes) = bytes_of(*format) {
+            size += bytes.len();
+            if size > LARGEST {
+                return None;
+            }
+            kept.push((*format, bytes));
+        }
+    }
+    (formats.is_empty() || !kept.is_empty()).then_some(kept)
+}
+
+/// One kind of content of the open clipboard. The program that copied may only make it now.
+fn bytes_of(format: u32) -> Option<Vec<u8>> {
+    unsafe {
+        let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
+        let start = GlobalLock(memory);
+        if start.is_null() {
+            return None;
+        }
+        let bytes = std::slice::from_raw_parts(start.cast::<u8>(), GlobalSize(memory)).to_vec();
+        let _ = GlobalUnlock(memory);
+        Some(bytes)
+    }
+}
+
+/// Replaces the clipboard's content, and asks clipboard histories not to list it.
+fn fill(content: &[(u32, Vec<u8>)]) -> bool {
+    let Some(_open) = Open::new() else {
+        return false;
+    };
+    if unsafe { EmptyClipboard() }.is_err() {
+        return false;
+    }
+    if content.is_empty() {
+        return true;
+    }
+    let done = content.iter().all(|(format, bytes)| set(*format, bytes));
+    for name in [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("CanIncludeInClipboardHistory"),
+        w!("CanUploadToCloudClipboard"),
+    ] {
+        set(named(name), &0u32.to_le_bytes());
+    }
+    done
+}
+
+fn set(format: u32, bytes: &[u8]) -> bool {
+    unsafe {
+        let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) else {
+            return false;
+        };
+        let start = GlobalLock(memory);
+        if !start.is_null() {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), start.cast(), bytes.len());
+            let _ = GlobalUnlock(memory);
+            // From here on the memory is Windows', unless it says no.
+            if SetClipboardData(format, Some(HANDLE(memory.0))).is_ok() {
+                return true;
+            }
+        }
+        let _ = GlobalFree(Some(memory));
+        false
+    }
+}

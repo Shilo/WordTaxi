@@ -5119,6 +5119,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
  "jsonwebtoken",
+ "png",
  "reqwest",
  "serde",
  "serde_json",

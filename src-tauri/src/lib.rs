@@ -1,9 +1,12 @@
+pub mod clipboard;
 pub mod desktop;
 pub mod draft;
 pub mod job;
 pub mod keys;
 pub mod languages;
+pub mod lines;
 pub mod message;
+pub mod screen;
 pub mod store;
 pub mod translate;
 pub mod uia;
