@@ -94,16 +94,22 @@ function languages(all: string[], few: number) {
 
 let known: string[] = [];
 
-/** A button with a language. It opens the list of the others. */
+/** A button with a language. It opens the list of the others, and closes it again. */
 function picker(language: string, label: string, ...others: string[]) {
+  let open = false;
+  let list: HTMLElement | undefined;
   const pick = h('button', {
     class: 'pick',
     title: 'Change the language',
     'aria-label': `${label} ${language}. Change the language`,
+    'aria-expanded': 'false',
     onclick: async () => {
-      pick.disabled = true;
+      open = !open;
+      pick.setAttribute('aria-expanded', String(open));
       if (known.length < 10) known = await invoke<string[]>('languages');
-      box.firstElementChild!.append(languages(known.filter((l) => l !== language && !others.includes(l)), 999));
+      list?.remove();
+      list = languages(known.filter((l) => l !== language && !others.includes(l)), 999);
+      if (open) pick.closest('#bubble > div')?.append(list);
       fit();
     },
   }, language, icon('down'));

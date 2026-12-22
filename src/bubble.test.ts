@@ -56,6 +56,21 @@ test('the language of a message can be corrected, also when it seems to be your 
   }
 });
 
+test('a second click on the language closes the list again', async () => {
+  show(reading);
+  const pick = button('From Spanish. Change the language')!;
+  const click = async (times: number, open: boolean) => {
+    asked.length = 0;
+    for (let i = 0; i < times; i++) pick.click();
+    await vi.waitFor(() => expect(asked.filter(([name]) => name === 'bubble_fit')).toHaveLength(times));
+    expect(box().querySelectorAll('.languages')).toHaveLength(Number(open));
+    expect(pick.getAttribute('aria-expanded')).toBe(String(open));
+  };
+  await click(3, true); // faster than the list comes
+  await click(1, false);
+  await click(1, true);
+});
+
 test('a reply is asked for once, and says what it means', () => {
   show(reading);
   button('Write a reply and copy it')!.click();
