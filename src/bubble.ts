@@ -13,7 +13,7 @@ type Reply =
   | ({ state: 'failed' } & Failure);
 type Source = 'message' | 'selection' | 'screen';
 export type Bubble =
-  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: string | null }
+  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: string | null; source: Source | null }
   | { kind: 'read'; original: string; from: string | null; to: string; text: string; source: Source; canSelect: boolean; canReply: boolean; reply: Reply | null }
   | { kind: 'same'; original: string; to: string; source: Source; canSelect: boolean }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
@@ -33,8 +33,24 @@ function fit() {
   void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE });
 }
 
+/** Parts that can still be there in the next bubble, by what they say. Then they stay the same element:
+ * they may be scrolling it, or have the focus or a selection in it. */
+let kept = new Map<string, HTMLElement>();
+let used = new Map<string, HTMLElement>();
+function keep(name: string, make: () => HTMLElement) {
+  const part = kept.get(name) ?? make();
+  used.set(name, part);
+  return part;
+}
+
 function draw(...content: Content[]) {
-  box.replaceChildren(h('div', {}, ...content, corner()));
+  const all = [...content, keep('corner', corner)].filter((c) => c instanceof Node);
+  const inside = box.firstElementChild ?? box.appendChild(h('div'));
+  for (const old of [...inside.childNodes]) if (!all.includes(old)) old.remove();
+  // Moving an element would lose its scroll position, so only new ones are put in.
+  all.forEach((part, i) => { if (inside.childNodes[i] !== part) inside.insertBefore(part, inside.childNodes[i] ?? null); });
+  kept = used;
+  used = new Map();
   fit();
 }
 
@@ -42,21 +58,24 @@ function draw(...content: Content[]) {
 let opened: string | null = null;
 
 /** One line of what was translated, to see whether that is right. A click shows all of it, and a way to copy it. */
-function original(text: string, source?: Source) {
-  const open = opened === text;
-  const toggle = () => {
-    opened = open ? null : text;
-    const now = original(text, source);
-    line.replaceWith(now);
-    now.querySelector('button')!.focus();
-    fit();
+const original = (text: string, source: Source | null = null) => keep(`${source}: ${text}`, () => {
+  const words = h('button', { class: 'words', onclick: () => { opened = opened === text ? null : text; update(); fit(); } },
+    source && h('b', {}, `${t(`bubble.${source}`)} `), h('span', {}, text), icon('down'));
+  const copy = copier(t('bubble.copyOriginal'), 'bubble_copy_original');
+  const line = h('div', { class: 'original' }, words);
+  const update = () => {
+    const open = opened === text;
+    line.classList.toggle('open', open);
+    words.title = t(open ? 'bubble.showLess' : 'bubble.showAll');
+    words.setAttribute('aria-expanded', String(open));
+    if (open) line.append(copy);
+    else copy.remove();
   };
-  const line = h('div', { class: open ? 'original open' : 'original' },
-    h('button', { class: 'words', title: t(open ? 'bubble.showLess' : 'bubble.showAll'), 'aria-expanded': String(open), onclick: toggle },
-      source && h('b', {}, `${t(`bubble.${source}`)} `), h('span', {}, text), icon('down')),
-    open && copier(t('bubble.copyOriginal'), 'bubble_copy_original'));
+  update();
   return line;
-}
+});
+/** The translation. */
+const translated = (text: string) => keep(`text: ${text}`, () => h('p', { class: 'text' }, text));
 
 const openSettings = () => invoke('show_settings');
 /** The line with the taxi, which also opens the settings. The small drawing is pixel for pixel, so it
@@ -173,9 +192,9 @@ function replied(reply: Reply): Content[] {
 function show(bubble: Bubble) {
   switch (bubble.kind) {
     case 'working':
-      return draw(bubble.original && original(bubble.original), status('busy', t(`bubble.working.${bubble.doing}`)));
+      return draw(bubble.original && original(bubble.original, bubble.source), status('busy', t(`bubble.working.${bubble.doing}`)));
     case 'read':
-      return draw(original(bubble.original, bubble.source), h('p', { class: 'text' }, bubble.text),
+      return draw(original(bubble.original, bubble.source), translated(bubble.text),
         status('',
           ...fill('bubble.fromTo', {
             from: picker(bubble.from, 'bubble.changeFrom', bubble.to),
@@ -230,6 +249,7 @@ void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
 });
 // This window is always there, so it also tells the menu of the icon beside the clock what to say.
 subscribe(() => {
+  kept.clear();
   if (last) show(last);
   void invoke('name_tray_menu', { settings: t('tray.settings'), quit: t('tray.quit') });
 });

@@ -102,6 +102,8 @@ enum Bubble {
         doing: Doing,
         /// What is being translated, once it is known.
         original: Option<String>,
+        /// Where a message comes from. None for the user's own text.
+        source: Option<Source>,
     },
     Read {
         original: String,
@@ -1565,9 +1567,16 @@ impl Worker {
 
     /// Right away, so that they see that their shortcut worked, and what it does.
     fn show_working(&mut self, doing: Doing) {
-        let waiting = self.waiting.as_ref();
-        let original = waiting.and_then(|w| w.task.original()).map(String::from);
-        self.show(Shown::Working, Bubble::Working { doing, original });
+        let task = self.waiting.as_ref().map(|w| &w.task);
+        let bubble = Bubble::Working {
+            doing,
+            original: task.and_then(Task::original).map(String::from),
+            source: match task {
+                Some(Task::Read { found, .. }) => Some(found.source),
+                _ => None,
+            },
+        };
+        self.show(Shown::Working, bubble);
     }
 
     /// What the bubble shows a translation of, or will.

@@ -172,6 +172,30 @@ test('it shows what it translates, and after a click all of it with a copy butto
   expect(line().getAttribute('aria-expanded'), 'another message').toBe('false');
 });
 
+test('what they are reading stays in place when the rest arrives', () => {
+  show({ kind: 'working', doing: 'theirs', original: reading.original, source: 'message' });
+  const words = box().querySelector<HTMLButtonElement>('.words')!;
+  words.click();
+  words.focus();
+  const place = words.querySelector('span')!;
+  place.scrollTop = 40;
+  show(reading);
+  const still = () => {
+    expect(box().querySelector('.words')).toBe(words);
+    expect(words.isConnected && place.scrollTop === 40 && document.activeElement === words).toBe(true);
+    expect(words.getAttribute('aria-expanded')).toBe('true');
+  };
+  still();
+  const translation = box().querySelector('.text')!;
+  translation.scrollTop = 60;
+  show({ ...reading, reply: { state: 'busy' } });
+  show({ ...reading, reply: { state: 'copied', text: 'sí', meaning: 'yes' } });
+  still();
+  expect(box().querySelector('.text')).toBe(translation);
+  expect(translation.scrollTop).toBe(60);
+  expect(box().querySelectorAll('.words, .text, .corner')).toHaveLength(4); // the reply is a text too
+});
+
 test('a translated draft says how to undo it, and can be closed', () => {
   show({ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } });
   expect(box().textContent).toContain('Double-tapCtrlto undo');
