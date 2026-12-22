@@ -41,7 +41,12 @@ use wordtaxi::{
 };
 
 static TOUCHED: AtomicBool = AtomicBool::new(false);
-const IDLE_SECONDS: u32 = 240;
+
+/// How long nobody must have used the computer. Someone who starts it on purpose can ask for less.
+fn idle_seconds() -> u32 {
+    let asked = std::env::var("LIVE_IDLE_SECONDS").ok();
+    asked.map_or(240, |s| s.parse().expect("a number of seconds"))
+}
 
 /// Notices real input. Ours carries the "injected" mark.
 fn watch_for_the_user() {
@@ -258,6 +263,20 @@ impl Screen {
         })
     }
 
+    /// The message, which this app can read without looking at the screen.
+    fn reading(&self) -> String {
+        let words = self.bubble_says("the reading", 12, "Into English");
+        assert!(!words.contains("read from your screen"), "{words}");
+        words
+    }
+
+    /// The draft in the other language, once all of it is typed.
+    fn translated(&self) -> String {
+        self.bubble_says("the bubble", 12, "to undo");
+        pause(100); // the page shows its state a moment later
+        self.draft_is("the translation", 2, |d| !d.contains("tomorrow"))
+    }
+
     fn click_in_bubble(&self, name: &str) {
         let rect = until(name, 5, || unsafe {
             let root = self.automation.ElementFromHandle(self.bubble()?).ok()?;
@@ -301,6 +320,12 @@ fn click(place: RECT) {
         mouse(flags, 0, 0);
         std::thread::sleep(Duration::from_millis(30));
     }
+}
+
+/// Windows only lets the program that made the last input do this, so it makes one that does nothing.
+fn go_to(window: HWND) {
+    mouse(MOUSE_EVENT_FLAGS(0), 0, 0);
+    let _ = unsafe { SetForegroundWindow(window) };
 }
 
 /// `by` is how far to move sideways, and `turn` how far to turn the wheel.
@@ -407,13 +432,13 @@ fn take_over() {
             let _ = GetLastInputInfo(&mut last);
             GetTickCount().wrapping_sub(last.dwTime) / 1000
         };
-        if idle >= IDLE_SECONDS {
+        if idle >= idle_seconds() {
             watch_for_the_user();
         }
         idle
     });
     assert!(
-        idle >= IDLE_SECONDS,
+        idle >= idle_seconds(),
         "someone used the computer {idle} s ago"
     );
     assert!(
@@ -472,7 +497,7 @@ fn open_browser() -> (Screen, Job) {
         chat,
         root,
     };
-    let _ = unsafe { SetForegroundWindow(chat) };
+    go_to(chat);
     s.in_front();
     until("the messages", 15, || {
         s.find(UIA_AutomationIdPropertyId, "chat-messages-1-0")
@@ -496,11 +521,7 @@ fn both_shortcuts_work_with_real_keys() {
     s.message("chat-messages-1-0");
     s.double_tap();
     let start = Instant::now();
-    println!(
-        "read: {} ({} ms)",
-        s.bubble_says("the reading", 12, "From "),
-        start.elapsed().as_millis()
-    );
+    println!("read: {} ({} ms)", s.reading(), start.elapsed().as_millis());
     s.double_tap();
     s.bubble_goes();
 
@@ -508,9 +529,7 @@ fn both_shortcuts_work_with_real_keys() {
     let mine = "yeah tomorrow works, same time?";
     s.write(mine);
     s.double_tap();
-    let theirs = s.draft_is("the translation", 12, |d| {
-        !d.contains("tomorrow") && d.len() > 4
-    });
+    let theirs = s.translated();
     println!("written: {theirs}");
     println!("bubble: {}", s.bubble_says("the bubble", 3, "to undo"));
     s.double_tap();
@@ -523,7 +542,7 @@ fn both_shortcuts_work_with_real_keys() {
         pause(400);
     }
     s.double_tap();
-    let reading = s.bubble_says("the reading", 12, "From ");
+    let reading = s.reading();
     println!("after the wheel: {reading}");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
     s.double_tap();
@@ -533,11 +552,12 @@ fn both_shortcuts_work_with_real_keys() {
     s.double_tap();
     s.bubble_says("the bubble", 12, "to undo");
     s.click_in_bubble("Change the language");
-    s.click_in_bubble("German");
-    let german = s.draft_is("German", 12, |d| {
+    s.click_in_bubble("Dutch");
+    let dutch = s.draft_is("Dutch", 12, |d| {
         *d != theirs && !d.contains("tomorrow") && d.len() > 4
     });
-    println!("changed: {german}");
+    println!("changed: {dutch}");
+    s.bubble_says("the bubble", 5, "to undo");
     s.in_front();
     s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
@@ -565,18 +585,20 @@ fn both_shortcuts_work_with_real_keys() {
 
     // Go to another window: the bubble with the private text must not follow, and is back later.
     let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap();
-    let _ = unsafe { SetForegroundWindow(taskbar) };
+    go_to(taskbar);
     s.bubble_goes();
-    let _ = unsafe { SetForegroundWindow(s.chat) };
+    go_to(s.chat);
     s.in_front();
     s.bubble_says("the offer again", 3, "Copy");
 
     // Leave while it translates: the bubble waits for the way back.
     s.write("where are you now");
     s.double_tap();
-    let _ = unsafe { SetForegroundWindow(taskbar) };
+    pause(150); // it has read the draft, but has no translation yet
+    go_to(taskbar);
+    pause(200); // it notices a moment later
     s.no_bubble_for(4, "another window is in front");
-    let _ = unsafe { SetForegroundWindow(s.chat) };
+    go_to(s.chat);
     s.in_front();
     println!("left and back: {}", s.bubble_says("the offer", 3, "Copy"));
     s.draft_is("my own text", 3, |d| d == r#""where are you now""#);
@@ -589,6 +611,7 @@ fn both_shortcuts_work_with_real_keys() {
         d.contains("\\n") && !d.contains("friend") && !d.contains("tomorrow")
     });
     println!("two lines: {theirs}");
+    s.bubble_says("the bubble", 5, "to undo");
     s.double_tap();
     s.draft_is("both of my lines back", 5, |d| d == mine);
     // In Discord they are typed like this, which must not send.
@@ -645,7 +668,7 @@ fn a_hold_and_the_taxi_work_too() {
         let gone = of_app(PCWSTR::null(), w!("WordTaxi")).filter(shown);
         gone.is_none().then_some(())
     });
-    let _ = unsafe { SetForegroundWindow(s.chat) };
+    go_to(s.chat);
     s.in_front();
     pause(300);
 
@@ -655,25 +678,23 @@ fn a_hold_and_the_taxi_work_too() {
     s.message("chat-messages-1-0");
     pause(300);
     s.double_tap();
-    let theirs = s.draft_is("the translation", 12, |d| {
-        !d.contains("tomorrow") && d.len() > 4
-    });
+    let theirs = s.translated();
     println!("written: {theirs}");
     s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
     // Hold for the message. Letting go changes nothing.
     s.keys(&[VK_CONTROL], 900);
-    println!("held: {}", s.bubble_says("the reading", 12, "From "));
+    println!("held: {}", s.reading());
     pause(500);
-    s.bubble_says("the reading, still there", 1, "From ");
+    s.bubble_says("the reading, still there", 1, "Into English");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
 
     // Held for Ctrl+C after all: a reading that is there goes away, and one on its way never comes.
     s.message("chat-Sam");
     s.bubble_goes();
     s.message("chat-messages-1-0");
-    s.copy_after(|| drop(s.bubble_says("the reading", 12, "From ")));
+    s.copy_after(|| drop(s.reading()));
     s.bubble_goes();
     s.copy_after(|| pause(600)); // it counts after 500
     s.bubble_goes();
@@ -688,7 +709,7 @@ fn a_hold_and_the_taxi_work_too() {
     let place = taxi();
     println!("taxi after {} ms", start.elapsed().as_millis());
     click(place);
-    let reading = s.bubble_says("the reading", 12, "From ");
+    let reading = s.reading();
     println!("taxi on the message: {reading}");
     s.in_front(); // it must not take the focus
 
@@ -738,9 +759,7 @@ fn a_hold_undoes_too() {
     let mine = "yeah tomorrow works, same time?";
     s.write(mine);
     s.keys(&[VK_CONTROL], 900);
-    let theirs = s.draft_is("the translation", 12, |d| {
-        !d.contains("tomorrow") && d.len() > 4
-    });
+    let theirs = s.translated();
     println!("written: {theirs}");
     s.bubble_says("the bubble", 3, "to undo");
     let still_theirs = || drop(s.draft_is("still the translation", 1, |d| d == theirs));
@@ -820,7 +839,7 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
         chat,
         root,
     };
-    let _ = unsafe { SetForegroundWindow(chat) };
+    go_to(chat);
     s.in_front();
     pause(3000); // the model loads
     let write = |text: &str| {
@@ -844,16 +863,18 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     // Keep typing while it translates: nothing is replaced, and nothing typed gets lost.
     pause(500);
     s.double_tap();
+    pause(250); // by then it has copied the draft
     s.letters("!");
     println!("interrupted: {}", s.bubble_says("the offer", 12, "Copy"));
     let edited = format!("{mine}!");
     holds("my edited text", 3, &|t| t == edited);
 
     // Two lines.
-    write("\nsee you there");
+    s.keys(&[VK_CONTROL, VK_A], 20);
+    write("hello my friend\nsee you tomorrow");
     s.double_tap();
     let theirs = holds("two lines translated", 12, &|t| {
-        t.contains("\\n") && !t.contains("there") && !t.contains("tomorrow")
+        t.contains("\\n") && !t.contains("friend") && !t.contains("tomorrow")
     });
     println!("two lines: {theirs}");
     s.bubble_says("the bubble", 3, "to undo");
