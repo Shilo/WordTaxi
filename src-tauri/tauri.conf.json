@@ -20,7 +20,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "publisher": "ShiLogic",
+    "publisher": "Shilo",
     "icon": ["icons/icon.ico", "icons/icon.png"],
     "windows": { "nsis": { "installMode": "currentUser" } }
   }
