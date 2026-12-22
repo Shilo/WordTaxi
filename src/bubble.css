@@ -47,6 +47,8 @@ html { background: transparent; overflow: hidden }
 .h1 { font-size: 1.3em }
 .h2 { font-size: 1.15em }
 .small { color: var(--soft); font-size: .82em }
+.name { font-weight: 600 }
+.line + .name { margin-top: .35em }
 .quote { padding-inline-start: calc(10px + var(--point, 0px)); border-inline-start: 3px solid var(--edge) }
 .line code, .code { background: var(--hover); font-family: Consolas, monospace; font-size: .92em }
 .line code { direction: ltr; unicode-bidi: isolate; padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone }

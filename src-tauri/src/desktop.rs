@@ -1072,8 +1072,7 @@ impl Worker {
             let limit = Duration::from_millis(150);
             selected = clipboard
                 .copied(window, limit, || press_in(window, Press::CopySelected))
-                .map(|raw| message::without_senders(&draft::visible(&raw)))
-                .filter(|text| !text.trim().is_empty());
+                .and_then(|raw| message::copied(&draft::visible(&raw)));
         }
         let here = RECT {
             left: point.x - 40,
@@ -1087,8 +1086,7 @@ impl Worker {
         } else {
             Source::Screen
         };
-        let text = selected.or(seen.map(|(text, _)| text));
-        let Some(text) = text.and_then(|text| message::plain(&text)) else {
+        let Some(text) = selected.or(seen.and_then(|(text, _)| message::plain(&text))) else {
             self.hide();
             return self.missing(true, "nomessage", otherwise);
         };

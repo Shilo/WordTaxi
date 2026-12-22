@@ -111,6 +111,14 @@ async fn the_local_model_keeps_the_look() {
             "prueba esto:\nprintln!(\"hola\");\n\ny luego usa `/ayuda`",
         ),
         ("small", "mensaje automático, no contestéis"),
+        (
+            "name text text name text name text",
+            "Sol:\noye **ya** llegaste?\nte estamos esperando\nMateo 🌊:\nvoy tarde, 10 min\nSol:\njajaja siempre igual",
+        ),
+        (
+            "name text name text",
+            "ゆき:\n今日は行けないかも\nMateo:\n大丈夫、また今度ね",
+        ),
         ("text", "~~odio~~ amo este juego, __de verdad__"),
         ("text", "**今日は休みです。**明日また来てください。"),
         ("text", long.trim_end()),
@@ -137,6 +145,7 @@ fn marked(kinds: &str, text: &str) -> Marked {
             "quote" => Kind::Quote,
             "small" => Kind::Small,
             "code" => Kind::Code,
+            "name" => Kind::Name,
             _ => Kind::Text,
         };
         let signs = [

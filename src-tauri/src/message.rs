@@ -90,23 +90,57 @@ pub fn plain(raw: &str) -> Option<Marked> {
     Marked::from(raw.as_str()).tidy()
 }
 
-/// Copied messages without the line above each that says who wrote it and when, such as
-/// "12/22/2026 2:31:05 PM - Mateo:" or "Mateo, [22.12.2026 14:31]". What counts is how that line
-/// looks, not which app wrote it. Copied messages start with one, so other text stays as it is.
-pub fn without_senders(text: &str) -> String {
-    if !text.lines().next().is_some_and(is_sender) {
-        return text.into();
+/// What people said, one after the other. As in a chat, a name is only there when someone else goes
+/// on, and not at all if it was all the same person. Without a name, it is the one before.
+pub fn conversation(said: Vec<(Option<String>, Marked)>) -> Option<Marked> {
+    let mut now = None;
+    let mut all = Vec::new();
+    for (name, text) in said {
+        now = name.or(now);
+        all.extend(text.tidy().map(|text| (now.clone(), text)));
     }
-    let said: Vec<&str> = text.lines().filter(|l| !is_sender(l)).collect();
-    said.join("\n")
+    let known = || all.iter().filter_map(|(name, _)| name.as_ref());
+    let is_talk = known().any(|name| Some(name) != known().next());
+    let mut lines = Vec::new();
+    let mut last = None;
+    for (name, text) in all {
+        if let Some(name) = name.as_ref().filter(|_| is_talk && name != last) {
+            lines.push(Line {
+                kind: marked::Kind::Name,
+                runs: vec![Run::new(&format!("{name}:"))],
+            });
+        }
+        last = name;
+        lines.extend(text.lines);
+    }
+    Marked { lines }.tidy()
 }
 
-fn is_sender(line: &str) -> bool {
+/// Text that an app copied. If those are whole messages, there is a line above each that says who
+/// wrote it and when, such as "12/22/2026 2:31:05 PM - Mateo:" or "Mateo, [22.12.2026 14:31]". What
+/// counts is how that line looks, not which app wrote it.
+pub fn copied(text: &str) -> Option<Marked> {
+    if text.lines().next().and_then(sender).is_none() {
+        return plain(text);
+    }
+    let mut said: Vec<(Option<String>, Marked)> = Vec::new();
+    for line in text.lines() {
+        if let Some(name) = sender(line) {
+            said.push((Some(name.into()), Marked::default()));
+        } else if let Some((_, text)) = said.last_mut() {
+            text.lines.extend(Marked::from(line).lines);
+        }
+    }
+    conversation(said)
+}
+
+/// The name in such a line.
+fn sender(line: &str) -> Option<&str> {
     let line = line.trim();
     let after = line.strip_suffix(':').and_then(|l| l.split_once(" - "));
     let before = line.strip_suffix(']').and_then(|l| l.rsplit_once(", ["));
-    let parts = after.or(before.map(|(who, when)| (when, who)));
-    parts.is_some_and(|(when, who)| !who.trim().is_empty() && is_moment(when))
+    let (when, who) = after.or(before.map(|(who, when)| (when, who)))?;
+    Some(who.trim()).filter(|who| !who.is_empty() && is_moment(when))
 }
 
 /// A date with a time: at least five numbers, and no words but such as "Tue Dec" or "p.m.".
@@ -116,6 +150,20 @@ fn is_moment(text: &str) -> bool {
 }
 
 impl Node {
+    /// The name in what is above a message. There is also the time.
+    pub fn person(&self) -> Option<String> {
+        match self.kind {
+            Kind::Time | Kind::Image => None,
+            Kind::Other | Kind::Heading(_) => self.children.iter().find_map(Node::person),
+            _ => {
+                let shown = self.shown();
+                let name = if shown.is_empty() { &self.name } else { &shown }.trim();
+                (name.chars().any(|c| !c.is_ascii_punctuation() && c != '—') && !is_clock(name))
+                    .then(|| name.into())
+            }
+        }
+    }
+
     /// The parts that show or say something.
     pub fn parts(&self) -> impl Iterator<Item = &Node> {
         self.children.iter().filter(|c| !c.shown().is_empty())
@@ -763,8 +811,12 @@ mod tests {
         );
     }
 
+    fn copy(text: &str) -> String {
+        show(&copied(text).unwrap())
+    }
+
     #[test]
-    fn copied_messages_lose_their_names_and_times() {
+    fn copied_messages_have_no_times_and_only_the_names_they_need() {
         // The time is written the way that the computer's language does it.
         for when in [
             "12/22/2026 2:31:05 PM",
@@ -772,19 +824,20 @@ mod tests {
             "2026-12-22 14:31:05",
             "Tue Dec 22 14:31:05 2026",
             "2026/12/22 14:31:05",
-            "mar. 22 déc. 2026 14:31:05",
+            "22/12/2026 02:31:05 p. m.",
             "22.12.2026 14.31.05",
         ] {
-            let copied =
-                format!("{when} - Mateo:\nhola\n\n- uno\n{when} - Yuki - 雪:\nqué tal: 10:30\n");
+            let said = |who, what| format!("{when} - {who}:\n{what}\n");
+            let first = said("Mateo", "hola\n\n- uno") + &said("Mateo", "a las 10:30");
+            assert_eq!(copy(&first), "hola\n\n- uno\na las 10:30", "{when}");
+            let both = first + &said("Yuki - 雪", "vale") + &said("Mateo", "sí");
             assert_eq!(
-                without_senders(&copied),
-                "hola\n\n- uno\nqué tal: 10:30",
-                "{when}"
+                copy(&both),
+                "name:Mateo:\nhola\n\n- uno\na las 10:30\nname:Yuki - 雪:\nvale\nname:Mateo:\nsí"
             );
         }
-        let copied = "Mateo R., [22.12.2026 14:31]\nhola\n\nYuki, [22.12.2026 14:32]\nqué tal";
-        assert_eq!(without_senders(copied), "hola\n\nqué tal");
+        let text = "Mateo R., [22.12.2026 14:31]\nhola\n\nYuki, [22.12.2026 14:32]\nqué tal";
+        assert_eq!(copy(text), "name:Mateo R.:\nhola\nname:Yuki:\nqué tal");
         // What people write themselves.
         for text in [
             "14:30 - Final:\nsala 2",
@@ -793,8 +846,40 @@ mod tests {
             "22/12/2026 14:30 - Final: sala 2\n22/12/2026 18:00 - Cena: casa",
             "hola\n12/22/2026 2:31:05 PM - Mateo:\nhola",
         ] {
-            assert_eq!(without_senders(text), text);
+            assert_eq!(copy(text), text);
         }
+    }
+
+    #[test]
+    fn names_are_only_there_when_someone_else_goes_on() {
+        let talk = |all: &[(&str, &str)]| {
+            let name = |name: &str| Some(name.to_string()).filter(|n| !n.is_empty());
+            let said = all
+                .iter()
+                .map(|(who, what)| (name(who), Marked::from(*what)));
+            conversation(said.collect()).map(|text| show(&text))
+        };
+        let said = talk(&[
+            ("Ana", "uno"),
+            ("", "dos"),
+            ("Yuki", "tres"),
+            ("Yuki", "4"),
+            ("Ana", "5"),
+        ]);
+        assert_eq!(
+            said.as_deref(),
+            Some("name:Ana:\nuno\ndos\nname:Yuki:\ntres\n4\nname:Ana:\n5")
+        );
+        let said = talk(&[("Ana", "uno"), ("", "dos"), ("Ana", "tres")]);
+        assert_eq!(said.as_deref(), Some("uno\ndos\ntres"));
+        // Who only sent a picture says nothing, but what comes next is still from them.
+        let said = talk(&[("Ana", "uno"), ("Yuki", ""), ("", "dos"), ("Leo", " ")]);
+        assert_eq!(said.as_deref(), Some("name:Ana:\nuno\nname:Yuki:\ndos"));
+        assert_eq!(
+            talk(&[("Ana", "uno"), ("Yuki", "")]).as_deref(),
+            Some("uno")
+        );
+        assert_eq!(talk(&[("Ana", "")]), None);
     }
 
     #[test]

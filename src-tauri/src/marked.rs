@@ -16,6 +16,8 @@ pub enum Kind {
     Small,
     /// A line of a block of code.
     Code,
+    /// Who says what is below it. Never translated.
+    Name,
 }
 
 /// The page uses these names as elements.
@@ -127,7 +129,7 @@ impl Kind {
             Self::H3 => "### ",
             Self::Quote => "> ",
             Self::Small => "-# ",
-            Self::Text | Self::Code => "",
+            Self::Text | Self::Code | Self::Name => "",
         }
     }
 }
@@ -186,8 +188,9 @@ impl Marked {
 
     /// Only what says something about the language.
     pub fn words(&self) -> String {
-        let lines = self.lines.iter().filter(|l| l.kind != Kind::Code);
-        let words = lines.map(|l| {
+        let mut lines = self.lines.clone();
+        lines.retain(|l| !matches!(l.kind, Kind::Code | Kind::Name));
+        let words = lines.iter().map(|l| {
             let runs = l.runs.iter();
             let said = runs.filter(|r| r.link.is_none() && !r.marks.contains(&Mark::Code));
             said.map(|r| r.text.as_str()).collect::<String>()
@@ -443,7 +446,7 @@ impl Marked {
                 .iter()
                 .all(|l| l.kind == Kind::Code || l.plain().trim().is_empty())
         };
-        !matches!(kind, Kind::Text | Kind::Small)
+        !matches!(kind, Kind::Text | Kind::Small | Kind::Name)
             && !literal()
             && !(kind == Kind::Code && only_code())
     }
@@ -485,6 +488,10 @@ impl Marked {
             } else {
                 ""
             };
+            if line.kind == Kind::Name && !translates {
+                all.push(format!("**{}**", line.plain()));
+                continue;
+            }
             let text = line.write(marks, !translates, &mut used);
             all.push(match text.as_str() {
                 "" => sign.trim_end().into(),
@@ -551,8 +558,18 @@ impl Marked {
 
     /// Puts back what can be told from the original.
     fn restore(&mut self, original: &Self) {
+        let names = original.lines.iter().filter(|l| l.kind == Kind::Name);
+        for line in &mut self.lines {
+            if let Some(name) = names.clone().find(|n| n.plain() == line.plain().trim()) {
+                line.clone_from(name);
+            }
+        }
         if self.lines.len() == original.lines.len() {
             for (line, old) in self.lines.iter_mut().zip(&original.lines) {
+                if old.kind == Kind::Name {
+                    line.clone_from(old);
+                    continue;
+                }
                 let text = old.plain();
                 let indent = &text[..text.len() - text.trim_start().len()];
                 if !indent.is_empty() && !line.plain().starts_with(char::is_whitespace) {
@@ -777,6 +794,7 @@ pub mod tests {
                 (">:", Kind::Quote),
                 ("small:", Kind::Small),
                 ("code:", Kind::Code),
+                ("name:", Kind::Name),
             ];
             let kind = kinds.iter().find(|(name, _)| line.starts_with(name));
             let mut rest = kind.map_or(line, |(name, _)| &line[name.len()..]);
@@ -828,6 +846,7 @@ pub mod tests {
                 Kind::Quote => ">:",
                 Kind::Small => "small:",
                 Kind::Code => "code:",
+                Kind::Name => "name:",
             };
             let runs = line.runs.iter().map(|r| {
                 let mut names: Vec<&str> = r
@@ -1047,6 +1066,29 @@ pub mod tests {
         ] {
             assert_eq!(without(text), text);
         }
+    }
+
+    #[test]
+    fn names_stay_names() {
+        let talk = "name:Mateo:\n[b hola]\nname:雪:\nqué tal\nbien\nname:Mateo:\nsí";
+        let text = marked(talk);
+        assert_eq!(
+            text.sent(),
+            "Mateo:\n**hola**\n雪:\nqué tal\nbien\nMateo:\nsí"
+        );
+        assert_eq!(
+            text.markdown(),
+            "**Mateo:**\n**hola**\n**雪:**\nqué tal\nbien\n**Mateo:**\nsí"
+        );
+        assert_eq!(text.words(), "hola\nqué tal\nbien\nsí");
+        let all = "name:Mateo:\n[b hi]\nname:雪:\nhow are you\ngood\nname:Mateo:\nyes";
+        // One of them was translated.
+        let answer = "Mateo:\n**hi**\nSnow:\nhow are you\ngood\nMateo:\nyes";
+        back(talk, answer, all);
+        // Two lines became one.
+        let answer = "Mateo:\n**hi**\n雪:\nhow are you, good\nMateo:\nyes";
+        let fewer = "name:Mateo:\n[b hi]\nname:雪:\nhow are you, good\nname:Mateo:\nyes";
+        back(talk, answer, fewer);
     }
 
     #[test]

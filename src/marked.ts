@@ -2,7 +2,7 @@ import { h } from './dom';
 
 type Mark = 'b' | 'u' | 's' | 'i' | 'code';
 export type Run = { text: string; marks?: Mark[]; link?: string };
-export type Line = { kind: 'text' | 'h1' | 'h2' | 'h3' | 'quote' | 'small' | 'code'; runs: Run[] };
+export type Line = { kind: 'text' | 'h1' | 'h2' | 'h3' | 'quote' | 'small' | 'code' | 'name'; runs: Run[] };
 /** Text with the look that its author gave it. */
 export type Marked = Line[];
 

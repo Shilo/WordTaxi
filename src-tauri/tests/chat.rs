@@ -367,7 +367,7 @@ fn reads_what_is_selected() {
     assert_eq!(text, "estuvo brutal\noye @Yuki ¿la repetimos mañana");
     assert_eq!(selected(first).unwrap().text, found.text);
 
-    // Over messages of others: without their names and times, and what they answer.
+    // Of two people: with their names, but not the times and what they answer.
     unsafe {
         let last = b.find(UIA_AutomationIdPropertyId, "chat-messages-1-3");
         let end = pattern.RangeFromChild(&last.unwrap()).unwrap();
@@ -387,8 +387,25 @@ fn reads_what_is_selected() {
     println!("read in {} ms", start.elapsed().as_millis());
     assert_eq!(
         found.text.markdown(),
-        "estuvo brutal\noye @Yuki ¿la *repetimos* **mañana**?\n\
-         trae a https://example.com/x:wave:\n> una cita\n◦ uno\n◦ dos\n草 それはやばいw"
+        "**Mateo:**\nestuvo brutal\noye @Yuki ¿la *repetimos* **mañana**?\n\
+         trae a https://example.com/x:wave:\n> una cita\n◦ uno\n◦ dos\n**Yuki:**\n草 それはやばいw"
+    );
+    // The first name is further up.
+    unsafe {
+        both.MoveEndpointByRange(
+            TextPatternRangeEndpoint_Start,
+            &find("cita"),
+            TextPatternRangeEndpoint_Start,
+        )
+        .unwrap();
+        both.Select().unwrap();
+    }
+    let found = until("two of them", || {
+        selected("chat-messages-1-2").filter(|f| !f.text.plain().contains("oye"))
+    });
+    assert_eq!(
+        found.text.markdown(),
+        "**Mateo:**\n> cita\n◦ uno\n◦ dos\n**Yuki:**\n草 それはやばいw"
     );
 
     // What they typed themselves is no message, even if it is selected.

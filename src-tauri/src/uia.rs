@@ -685,17 +685,19 @@ impl Uia {
         whole.text.part(letters(&before).count(), text)
     }
 
-    /// What is selected of some Discord messages, without the names and times between them.
+    /// What is selected of some Discord messages, without the times and what else is around them.
     fn messages_in(&self, selected: &IUIAutomationTextRange) -> Option<Marked> {
         let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
-        let mut all = Marked::default();
-        let mut now = unsafe {
+        let mut all = Vec::new();
+        let mut length = 0;
+        let first = unsafe {
             let first = selected.Clone().ok()?;
             first.MoveEndpointByRange(end, selected, start).ok()?;
             first.MoveEndpointByUnit(end, TextUnit_Character, 1).ok()?;
             let leaf = first.GetEnclosingElement().ok()?;
-            Some(self.discord_message(&leaf)?.0)
+            self.discord_message(&leaf)?.0
         };
+        let mut now = Some(first.clone());
         while let Some(element) = now {
             let id = unsafe { element.CurrentAutomationId() }.unwrap_or_default();
             // There are other things between the messages, such as a line for a new day.
@@ -704,16 +706,38 @@ impl Uia {
                 if unsafe { range.CompareEndpoints(start, selected, end) }.ok()? >= 0 {
                     break;
                 }
-                let content = self.snapshot(&element).and_then(|e| content_of(e, id));
-                let said = content.and_then(|c| self.selected_of(&c, selected));
-                all.lines.extend(said.into_iter().flat_map(|s| s.lines));
+                let message = self.snapshot(&element)?;
+                let name = person_in(&message, id);
+                let said = content_of(message, id).and_then(|c| self.selected_of(&c, selected));
+                let said = said.unwrap_or_default();
+                length += letters(&said.plain()).count();
+                all.push((name, said));
             }
-            if letters(&all.plain()).count() > LONGEST {
+            if length > LONGEST {
                 break; // too long anyway
             }
             now = unsafe { self.walker.GetNextSiblingElement(&element) }.ok();
         }
-        all.tidy()
+        // A name is only above the first of some messages.
+        if let Some((name @ None, _)) = all.first_mut() {
+            *name = self.person_before(first);
+        }
+        message::conversation(all)
+    }
+
+    /// Who wrote the messages right before this one.
+    fn person_before(&self, message: IUIAutomationElement) -> Option<String> {
+        let mut now = message;
+        for _ in 0..30 {
+            now = unsafe { self.walker.GetPreviousSiblingElement(&now) }.ok()?;
+            let id = unsafe { now.CurrentAutomationId() }.unwrap_or_default();
+            let name = message::discord_message(&id.to_string())
+                .and_then(|id| person_in(&self.snapshot(&now)?, id));
+            if name.is_some() {
+                return name;
+            }
+        }
+        None
     }
 
     /// The part of this message's text that is selected.
@@ -1480,13 +1504,37 @@ impl Style {
 
 /// What the author wrote, in a snapshot of a Discord message.
 fn content_of(message: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
-    fn find(element: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
-        if unsafe { element.CachedAutomationId() }.is_ok_and(|i| i == id) {
-            return Some(element);
-        }
-        children_of(&element).find_map(|child| find(child, id))
+    let id = format!("message-content-{id}");
+    first_in(message, &|e| has_id(e, &id))
+}
+
+/// Who wrote it, in a snapshot of a Discord message, if it says so above the text.
+fn person_in(message: &IUIAutomationElement, id: &str) -> Option<String> {
+    let is_heading = |e: &IUIAutomationElement| {
+        unsafe { e.CachedAriaRole() }.is_ok_and(|role| role == "heading")
+    };
+    let (name, content) = (
+        format!("message-username-{id}"),
+        format!("message-content-{id}"),
+    );
+    let is_any = |e: &_| has_id(e, &name) || has_id(e, &content) || is_heading(e);
+    let above = first_in(message.clone(), &is_any).filter(|e| !has_id(e, &content))?;
+    node_from_cache(&above).person()
+}
+
+fn has_id(element: &IUIAutomationElement, id: &str) -> bool {
+    unsafe { element.CachedAutomationId() }.is_ok_and(|i| i == id)
+}
+
+/// The first one in a snapshot that is like this.
+fn first_in(
+    element: IUIAutomationElement,
+    is: &dyn Fn(&IUIAutomationElement) -> bool,
+) -> Option<IUIAutomationElement> {
+    if is(&element) {
+        return Some(element);
     }
-    find(message, &format!("message-content-{id}"))
+    children_of(&element).find_map(|child| first_in(child, is))
 }
 
 fn children_of(element: &IUIAutomationElement) -> impl Iterator<Item = IUIAutomationElement> {
