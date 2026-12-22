@@ -20,7 +20,7 @@ use crate::{
 };
 use serde::Serialize;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
@@ -1001,7 +1001,7 @@ impl Worker {
         {
             let limit = Duration::from_millis(150);
             selected = clipboard
-                .copied(limit, || press_in(window, Press::CopySelected))
+                .copied(window, limit, || press_in(window, Press::CopySelected))
                 .map(|raw| draft::visible(&raw))
                 .filter(|text| !text.trim().is_empty());
         }
@@ -1360,6 +1360,7 @@ impl Worker {
                 self.watcher.keyboard(wanted);
                 return Err(Blocked::Changed);
             }
+            // This also takes our shortcuts and Escape, which stop it like any other key.
             let quiet = || self.watcher.is_quiet(&held);
             // Letting go of the selection is safe, and necessary, even when they are typing.
             let may = |what| what == Press::Unselect || quiet();
@@ -1381,12 +1382,22 @@ impl Worker {
             }
             _ => true,
         };
-        let type_text = |text: &str| match &*clipboard.borrow() {
-            _ if text.is_empty() => keys::press_keys(Press::Delete),
-            Some(clipboard) => clipboard.is_unchanged() && keys::press_keys(Press::Paste),
-            None => keys::type_text(text),
+        let left = Cell::new(false);
+        let type_text = |text: &str| {
+            // Asking the text box what is selected can take a moment.
+            left.set(unsafe { GetForegroundWindow() } != draft.window);
+            !left.get()
+                && match &*clipboard.borrow() {
+                    _ if text.is_empty() => keys::press_keys(Press::Delete),
+                    Some(clipboard) => clipboard.is_unchanged() && keys::press_keys(Press::Paste),
+                    None => keys::type_text(text),
+                }
         };
-        self.uia.replace(draft, new, in_place, ready, type_text)
+        let result = self.uia.replace(draft, new, in_place, ready, type_text);
+        if left.get() {
+            return Err(Blocked::Changed); // and nothing was typed
+        }
+        result
     }
 
     fn offer(&mut self, why: Blocked, draft: Draft, mine: bool, text: String) {

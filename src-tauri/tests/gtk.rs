@@ -12,10 +12,19 @@ use std::{
     io::Write,
     time::{Duration, Instant},
 };
-use windows::Win32::{
-    Foundation::HWND,
-    System::DataExchange::{CloseClipboard, OpenClipboard},
-    UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_F2},
+use windows::{
+    Win32::{
+        Foundation::{HANDLE, HWND},
+        System::{
+            DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
+        },
+        UI::{
+            Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_F2},
+            WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE},
+        },
+    },
+    core::w,
 };
 use wordtaxi::{
     draft,
@@ -107,6 +116,39 @@ impl Chat {
     }
 }
 
+/// As a program with a window does, so Windows knows who copied.
+fn copy_from_a_window(text: &str) {
+    let units: Vec<u8> = text
+        .encode_utf16()
+        .chain([0])
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    unsafe {
+        let window = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            None,
+            WINDOW_STYLE(0),
+            0,
+            0,
+            0,
+            0,
+            Some(HWND_MESSAGE),
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        until("the clipboard", || OpenClipboard(Some(window)).ok());
+        EmptyClipboard().unwrap();
+        let memory = GlobalAlloc(GMEM_MOVEABLE, units.len()).unwrap();
+        std::ptr::copy_nonoverlapping(units.as_ptr(), GlobalLock(memory).cast(), units.len());
+        let _ = GlobalUnlock(memory);
+        SetClipboardData(13, Some(HANDLE(memory.0))).unwrap();
+        CloseClipboard().unwrap();
+    }
+}
+
 #[test]
 #[ignore = "needs GTK"]
 fn swaps_a_draft_that_windows_cannot_see() {
@@ -154,6 +196,42 @@ fn swaps_a_draft_that_windows_cannot_see() {
         .replace_hidden(&mine, "hola", left, |p| chat.press(p));
     assert_eq!(result, Err(Blocked::Changed));
     assert_eq!(chat.holds(), own);
+
+    // Another program copies in the moment in which GTK should: that isn't the draft, and stays.
+    let foreign = |_: Press| {
+        copy_from_a_window("secret");
+        true
+    };
+    let result = chat.uia.hidden_draft(chat.window, foreign);
+    assert_eq!(result.err(), Some(DraftError::NothingCopied));
+    let left = || arboard::Clipboard::new().unwrap().get_text().unwrap();
+    assert_eq!(left(), "secret");
+    copy(copied);
+
+    // Or right after the paste, before it looks whether that worked.
+    let below = format!("{own}\nhola");
+    let pressed = Cell::new(Vec::new());
+    let result = chat.uia.replace_hidden(
+        &mine,
+        &below,
+        || true,
+        |what| {
+            pressed.set([pressed.take(), vec![what]].concat());
+            chat.press(what);
+            if what == Press::Paste {
+                until("the paste", || (chat.holds() == below).then_some(()));
+                copy_from_a_window("secret");
+            }
+            true
+        },
+    );
+    assert_eq!(
+        (result, pressed.take()),
+        (Err(Blocked::Unsure), vec![Press::CopyAll, Press::Paste])
+    );
+    assert_eq!(left(), "secret");
+    copy(copied);
+    assert_eq!(chat.replace(&mine.with_text(below), own), Ok(()));
 
     // Nothing to change, so it presses no key that would.
     let pressed = Cell::new(Vec::new());

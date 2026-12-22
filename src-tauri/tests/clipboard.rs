@@ -4,7 +4,7 @@
 use std::time::Duration;
 use windows::{
     Win32::{
-        Foundation::HANDLE,
+        Foundation::{HANDLE, HWND},
         System::{
             DataExchange::*,
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
@@ -67,6 +67,7 @@ fn gives_back_what_was_there() {
         SetProcessWindowStation(station).unwrap();
     }
     let limit = Duration::from_millis(300);
+    let app = HWND::default();
     let html = unsafe { RegisterClipboardFormatW(w!("HTML Format")) };
     let picture = [&40u32.to_le_bytes()[..], &[0; 40]].concat();
 
@@ -83,7 +84,7 @@ fn gives_back_what_was_there() {
     let mine = units("my own ✂ text");
     copy(&[(TEXT, &mine), (html, b"<b>mine</b>"), (PICTURE, &picture)]);
     let mut borrowed = Borrowed::new().unwrap();
-    let copied = borrowed.copied(limit, || {
+    let copied = borrowed.copied(app, limit, || {
         copy(&[(TEXT, &units("draft\r\ntwo 😂"))]);
         true
     });
@@ -100,13 +101,13 @@ fn gives_back_what_was_there() {
 
     // Nothing copied, a picture copied, or no key press: no text, and the clipboard comes back.
     let mut borrowed = Borrowed::new().unwrap();
-    assert_eq!(borrowed.copied(limit, || true), None);
-    assert_eq!(borrowed.copied(limit, || false), None);
+    assert_eq!(borrowed.copied(app, limit, || true), None);
+    assert_eq!(borrowed.copied(app, limit, || false), None);
     let only_picture = || {
         copy(&[(PICTURE, &picture)]);
         true
     };
-    assert_eq!(borrowed.copied(limit, only_picture), None);
+    assert_eq!(borrowed.copied(app, limit, only_picture), None);
     drop(borrowed);
     has(TEXT, &mine);
 
@@ -124,7 +125,7 @@ fn gives_back_what_was_there() {
     drop(borrowed);
     has(TEXT, &units("newest"));
     let mut borrowed = Borrowed::new().unwrap();
-    let copied = borrowed.copied(limit, || {
+    let copied = borrowed.copied(app, limit, || {
         copy(&[(TEXT, &units("draft"))]);
         true
     });

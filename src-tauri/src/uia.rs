@@ -483,7 +483,7 @@ impl Uia {
     ) -> std::result::Result<Draft, DraftError> {
         let place = Place::Hidden(focus_of(window));
         let mut clipboard = Borrowed::new().ok_or(DraftError::Clipboard)?;
-        let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
+        let copied = clipboard.copied(window, COPYING, || press(Press::CopyAll));
         let text = draft::visible(&copied.ok_or(DraftError::NothingCopied)?);
         if text.trim().is_empty() {
             return Err(DraftError::Empty);
@@ -577,9 +577,9 @@ impl Uia {
     /// the old text.
     ///
     /// `in_place` says whether the keyboard still goes to the draft's box. It is asked before
-    /// anything is touched, because selecting would pull the focus back, and right before typing. `ready` gets the
-    /// text that `type_text` will, which is nothing if what is selected has to go. What takes time
-    /// belongs there, because nothing is sure any more after a wait.
+    /// anything is touched, because selecting would pull the focus back, and right before typing.
+    /// `ready` gets the text that `type_text` will, which is nothing if what is selected has to go.
+    /// What takes time belongs there, because nothing is sure any more after a wait.
     pub fn replace(
         &self,
         draft: &Draft,
@@ -591,7 +591,7 @@ impl Uia {
         let Place::Seen(element) = &draft.place else {
             return Err(Blocked::Changed);
         };
-        if !self.same_text(draft) || composing(element) {
+        if !self.same_text(draft) || composing(element) || !in_place() {
             return Err(Blocked::Changed);
         }
         if draft::visible(new) == draft.text {
@@ -684,7 +684,7 @@ impl Uia {
             return Err(Blocked::Changed);
         }
         let copy = |clipboard: &mut Borrowed, how: Press| {
-            let copied = clipboard.copied(COPYING, || press(how));
+            let copied = clipboard.copied(draft.window, COPYING, || press(how));
             copied.map(|raw| draft::lines(&raw))
         };
         // This leaves the cursor at the end.
@@ -727,8 +727,10 @@ impl Uia {
             // The app takes the text off the clipboard a moment later. Copying before that would take
             // it away.
             std::thread::sleep(Duration::from_millis(150));
-            // The user went on, and the keys would get in their way.
-            if !in_place() {
+            // The user went on, and the keys would get in their way. Or someone copied something, and
+            // copying again would lose it.
+            if !in_place() || !clipboard.is_ours() {
+                now = None;
                 return true;
             }
             now = copy(&mut clipboard, look).map(|now| draft::visible(&now));

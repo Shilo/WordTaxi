@@ -7,7 +7,7 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::{GlobalFree, HANDLE, HGLOBAL},
+        Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND},
         System::{
             DataExchange::{
                 CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
@@ -69,24 +69,35 @@ impl Borrowed {
         })
     }
 
-    /// The text that the chat app copies when `press` tells it to. None if it copies none in time.
-    pub fn copied(&mut self, limit: Duration, press: impl FnOnce() -> bool) -> Option<String> {
+    /// The text that the app with this window copies when `press` tells it to. None if it copies none
+    /// in time, or if someone else copied something: that is the user's, and stays.
+    pub fn copied(
+        &mut self,
+        window: HWND,
+        limit: Duration,
+        press: impl FnOnce() -> bool,
+    ) -> Option<String> {
         let before = number();
-        if !press() {
+        if !self.is_ours() || !press() {
             return None;
         }
         let start = Instant::now();
         while start.elapsed() < limit {
             // It empties the clipboard first and fills it a moment later.
             if number() != before
-                && let Some(text) = text_there()
+                && let Some(there) = There::new()
             {
-                self.settle();
-                return Some(text);
+                if !is_of(there.owner, window) {
+                    return None;
+                }
+                self.owner = there.owner;
+                self.number = there.number;
+                if there.text.is_some() {
+                    return there.text;
+                }
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        self.settle();
         None
     }
 
@@ -99,9 +110,18 @@ impl Borrowed {
         if !fill(&content, || self.is_ours()) {
             return false;
         }
-        self.settle();
+        let Some(there) = There::new() else {
+            self.number = number();
+            self.owner = 0;
+            return false;
+        };
         // Another program may have been waiting for its turn.
-        text_there().is_some_and(|there| there == text) && self.is_unchanged()
+        if there.text.is_none_or(|t| t != text) {
+            return false;
+        }
+        self.owner = there.owner;
+        self.number = there.number;
+        true
     }
 
     /// Waits until the chat app knows what was put there. False if `goes_on` says no before that, or if
@@ -122,15 +142,10 @@ impl Borrowed {
         number() == self.number
     }
 
-    /// The chat app may still be adding to what it copied, which counts as a change but is no one
-    /// else's. Ours has no owner, and neither has what some other programs put there.
-    fn is_ours(&self) -> bool {
+    /// The same, but the chat app may still be adding to what it copied, which is no one else's. Ours
+    /// has no owner, and neither has what some other programs put there.
+    pub fn is_ours(&self) -> bool {
         self.is_unchanged() || (self.owner != 0 && owner() == self.owner)
-    }
-
-    fn settle(&mut self) {
-        self.owner = owner();
-        self.number = number();
     }
 }
 
@@ -210,12 +225,33 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
     (formats.is_empty() || !kept.is_empty()).then_some(kept)
 }
 
-fn text_there() -> Option<String> {
-    let bytes = Open::new().and_then(|_open| bytes_of(TEXT))?;
-    let (pairs, _) = bytes.as_chunks();
-    let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
-    let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
-    Some(String::from_utf16_lossy(&units))
+/// What is on the clipboard, all from the same moment.
+struct There {
+    owner: u32,
+    number: u32,
+    text: Option<String>,
+}
+
+impl There {
+    fn new() -> Option<Self> {
+        let _open = Open::new()?;
+        let text = bytes_of(TEXT).map(|bytes| {
+            let (pairs, _) = bytes.as_chunks();
+            let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
+            let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
+            String::from_utf16_lossy(&units)
+        });
+        Some(Self {
+            owner: owner(),
+            number: number(),
+            text,
+        })
+    }
+}
+
+/// Whether the program with this window may have copied it. Some programs don't say that they did.
+fn is_of(owner: u32, window: HWND) -> bool {
+    owner == 0 || owner == process_of(window)
 }
 
 /// One kind of content of the open clipboard. The program that copied may only make it now.
