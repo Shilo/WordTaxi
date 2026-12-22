@@ -22,12 +22,13 @@ use windows::{
         },
         UI::{Accessibility::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
-    core::{BSTR, HSTRING, w},
+    core::{BSTR, HSTRING, PCWSTR, w},
 };
 use wordtaxi::{
     clipboard::Borrowed,
     job::Job,
     keys::type_text,
+    presses::Way,
     store::{Files, Settings, chat_key},
     translate::Engine,
     uia::title,
@@ -171,9 +172,16 @@ impl Screen {
         }
     }
 
-    fn write(&self, text: &str) {
+    /// The shortcut for both jobs.
+    fn double_tap(&self) {
+        self.keys(&[VK_CONTROL], 60);
+        std::thread::sleep(Duration::from_millis(100));
+        self.keys(&[VK_CONTROL], 60);
+    }
+
+    /// Like the user would: the app ignores what `keys::type_text` types, because it does that itself.
+    fn letters(&self, text: &str) {
         self.in_front();
-        self.keys(&[VK_CONTROL, VK_A], 20);
         for unit in text.encode_utf16() {
             if unit == u16::from(b'\n') {
                 self.keys(&[VK_SHIFT, VK_RETURN], 10);
@@ -182,6 +190,11 @@ impl Screen {
             press(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE);
             press(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
         }
+    }
+
+    fn write(&self, text: &str) {
+        self.keys(&[VK_CONTROL, VK_A], 20);
+        self.letters(text);
         let expected = format!("\"{}\"", text.replace('\n', "\\n"));
         self.draft_is(text, 5, |d| d == expected);
     }
@@ -230,21 +243,7 @@ impl Screen {
                 .CurrentBoundingRectangle()
                 .ok()
         });
-        point_at(rect);
-        pause(60);
-        for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
-            let input = INPUT {
-                r#type: INPUT_MOUSE,
-                Anonymous: INPUT_0 {
-                    mi: MOUSEINPUT {
-                        dwFlags: flags,
-                        ..Default::default()
-                    },
-                },
-            };
-            unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
-            std::thread::sleep(Duration::from_millis(30));
-        }
+        click(rect);
     }
 
     fn message(&self, id: &str) {
@@ -260,6 +259,35 @@ fn point_at(r: RECT) {
             (r.top + r.bottom) / 2,
         )
     };
+}
+
+fn click(place: RECT) {
+    point_at(place);
+    pause(60);
+    for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT {
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
+        };
+        unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+/// Where the taxi is, once it is there.
+fn taxi() -> RECT {
+    until("the taxi", 5, || unsafe {
+        let window = FindWindowW(w!("WordTaxi taxi"), None).ok()?;
+        let mut place = RECT::default();
+        IsWindowVisible(window).as_bool().then_some(())?;
+        GetWindowRect(window, &mut place).ok()?;
+        Some(place)
+    })
 }
 
 fn press(key: VIRTUAL_KEY, unit: u16, flags: KEYBD_EVENT_FLAGS) {
@@ -328,7 +356,7 @@ fn take_over() {
 }
 
 /// Starts it with the local model, for one program where this chat has a language.
-fn start_app(exe: &str, chat: &str) -> Job {
+fn start_app(exe: &str, chat: &str, change: impl FnOnce(&mut Settings)) -> (Job, u32) {
     let folder = std::path::PathBuf::from(std::env::var_os("WORDTAXI_FOLDER").unwrap());
     let mut settings = Settings {
         engine: Some(Engine::Local),
@@ -336,26 +364,19 @@ fn start_app(exe: &str, chat: &str) -> Job {
         ..Settings::default()
     };
     settings.chats.insert(chat_key(exe, chat), "Spanish".into());
+    change(&mut settings);
     Files::new(folder.clone()).save_settings(&settings).unwrap();
     let here = env!("CARGO_MANIFEST_DIR");
     let app = Command::new(format!("{here}/target/release/wordtaxi.exe"))
         .env("WEBVIEW2_USER_DATA_FOLDER", folder)
         .spawn()
         .unwrap();
-    Job::with(HANDLE(app.as_raw_handle())).unwrap()
+    (Job::with(HANDLE(app.as_raw_handle())).unwrap(), app.id())
 }
 
-#[test]
-#[ignore = "takes over the keyboard and mouse"]
-fn both_shortcuts_work_with_real_keys() {
-    take_over();
-    let mut pointer = POINT::default();
-    let _restore = unsafe {
-        let _ = GetCursorPos(&mut pointer);
-        Restore(pointer, GetForegroundWindow())
-    };
+/// The page with Discord's kind of text box, in front.
+fn open_browser() -> (Screen, Job) {
     let here = env!("CARGO_MANIFEST_DIR");
-    let _app = start_app("msedge", "@Mateo");
     let profile = format!("{here}/target/edge-live");
     let _ = std::fs::remove_dir_all(&profile);
     let url = format!("file:///{here}/../test/chat/index.html").replace('\\', "/");
@@ -368,7 +389,7 @@ fn both_shortcuts_work_with_real_keys() {
         ])
         .spawn()
         .unwrap();
-    let _edge = Job::with(HANDLE(edge.as_raw_handle())).unwrap();
+    let edge = Job::with(HANDLE(edge.as_raw_handle())).unwrap();
 
     unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.unwrap();
     let chat = until("the chat window", 15, || {
@@ -390,35 +411,46 @@ fn both_shortcuts_work_with_real_keys() {
         s.find(UIA_AutomationIdPropertyId, "chat-messages-1-0")
     });
     pause(2500); // the model loads
+    (s, edge)
+}
 
-    let (alt_w, alt_t) = ([VK_MENU, VK_W], [VK_MENU, VK_T]);
-
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn both_shortcuts_work_with_real_keys() {
+    take_over();
+    let mut pointer = POINT::default();
+    let _restore = unsafe {
+        let _ = GetCursorPos(&mut pointer);
+        Restore(pointer, GetForegroundWindow())
+    };
+    let _app = start_app("msedge", "@Mateo", |_| ());
+    let (s, _edge) = open_browser();
     // Read a message. The text box must keep the focus.
     s.message("chat-messages-1-0");
-    s.keys(&alt_w, 60);
+    s.double_tap();
     let start = Instant::now();
     println!(
         "read: {} ({} ms)",
         s.bubble_says("the reading", 12, "From "),
         start.elapsed().as_millis()
     );
-    s.keys(&alt_w, 60);
+    s.double_tap();
     until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
 
-    // Translate a draft, with the keys held a while, and take it back.
+    // Translate a draft, and take it back.
     let mine = "yeah tomorrow works, same time?";
     s.write(mine);
-    s.keys(&alt_t, 700);
+    s.double_tap();
     let theirs = s.draft_is("the translation", 12, |d| {
         !d.contains("tomorrow") && d.len() > 4
     });
     println!("written: {theirs}");
     println!("bubble: {}", s.bubble_says("the bubble", 3, "to undo"));
-    s.keys(&alt_t, 60);
+    s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
     // Change the language with the mouse. The bubble must not end up with the focus.
-    s.keys(&alt_t, 60);
+    s.double_tap();
     s.bubble_says("the bubble", 12, "to undo");
     s.click_in_bubble("Change the language");
     s.click_in_bubble("German");
@@ -427,17 +459,12 @@ fn both_shortcuts_work_with_real_keys() {
     });
     println!("changed: {german}");
     s.in_front();
-    s.keys(&alt_t, 60);
+    s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
     // Keep typing while it translates: nothing is replaced.
-    s.keys(&alt_t, 20);
-    press(VIRTUAL_KEY(0), b'!'.into(), KEYEVENTF_UNICODE);
-    press(
-        VIRTUAL_KEY(0),
-        b'!'.into(),
-        KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
-    );
+    s.double_tap();
+    s.letters("!");
     println!("interrupted: {}", s.bubble_says("the offer", 12, "Copy"));
     s.draft_is("my edited text", 3, |d| d == format!("\"{mine}!\""));
 
@@ -466,7 +493,7 @@ fn both_shortcuts_work_with_real_keys() {
 
     // Leave while it translates: the bubble waits for the way back.
     s.write("where are you now");
-    s.keys(&alt_t, 20);
+    s.double_tap();
     let _ = unsafe { SetForegroundWindow(taskbar) };
     let end = Instant::now() + Duration::from_secs(4);
     until("no bubble elsewhere", 6, || {
@@ -481,19 +508,118 @@ fn both_shortcuts_work_with_real_keys() {
     // Two lines: this isn't Discord's own app, where typing them could send, so they are pasted.
     let mine = r#""hello my friend\nsee you tomorrow""#;
     s.write("hello my friend\nsee you tomorrow");
-    s.keys(&alt_t, 60);
+    s.double_tap();
     let theirs = s.draft_is("both lines translated", 12, |d| {
         d.contains("\\n") && !d.contains("friend") && !d.contains("tomorrow")
     });
     println!("two lines: {theirs}");
-    s.keys(&alt_t, 60);
+    s.double_tap();
     s.draft_is("both of my lines back", 5, |d| d == mine);
     // In Discord they are typed like this, which must not send.
     s.keys(&[VK_CONTROL, VK_A], 20);
     assert!(type_text("hola amigo\nnos vemos"));
     s.draft_is("two lines typed", 5, |d| d == r#""hola amigo\nnos vemos""#);
 
+    // An impatient user may press Ctrl just then.
+    s.keys(&[VK_CONTROL, VK_A], 20);
+    press(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0));
+    assert!(type_text("with Ctrl held"));
+    press(VK_CONTROL, 0, KEYEVENTF_KEYUP);
+    s.draft_is("all of it typed", 5, |d| d == r#""with Ctrl held""#);
+
     // Nothing was ever sent.
+    until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
+}
+
+/// Holding the key, clicking the taxi, and all of it after the settings window was open.
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn a_hold_and_the_taxi_work_too() {
+    take_over();
+    let mut pointer = POINT::default();
+    let _restore = unsafe {
+        let _ = GetCursorPos(&mut pointer);
+        Restore(pointer, GetForegroundWindow())
+    };
+    let (_app, process) = start_app("msedge", "@Mateo", |s| s.read.way = Way::Hold);
+    let (s, _edge) = open_browser();
+
+    // Its page asks Windows for the keys too, and only the last one that asked gets them.
+    let of_app = |class: PCWSTR, name: PCWSTR| {
+        let mut window = HWND::default();
+        loop {
+            window = unsafe { FindWindowExW(None, Some(window), class, name) }.ok()?;
+            if process_of(window) == process {
+                return Some(window);
+            }
+        }
+    };
+    let tray = until("the tray icon", 5, || {
+        of_app(w!("tray_icon_app"), PCWSTR::null())
+    });
+    let on_icon = LPARAM(WM_LBUTTONUP as isize); // what a click on it sends
+    unsafe { PostMessageW(Some(tray), 6002, WPARAM(0), on_icon) }.unwrap();
+    let shown = |w: &HWND| unsafe { IsWindowVisible(*w) }.as_bool();
+    let settings = until("the settings window", 10, || {
+        of_app(PCWSTR::null(), w!("WordTaxi")).filter(shown)
+    });
+    pause(1500);
+    unsafe { PostMessageW(Some(settings), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+    until("the settings window gone", 5, || {
+        let gone = of_app(PCWSTR::null(), w!("WordTaxi")).filter(shown);
+        gone.is_none().then_some(())
+    });
+    let _ = unsafe { SetForegroundWindow(s.chat) };
+    s.in_front();
+    pause(300);
+
+    // A double-tap is only for the user's own text now, wherever the pointer is.
+    let mine = "yeah tomorrow works, same time?";
+    s.write(mine);
+    s.message("chat-messages-1-0");
+    pause(300);
+    s.double_tap();
+    let theirs = s.draft_is("the translation", 12, |d| {
+        !d.contains("tomorrow") && d.len() > 4
+    });
+    println!("written: {theirs}");
+    s.double_tap();
+    s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
+
+    // Hold for the message. Letting go changes nothing.
+    s.keys(&[VK_CONTROL], 900);
+    println!("held: {}", s.bubble_says("the reading", 12, "From "));
+    pause(500);
+    s.bubble_says("the reading, still there", 1, "From ");
+    s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
+
+    // The taxi beside a message.
+    s.message("chat-Sam");
+    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.message("chat-messages-1-0");
+    let start = Instant::now();
+    let place = taxi();
+    println!("taxi after {} ms", start.elapsed().as_millis());
+    click(place);
+    let reading = s.bubble_says("the reading", 12, "From ");
+    println!("taxi on the message: {reading}");
+    s.in_front(); // it must not take the focus
+
+    // And on the text box, once they type.
+    s.message("chat-Sam");
+    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.write("where are you now");
+    let text_box = s.find(UIA_NamePropertyId, "Message @Mateo").unwrap();
+    let text_box = unsafe { text_box.CurrentBoundingRectangle() }.unwrap();
+    let place = until("the taxi on the text box", 5, || {
+        let place = taxi();
+        (place.right == text_box.right && place.top < text_box.top).then_some(place)
+    });
+    click(place);
+    let theirs = s.draft_is("the translation", 12, |d| !d.contains("where"));
+    println!("taxi on the text box: {theirs}");
+    s.bubble_says("the bubble", 3, "to undo");
+    s.in_front();
     until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
 }
 
@@ -511,7 +637,7 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     let mut clipboard = Borrowed::new().expect("a clipboard that can be put back");
     assert!(clipboard.put("what the user had copied"));
 
-    let _app = start_app("python3", "Gajim");
+    let _app = start_app("python3", "Gajim", |_| ());
     let here = env!("CARGO_MANIFEST_DIR");
     let log = std::env::temp_dir().join(format!("wordtaxi-live-{}.log", std::process::id()));
     let gtk = Command::new(std::env::var_os("GTK_PYTHON").expect("GTK_PYTHON"))
@@ -560,16 +686,14 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     let _ = unsafe { SetForegroundWindow(chat) };
     s.in_front();
     pause(3000); // the model loads
-    let (alt_w, alt_t) = ([VK_MENU, VK_W], [VK_MENU, VK_T]);
     let write = |text: &str| {
-        s.in_front();
-        assert!(type_text(text));
+        s.letters(text);
         holds(text, 5, &|t| t.ends_with(&text.replace('\n', "\\n")))
     };
 
     // Translate a draft, and take it back.
     let mine = write("yeah tomorrow works, same time?");
-    s.keys(&alt_t, 300);
+    s.double_tap();
     let theirs = holds("the translation", 12, &|t| {
         !t.contains("tomorrow") && t.len() > 4
     });
@@ -577,20 +701,20 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     s.bubble_says("the bubble", 3, "to undo");
     pause(1000); // our own keys must not make it go away
     s.bubble_says("the bubble, still there", 1, "to undo");
-    s.keys(&alt_t, 60);
+    s.double_tap();
     holds("my own text back", 5, &|t| t == mine);
 
     // Keep typing while it translates: nothing is replaced, and nothing typed gets lost.
     pause(500);
-    s.keys(&alt_t, 20);
-    assert!(type_text("!"));
+    s.double_tap();
+    s.letters("!");
     println!("interrupted: {}", s.bubble_says("the offer", 12, "Copy"));
     let edited = format!("{mine}!");
     holds("my edited text", 3, &|t| t == edited);
 
     // Two lines.
     write("\nsee you there");
-    s.keys(&alt_t, 60);
+    s.double_tap();
     let theirs = holds("two lines translated", 12, &|t| {
         t.contains("\\n") && !t.contains("there") && !t.contains("tomorrow")
     });
@@ -609,7 +733,7 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
         SetCursorPos(point.x, point.y).unwrap();
     }
     pause(200);
-    s.keys(&alt_w, 60);
+    s.double_tap();
     let start = Instant::now();
     println!(
         "read: {} ({} ms)",
