@@ -105,7 +105,7 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
     with_window("home", &folder, |page, files| {
         // There is no key, so the window opens and says so, with the button that fixes it.
         page.named("The API key is missing.");
-        page.named("Change Ctrl");
+        page.named("Change Ctrl for “Read a message”");
         // One press of Ctrl would get in the way of everything, so it asks for other keys.
         page.select("Press once");
         page.named("Press the keys, or Esc to cancel.");

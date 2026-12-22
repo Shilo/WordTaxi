@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { apart, h, icon, keys, type Gesture, type Way } from './dom';
+import { apart, h, icon, keys, ways, type Gesture, type Way } from './dom';
 import { plainText, type Failure } from './text';
 
 type Engine = 'chatgpt' | 'local' | Service;
@@ -63,8 +63,9 @@ let service: Service | null = null;
 let typed: string | null = null;
 /** The ChatGPT account to sign in with. Empty means one that hasn't been used here. */
 let chosen: string | null = null;
-/** The job that is getting new keys, and how they will be used. Nothing changes until they fit. */
-let listening: { job: Job; way: Way } | null = null;
+/** The job that is getting new keys, and how they will be used. Nothing changes until they fit.
+ * `picked` means that the user came here by picking that way, not by pressing the keys. */
+let listening: { job: Job; way: Way; picked: boolean } | null = null;
 /** The user opened the sample chat, to try the shortcuts in this window. */
 let trying = false;
 let installing = false;
@@ -187,7 +188,7 @@ function news(at: string): Content[] {
   if (message?.at !== at) return [];
   const { what, todo, detail, bad, fix } = message;
   return [h('div', { class: 'news' }, icon(bad ? 'alert' : 'tick'),
-    h('div', {}, h('p', {}, what, todo && ` ${todo}`), details(detail)),
+    h('div', {}, h('p', { id: `${at}-news` }, what, todo && ` ${todo}`), details(detail)),
     fix && button('fix-it', fix.text, fix.act))];
 }
 
@@ -404,11 +405,18 @@ function translators() {
   }
   return [
     h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, 'Set up WordTaxi'), h('p', { class: 'soft' }, 'It translates your chats when you double-tap Ctrl.'))),
+      h('div', {}, h('h1', { tabindex: -1 }, 'Set up WordTaxi'), h('p', { class: 'soft' }, summary()))),
     h('section', {}, h('h2', {}, 'Which language do you read?'), languagePicker(), ...news('language')),
     h('section', {}, h('h2', {}, 'Choose a translator'), list),
     h('p', { class: 'soft' }, 'WordTaxi reads a message only when you ask for it. It never sends one for you.'),
   ];
+}
+
+/** What this app does, in one line. */
+function summary() {
+  const { read, write } = view.settings;
+  const how = isSame(read, write) ? `when you ${ways[read.way].toLowerCase()} ${read.keys}` : 'with your own shortcuts';
+  return `It translates your chats ${how}.`;
 }
 
 // ---- Once it is set up ----
@@ -444,7 +452,8 @@ const jobs: Record<Job, { title: string; hint: string }> = {
 const wayNames: [Way, string][] = [['twice', 'Double-tap'], ['hold', 'Hold'], ['once', 'Press once']];
 const usual: Gesture = { way: 'twice', keys: 'Ctrl' };
 const isSame = (a: Gesture, b: Gesture) => a.way === b.way && a.keys === b.keys;
-const prompt = (way: Way) => `Press ${way === 'once' ? 'the keys' : 'a key'}, or Esc to cancel.`;
+const prompt = (way: Way) =>
+  way === 'once' ? 'Press the keys, or Esc to cancel.' : `${ways[way]} Ctrl or Shift, or press other keys. Esc cancels.`;
 
 function shortcut(job: Job) {
   const { way, keys: value } = view.settings[job];
@@ -452,7 +461,8 @@ function shortcut(job: Job) {
   const now = listening?.job === job ? listening : null;
   const taken = view.taken.includes(value);
   const change = h('button', { id: `${job}-keys`, class: 'plain change', disabled: busy !== null,
-    'aria-label': now ? 'Cancel' : `Change ${value}`, onclick: () => (now ? stop() : listenFor(job, way)) },
+    'aria-label': now ? 'Cancel' : `Change ${value} for “${title}”`, 'aria-describedby': !!now && `${job}-news`,
+    onclick: () => (now ? stop() : listenFor(job, way)) },
   ...(now ? ['Cancel'] : [keys(value), icon('pen')]));
   return h('div', { class: taken ? 'shortcut off' : 'shortcut' },
     h('div', { class: 'head' },
@@ -461,7 +471,7 @@ function shortcut(job: Job) {
     h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
       ...wayNames.map(([id, name]) => h('label', {},
         h('input', { id: `${job}-${id}`, type: 'radio', name: job, checked: id === (now?.way ?? way), disabled: busy !== null,
-          onchange: () => setShortcut(job, { way: id, keys: value }) }),
+          onchange: () => setShortcut(job, { way: id, keys: value }, true) }),
         h('span', {}, name)))),
     taken && !now && message?.at !== job && h('div', { class: 'news' }, icon('alert'), h('p', {}, 'Another program uses these keys. Change them.')),
     ...news(job));
@@ -470,40 +480,58 @@ function shortcut(job: Job) {
 /** Codes for keys that can't be used this way. The user is still choosing, so it keeps listening. */
 const refusals = ['shortcut', 'onlyalone', 'typing', 'editing', 'altgr', 'altalone', 'closes', 'winkey', 'f12'];
 
-async function setShortcut(job: Job, gesture: Gesture) {
-  if (listening) stop();
+/** Counts what the user picked, because the app may only refuse it after they picked something else. */
+let picks = 0;
+
+function saveShortcuts(at: string, new_: Partial<Settings>, failed?: (why: Failure) => void) {
+  said = ''; // that was about the old ones
+  return save(at, new_, failed);
+}
+
+async function setShortcut(job: Job, gesture: Gesture, picked = false) {
+  stop(false);
+  const mine = ++picks;
   let code = '';
-  await save(job, { [job]: gesture }, (failure) => { code = failure.code; });
-  if (refusals.includes(code)) listenFor(job, gesture.way, message);
+  await saveShortcuts(job, { [job]: gesture }, (failure) => { code = failure.code; });
+  if (mine !== picks) return;
+  if (refusals.includes(code)) listenFor(job, gesture.way, picked, message);
   else if (code === 'clash') clash(job, gesture);
 }
 
 /** One press can't share its keys, because it would act before the second tap. Offers a way out. */
 function clash(job: Job, wanted: Gesture) {
   const other: Job = job === 'read' ? 'write' : 'read';
-  const single = wanted.way === 'once' ? job : other;
-  const kept = wanted.way === 'once' ? view.settings[other].way : wanted.way;
-  const way: Way = kept === 'hold' ? 'twice' : 'hold';
-  const does = way === 'hold' ? 'Hold them' : 'Double-tap them';
-  message = {
-    at: job, bad: true,
-    what: single === job ? `One press would act before you can ${kept === 'hold' ? 'hold' : 'double-tap'} the keys for “${jobs[other].title}”.`
-      : `“${jobs[other].title}” already acts on one press of these keys.`,
-    fix: {
-      text: single === job ? `${does} instead` : `${does} for “${jobs[other].title}”`,
-      act: () => save(job, { [job]: wanted, [single]: { way, keys: wanted.keys } }),
-    },
-  };
+  const { title } = jobs[other];
+  if (wanted.way === 'once') {
+    const before = ways[view.settings[other].way].toLowerCase();
+    message = {
+      at: job, bad: true, what: `One press would act before you can ${before} the keys for “${title}”.`,
+      fix: { text: 'Pick other keys', act: () => listenFor(job, 'once', true) },
+    };
+  } else {
+    const way: Way = wanted.way === 'hold' ? 'twice' : 'hold';
+    const act = () => {
+      focusLater('fix-it', `${job}-keys`);
+      void saveShortcuts(job, { [job]: wanted, [other]: { way, keys: wanted.keys } });
+    };
+    message = {
+      at: job, bad: true, what: `“${title}” already acts on one press of these keys.`,
+      fix: { text: `${ways[way]} them for “${title}”`, act },
+    };
+  }
   draw();
 }
 
 function underShortcuts() {
   const { read, write } = view.settings;
-  const reset = () => save('shortcuts', { read: usual, write: usual });
+  const reset = () => {
+    focusLater('reset', 'try');
+    void saveShortcuts('shortcuts', { read: usual, write: usual });
+  };
   return h('div', { class: 'under' },
     isSame(read, write) && h('p', { class: 'soft' }, 'Same for both: it reads if you last moved the mouse, and translates if you last typed.'),
     h('div', { class: 'line' },
-      link('try', trying ? 'Close the sample chat' : 'Try it here', () => { trying = !trying; draw(); }),
+      link('try', trying ? 'Close the sample chat' : 'Try it here', () => { trying = !trying; said = ''; draw(); }),
       !(isSame(read, usual) && isSame(write, usual)) && link('reset', 'Reset', reset)),
     ...news('shortcuts'));
 }
@@ -531,16 +559,17 @@ function tried({ read, write, typed }: { read: boolean; write: boolean; typed: b
   if (reads && !pointed) said = 'That works. Now point at the message first.';
   else if (reads) said = 'That reads the message: “want to play at 8?”';
   else if (!written.trim()) said = 'That works. Now type something first.';
+  else if (!reply.includes(written)) said = 'That works. In a chat, it swaps your words for their translation.';
   else {
     const back = written === reply[1];
     said = back ? 'That puts your own words back.' : 'That translates what you typed.';
-    if (back || written === reply[0]) box.value = written = reply[back ? 0 : 1];
+    box.value = written = reply[back ? 0 : 1];
   }
   document.getElementById('said')!.textContent = said;
 }
 
-/** Whether the app was asked to tell about shortcuts in this window. */
-let told = false;
+/** Whether the app was asked to tell about shortcuts in this window. It may still do so after F5. */
+let told: boolean | null = null;
 function tellTrying() {
   const now = trying && !listening && !choosing;
   if (now !== told) void invoke('try_shortcuts', { on: now });
@@ -555,37 +584,53 @@ const later = () => setTimeout(() => {
   if (stale) void refresh();
 }, 200);
 
-let stop = () => {};
+/** Ends that. `back` moves the focus to where the user came from. */
+let stop: (back?: boolean) => void = () => {};
+/** The longest time between two taps, and the shortest hold, in milliseconds. Like in `presses.rs`. */
+const GAP = 500;
 /** Waits for new keys. `why` says what was wrong with the last ones. */
-function listenFor(job: Job, way: Way, why: typeof message = null) {
-  stop();
-  listening = { job, way };
+function listenFor(job: Job, way: Way, picked = false, why: typeof message = null) {
+  stop(false);
+  picks++;
+  listening = { job, way, picked };
   message = why;
   draw();
   document.getElementById(`${job}-keys`)?.focus();
-  /** Ctrl, Shift, Alt or the Windows key, as long as nothing else is pressed with it. */
+  /** Ctrl, Shift, Alt or the Windows key, as long as nothing else is pressed with it. It only counts
+   * when it is used as it will be, because one tap of Ctrl also silences many screen readers. */
   let alone = '';
-  const done = (keys: string) => void setShortcut(job, { way, keys });
+  let tapped = { key: '', at: 0 };
+  let hold: ReturnType<typeof setTimeout> | undefined;
+  const done = (keys: string) => void setShortcut(job, { way, keys }, picked);
   const heard = (e: KeyboardEvent) => {
     const modifier = modifiers[e.key];
+    if (!e.repeat) clearTimeout(hold);
     if (modifier) {
-      if (!e.repeat) alone = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length > 1 ? '' : modifier;
-      return e.preventDefault();
+      e.preventDefault();
+      if (e.repeat) return;
+      alone = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length > 1 ? '' : modifier;
+      if (alone && way === 'hold') hold = setTimeout(() => done(modifier), GAP);
+      return;
     }
-    alone = '';
+    alone = tapped.key = '';
     const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Win'].filter(Boolean);
     // To move on, or to press Cancel.
     if (e.key === 'Tab' || (!parts.length && ['Enter', ' '].includes(e.key))) return;
     e.preventDefault();
-    if (e.key === 'Escape') return stop();
+    if (e.key === 'Escape' || (!parts.length && e.key.startsWith('Arrow'))) return stop();
     // The letter on the key, as Windows counts it. `code` is only its place on a US keyboard.
     const letter = /^[A-Z0-9]$/.exec(String.fromCharCode(e.keyCode))?.[0] ?? (/^F\d+$/.test(e.code) ? e.code : '?');
     done([...parts, letter].join('+'));
   };
   const letGo = (e: KeyboardEvent) => {
-    if (alone && modifiers[e.key] === alone) done(alone);
+    clearTimeout(hold);
+    if (!alone || modifiers[e.key] !== alone || way === 'hold') return;
+    const now = performance.now();
+    if (way === 'once' || (tapped.key === alone && now - tapped.at <= GAP)) done(alone);
+    else tapped = { key: alone, at: now };
   };
   const quit = () => {
+    clearTimeout(hold);
     removeEventListener('keydown', heard, true);
     removeEventListener('keyup', letGo, true);
     removeEventListener('blur', left);
@@ -596,12 +641,14 @@ function listenFor(job: Job, way: Way, why: typeof message = null) {
   const left = () => {
     if (drawing) return;
     quit();
+    message = null;
     later();
   };
-  stop = () => {
+  stop = (back = true) => {
     quit();
     message = null;
     draw();
+    if (back) document.getElementById(`${job}-${picked ? view.settings[job].way : 'keys'}`)?.focus();
     if (stale) void refresh();
   };
   addEventListener('keydown', heard, true);
@@ -646,6 +693,8 @@ function home() {
   const about = engine === 'local' ? 'Free and private' : [engine === 'chatgpt' ? view.account : 'API key', model].filter(Boolean).join(', ');
   const mode = (both: boolean, text: string) => h('label', {},
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
+  const showTaxi = h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null,
+    onchange: () => save('taxi', { taxi: showTaxi.checked }) });
   const row = (name: string, ...content: Content[]) => h('div', { class: 'row' }, h('h2', {}, name), h('div', {}, ...content));
   const status = problem ? "Can't translate right now"
     : !works.length ? 'Add an app below to start'
@@ -672,10 +721,8 @@ function home() {
         ...news('mode')),
       row('Works in', apps()),
       row('Taxi',
-        h('div', { class: 'modes' }, h('label', {},
-          h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null, onchange: () => save('taxi', { taxi: !view.settings.taxi }) }),
-          'Show a taxi beside what would be translated')),
-        h('p', { class: 'soft' }, 'Click it to translate, if you forget the keys. Outside Discord, it shows only beside your own text.'),
+        h('div', { class: 'modes' }, h('label', {}, showTaxi, 'Show a taxi beside what would be translated')),
+        h('p', { class: 'soft' }, 'Click it to translate, if you forget the keys. Beside messages, it shows only in Discord. In apps that hide their text, like Gajim, it never shows.'),
         ...news('taxi'))),
   ];
 }
@@ -703,7 +750,7 @@ function draw() {
   else if (kept) document.getElementById(kept)?.focus();
   waiting = !moved && document.activeElement?.id !== kept ? kept : '';
   const words = busy?.text || (listening ? `${message ? `${message.what} ${message.todo ?? ''} ` : ''}${prompt(listening.way)}`
-    : message ? `${message.what} ${message.todo ?? ''}` : installing ? 'Downloading. You can close this window.' : '');
+    : message ? `${message.what} ${message.todo ?? ''}${message.fix ? `Button: ${message.fix.text}.` : ''}` : installing ? 'Downloading. You can close this window.' : '');
   if (spoken.textContent !== words) spoken.textContent = words;
   tellTrying();
 }

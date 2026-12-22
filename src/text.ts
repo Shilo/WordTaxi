@@ -47,7 +47,7 @@ const failures: Record<string, string> = {
   disk: "Couldn't set up the model.",
   // Settings
   shortcut: 'Use a letter or a number with Ctrl or Alt, or an F key.',
-  onlyalone: 'This key alone is a part of other shortcuts. Press another one with it, like Ctrl and E.',
+  onlyalone: 'This key alone is a part of other shortcuts. Take an F key, or a letter with Ctrl or Alt.',
   typing: 'This key is for typing. Press Ctrl or Alt with it, or take an F key.',
   editing: 'You need these keys for copying and editing. Pick others.',
   altgr: 'Ctrl with Alt types special letters on many keyboards. Pick others.',

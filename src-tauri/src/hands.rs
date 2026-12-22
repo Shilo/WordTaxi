@@ -11,7 +11,9 @@ pub struct Hands {
     typed: bool,
     /// Where the pointer was when they typed.
     at: POINT,
-    /// The time of the last input of any kind, and where the pointer was then.
+    /// They pressed a key or clicked.
+    touched: bool,
+    /// The time of the last input that is known, and where the pointer was then.
     last: (u32, POINT),
 }
 
@@ -31,25 +33,56 @@ impl Hands {
         self.typed = false;
     }
 
-    /// The last input wasn't the mouse, or it doesn't count.
-    pub fn settle(&mut self, input: u32, pointer: POINT) {
+    /// They pressed a key that isn't one of ours.
+    pub fn key(&mut self, writes: bool, pointer: POINT) {
+        self.touched = true;
+        if writes {
+            self.write(pointer);
+        }
+    }
+
+    /// They clicked or turned the wheel, and that was the last input.
+    pub fn clicked(&mut self, input: u32, pointer: POINT) {
+        self.touched = true;
+        self.typed = false;
+        self.skip(input, pointer);
+    }
+
+    /// Nothing until now is a key to guess.
+    pub fn skip(&mut self, input: u32, pointer: POINT) {
         self.last = (input, pointer);
     }
 
-    /// To call every now and then. `all_keys` is whether every key comes to `write` or `settle`, so
-    /// that any other input is the mouse.
-    pub fn look(&mut self, input: u32, pointer: POINT, all_keys: bool) {
-        let (before, was) = std::mem::replace(&mut self.last, (input, pointer));
+    /// Forgets what they pressed until now, but not what they did last.
+    pub fn settle(&mut self, input: u32, pointer: POINT) {
+        self.touched = false;
+        self.skip(input, pointer);
+    }
+
+    /// Whether they pressed a key or clicked since the last call.
+    pub fn touched(&mut self) -> bool {
+        std::mem::take(&mut self.touched)
+    }
+
+    /// To call every now and then.
+    pub fn look(&mut self, pointer: POINT) {
         let far = |a: i32, b: i32| (a - b).abs() >= NUDGE;
-        if self.typed && (far(pointer.x, self.at.x) || far(pointer.y, self.at.y)) {
+        if far(pointer.x, self.at.x) || far(pointer.y, self.at.y) {
             self.typed = false;
-        } else if input != before && pointer == was {
-            if all_keys {
-                self.typed = false; // a click or a turn of the wheel
-            } else {
-                self.write(pointer); // more likely a key
+        }
+    }
+
+    /// The same if Windows tells only about clicks. Any other input that leaves the pointer where it
+    /// was is a key then: one of `ours`, or one that they typed.
+    pub fn guess(&mut self, input: u32, pointer: POINT, ours: bool) {
+        let (before, was) = self.last;
+        if input.wrapping_sub(before).cast_signed() > 0 {
+            self.skip(input, pointer);
+            if pointer == was && !ours {
+                self.key(true, pointer);
             }
         }
+        self.look(pointer);
     }
 }
 
@@ -61,55 +94,51 @@ mod tests {
         POINT { x, y: 50 }
     }
 
-    fn typed_at(x: i32) -> Hands {
-        let mut hands = Hands::default();
-        hands.settle(1000, p(x));
-        hands.write(p(x));
-        hands
-    }
-
     #[test]
     fn it_is_the_mouse_once_that_moves() {
-        let mut hands = typed_at(100);
-        assert!(hands.typed());
-        hands.look(1100, p(103), true);
+        let mut hands = Hands::default();
+        hands.key(true, p(100));
+        hands.look(p(105));
         assert!(hands.typed(), "only bumped");
-        hands.look(1200, p(105), true);
-        assert!(hands.typed());
-        hands.look(1300, p(106), true);
+        hands.look(p(106));
         assert!(!hands.typed());
-        hands.look(1400, p(100), true);
+        hands.look(p(100));
         assert!(!hands.typed(), "back at the same spot, but it did move");
         hands.write(p(100));
         assert!(hands.typed());
-    }
-
-    #[test]
-    fn it_is_the_mouse_after_a_turn_of_the_wheel() {
-        let mut hands = typed_at(100);
-        hands.look(1000, p(100), true);
-        assert!(hands.typed(), "nothing happened");
-        hands.look(1500, p(100), true);
+        hands.clicked(1000, p(100));
         assert!(!hands.typed());
     }
 
     #[test]
-    fn a_key_that_does_not_write_changes_nothing() {
-        let mut hands = typed_at(100);
-        hands.settle(1500, p(100));
-        hands.look(1500, p(100), true);
-        assert!(hands.typed());
+    fn a_key_that_does_not_write_only_touches() {
+        let mut hands = Hands::default();
+        hands.key(false, p(100));
+        assert!(!hands.typed());
+        assert!(hands.touched() && !hands.touched());
+        hands.clicked(1000, p(100));
+        hands.settle(1100, p(100));
+        assert!(!hands.touched(), "that was before");
     }
 
     #[test]
     fn it_can_tell_without_watching_the_keys() {
         let mut hands = Hands::default();
         hands.settle(1000, p(100));
-        hands.look(1500, p(100), false);
+        hands.guess(1000, p(100), false);
+        hands.guess(1100, p(100), true);
+        hands.guess(1100, p(100), false);
+        assert!(!hands.typed() && !hands.touched(), "nothing, or our own");
+        hands.guess(1500, p(100), false);
+        assert!(hands.typed() && hands.touched());
+        hands.guess(1600, p(200), false);
+        assert!(!hands.typed() && !hands.touched());
+        hands.guess(1700, p(200), false);
         assert!(hands.typed());
-        hands.look(1600, p(200), false);
+        // The click is heard of before this input, which came earlier.
+        hands.clicked(1900, p(200));
+        hands.guess(1800, p(200), false);
+        hands.guess(1900, p(200), false);
         assert!(!hands.typed());
-        hands.look(1700, p(200), false);
-        assert!(hands.typed());
     }
 }

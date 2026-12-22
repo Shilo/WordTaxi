@@ -1,6 +1,6 @@
 # Shortcuts: replace Alt+W and Alt+T with a double-tap of Ctrl
 
-Proposal, 22 December 2026, changed after a review the same day. Not built. Try it in [shortcuts-mockup.html](shortcuts-mockup.html).
+Proposal of 22 December 2026, changed after a review and then built the same day. The mock-up that came first: [shortcuts-mockup.html](shortcuts-mockup.html).
 
 ## Recommendation
 
@@ -95,19 +95,17 @@ One wrong guess is left: you typed last, a new message slides under a resting po
 | Mouse side button | Not on every mouse, and a popular push-to-talk button |
 | Ctrl+Shift+T, as in [QuickTranslate](https://github.com/sleax-dev/quicktranslate) | Three keys, and it reopens a tab in browsers |
 
-## Building it
+## How it was built
 
-1. The three ways, the rules, the settings, and the taxi on your own text.
-2. The taxi on messages.
+- **Detecting:** `src-tauri/src/presses.rs`. It goes by the time in each message, because the desktop thread can wait 1 to 2 seconds for a chat app. Tauri's window library also [registers for raw input](https://docs.rs/crate/tao/0.38.0/source/src/platform_impl/windows/raw_input.rs), and Windows gives it to [the last window in a program](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerrawinputdevices) that asks, so WordTaxi asks later, each time a chat app comes to the front.
+- **Mouse or keyboard last:** `src-tauri/src/hands.rs`. A turn of the wheel counts as the mouse. A mouse that moves less than 6 pixels doesn't.
+- **Its own key presses** carry a mark, and only those are ignored, so key remappers and remote desktops still work.
+- **A hold** starts after 0.5 s and types only after the key is up, however long that takes.
 
-Notes from the review:
+Two things differ from the proposal:
 
-- Tauri's window library already [registers for raw input](https://docs.rs/crate/tao/0.38.0/source/src/platform_impl/windows/raw_input.rs), and Windows allows [one window per device class in a program](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerrawinputdevices): the last to ask. So register after Tauri starts, with a hidden window on the desktop thread, and test it with the settings window opened and closed.
-- That thread can wait 1 to 2 seconds for a chat app. Measure taps by the time in the message, not by when it is handled, and drop taps made while typing a translation.
-- Act when the second tap is let go. For a hold, start after 0.5 s and type only after the key is up. Today WordTaxi gives up after 2 s of waiting for that, which is too soon for a hold.
-- Keep waiting until all keys are up before typing.
-- Mark WordTaxi's own key presses and ignore only those, so key remappers and remote desktops still work.
-- `desktop.rs`, `uia.rs` and `keys.rs` are also being changed for Gajim. Start after that is merged.
+- **If there is nothing to do, it does the other job:** no message under the pointer, or an empty text box. That also solves most of the wrong guess above, because the box is empty once you have sent your reply.
+- **The taxi on messages** came in the same step, only for Discord. In other apps it only sits on your own text.
 
 ## Checked and not checked
 
@@ -115,4 +113,4 @@ Notes from the review:
 - Discord's [own list](https://discord.com/blog/how-to-use-keyboard-shortcuts-on-discord-create-custom-keybinds) has no double-tap. Its two help pages couldn't be opened.
 - The review came from another Claude Opus 5.6 thread that is adding Gajim. Its two claims about raw input were checked again: both are right.
 - No study was found that compares double-taps with key combinations. The case for it rests on the points above.
-- The mock-up's rules were tested with simulated keys: read, translate, put back, mid-reply, impatient taps, Ctrl+C then Ctrl+V, zooming with the wheel, a long press. Not tested: the same in Discord, or with an antivirus.
+- The rules were tested with simulated keys, first in the mock-up and then in the app's own tests. Not tested: Discord's own app, or an antivirus.

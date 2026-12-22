@@ -255,6 +255,8 @@ struct Worker {
     presses: Option<Presses>,
     watcher: Watcher,
     hands: Hands,
+    /// The window in which they did what `hands` knows.
+    hands_in: HWND,
     /// Input until this time was the user doing a shortcut.
     own: u32,
     trying: bool,
@@ -275,9 +277,10 @@ struct Worker {
     above: bool,
     /// What the page needs for the bubble, before the screen's scale.
     size: (f64, f64),
+    /// Whether the bubble says how to undo.
+    undoable: bool,
+    looked: Instant,
     checked: Instant,
-    /// The last input, and where the pointer was then. See `touched`.
-    input: (u32, POINT),
 }
 
 impl Worker {
@@ -311,6 +314,7 @@ impl Worker {
             presses: None,
             watcher: Watcher::new().map_err(|e| e.to_string())?,
             hands: Hands::default(),
+            hands_in: HWND::default(),
             own: 0,
             trying: false,
             later: None,
@@ -326,8 +330,9 @@ impl Worker {
             anchor: RECT::default(),
             above: false,
             size: (0.0, 0.0),
+            undoable: true,
+            looked: Instant::now(),
             checked: Instant::now(),
-            input: Default::default(),
         })
     }
 
@@ -335,6 +340,10 @@ impl Worker {
         self.look_at_front();
         loop {
             unsafe { MsgWaitForMultipleObjects(None, false, self.patience(), QS_ALLINPUT) };
+            // Before the messages, so that by then it is known whether this was a click.
+            let pointer = pointer();
+            let input = keys::last_input();
+            let mut moved = false;
             let mut message = MSG::default();
             while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
                 match message.message {
@@ -343,8 +352,9 @@ impl Worker {
                     WM_INPUT => {
                         let input = presses::input(message.lParam);
                         unsafe { DispatchMessageW(&message) }; // Windows frees it there
-                        if let Some(input) = input {
-                            self.heard(input, message.time);
+                        match input {
+                            Some(input) => self.heard(input, message.time),
+                            None => moved = true,
                         }
                     }
                     FRONT => self.look_at_front(),
@@ -357,18 +367,25 @@ impl Worker {
             }
             if let Some(presses) = &mut self.presses {
                 let asked = presses.look(now(), keys::is_down);
-                self.watcher.mouse(presses.in_progress(now()));
+                self.look_at_hands(input, pointer);
                 if let Some(asked) = asked {
                     self.start(asked);
                 }
             }
-            if self.presses.is_some() {
-                self.look_at_front(); // now and then, in case Windows didn't tell
-                self.look_at_hands();
+            let pause = if self.later.is_some() { 15 } else { 50 };
+            if self.looked.elapsed() >= Duration::from_millis(pause) {
+                self.looked = Instant::now();
+                if self.presses.is_some() {
+                    self.look_at_front(); // in case Windows didn't tell
+                }
+                self.go_on();
+                self.watch();
+                self.guide();
             }
-            self.go_on();
-            self.watch();
-            self.guide();
+            if moved {
+                // A mouse can move thousands of times in a second.
+                std::thread::sleep(Duration::from_millis(10));
+            }
         }
     }
 
@@ -392,57 +409,83 @@ impl Worker {
         };
         keys::keep_menu_closed();
         self.own = time.wrapping_add(400); // until the keys are let go
-        if let Some(asked) = presses.shortcut(reads, time) {
+        let asked = presses.shortcut(reads, time);
+        self.settle();
+        if let Some(asked) = asked {
             self.start(asked);
         }
     }
 
     /// A key or a click, while they are watched.
     fn heard(&mut self, input: Input, time: u32) {
+        let pointer = pointer();
+        let ours = match input {
+            Input::Clicked => self.shown.is_some() && inside(self.bubble(), pointer, 0),
+            Input::Key { .. } => self.is_own(time),
+        };
         let Some(presses) = &mut self.presses else {
             return;
         };
-        let asked = match input {
+        let mut asked = None;
+        match input {
             Input::Clicked => {
                 presses.clicked();
-                None
+                if ours {
+                    self.hands.skip(keys::last_input(), pointer);
+                } else {
+                    self.hands.clicked(keys::last_input(), pointer);
+                }
             }
             Input::Key { key, down } => {
-                let asked = presses.key(key, down, time);
-                self.hands.settle(keys::last_input(), pointer());
-                if presses.is_mine(key) {
-                    self.own = time.wrapping_add(30); // Windows notes the same key a little later
-                } else if down && presses.writes(key) {
-                    self.hands.write(pointer());
+                let new = down && !presses.is_held(key);
+                asked = presses.key(key, down, time);
+                if new && !ours && !keys::MODIFIERS.contains(&key) {
+                    self.hands.key(presses.writes(key), pointer);
                 }
-                asked
             }
-        };
-        self.watcher.mouse(presses.in_progress(now()));
+        }
+        if presses.was_mistaken() && !ours {
+            self.take_back();
+        }
         if let Some(asked) = asked {
             self.start(asked);
         }
     }
 
-    /// Whether the input at this time was one of the shortcuts.
+    /// They held the key for something else after all, like Ctrl+C or a zoom with the wheel.
+    fn take_back(&mut self) {
+        self.waiting = None;
+        self.later = None;
+        if !matches!(
+            self.shown,
+            Some(Shown::Written(_) | Shown::Offer { .. }) | None
+        ) {
+            self.hide();
+        }
+    }
+
+    /// Whether the input at this time was one of the shortcuts that Windows knows.
     fn is_own(&self, input: u32) -> bool {
         self.own.wrapping_sub(input) <= 1000
     }
 
-    fn look_at_hands(&mut self) {
-        let (input, pointer) = (keys::last_input(), pointer());
-        let holds = |p: &Presses| p.wait(now()).is_some();
-        if self.is_own(input) || self.presses.as_ref().is_some_and(holds) || keys::is_holding() {
-            self.hands.settle(input, pointer);
-        } else {
-            let all_keys = self.watcher.has_keyboard();
-            self.hands.look(input, pointer, all_keys);
+    /// `input` is the last one, and `pointer` was there before it.
+    fn look_at_hands(&mut self, input: u32, pointer: POINT) {
+        if self.watcher.has_keyboard() {
+            return self.hands.look(pointer); // it hears the keys and the clicks
         }
+        let holds = |p: &Presses| p.wait(now()).is_some();
+        let ours = self.is_own(input)
+            || self.presses.as_ref().is_some_and(holds)
+            // Alt or Ctrl alone may be the start of our own shortcut.
+            || keys::is_holding();
+        self.hands.guess(input, pointer, ours);
     }
 
     /// The user did a shortcut, or both if they are the same.
     fn start(&mut self, asked: Asked) {
         self.look_at_front();
+        self.hands.look(pointer());
         if self.front.is_none() {
             if self.trying && self.presses.is_some() {
                 let tried = Tried {
@@ -585,6 +628,7 @@ impl Worker {
             }
             Event::Try(on) => {
                 self.trying = on;
+                self.hands_in = HWND::default();
                 self.release();
                 self.look_at_front();
             }
@@ -606,6 +650,7 @@ impl Worker {
         if self.trying && process == std::process::id() {
             self.take_shortcuts();
             self.front = None;
+            self.hands_are_in(window);
             return;
         }
         let exe = exe_of(process);
@@ -618,14 +663,23 @@ impl Worker {
         self.front = Some(Front { window, exe });
         if new {
             self.park();
-            self.hands = Hands::default();
-            self.hands.settle(keys::last_input(), pointer());
+            self.hands_are_in(window);
+            self.settle();
             self.uia.wake(window);
             if let Some(Shown::Offer { draft, .. }) = &self.shown
                 && draft.window == window
             {
                 self.place();
             }
+        }
+    }
+
+    /// What they did last in another window doesn't count in this one. It does if they come back.
+    fn hands_are_in(&mut self, window: HWND) {
+        if self.hands_in != window {
+            self.hands_in = window;
+            self.hands = Hands::default();
+            self.settle();
         }
     }
 
@@ -666,9 +720,10 @@ impl Worker {
                 held.push(s);
             }
         }
-        let presses = Presses::new(read, write, keys::holding(), now());
-        self.watcher.keyboard(presses.must_watch());
-        self.presses = Some(presses);
+        self.watcher
+            .keyboard(read.is_watched() || write.is_watched());
+        self.watcher.mouse(true);
+        self.presses = Some(Presses::new(read, write, keys::holding(), now()));
     }
 
     fn release(&mut self) {
@@ -786,7 +841,7 @@ impl Worker {
     }
 
     fn show_reading(&mut self, found: Found, chat: &str, translation: Translation) {
-        if self.uia.moved(&found) || (found.element.is_none() && self.touched()) {
+        if self.uia.moved(&found) || (found.element.is_none() && self.hands.touched()) {
             return self.hide(); // scrolled away: a bubble would point at another message
         }
         let to = self.app.settings().my_language.clone();
@@ -1064,6 +1119,7 @@ impl Worker {
     fn show(&mut self, shown: Shown, bubble: Bubble) {
         self.number += 1;
         self.shown = Some(shown);
+        self.undoable = true;
         let _ = self.handle.emit_to(
             "bubble",
             "bubble",
@@ -1143,16 +1199,17 @@ impl Worker {
         {
             self.undo = None;
         }
-        let touched = self.touched();
+        // An app that doesn't show Windows its text gives no other sign that something changed.
         let over = match &self.shown {
             Some(Shown::Read(found)) => {
                 self.pointer_left(found.rect)
                     || self.uia.moved(found)
-                    || (found.element.is_none() && touched)
+                    || (found.element.is_none() && self.hands.touched())
             }
             // Sent, edited or another chat: there is nothing left to put back.
             Some(Shown::Written(write) | Shown::Ask(write)) => {
-                !self.uia.same_text(&write.draft) || (write.draft.is_hidden() && touched)
+                !self.uia.same_text(&write.draft)
+                    || (write.draft.is_hidden() && self.hands.touched())
             }
             Some(Shown::Note(end)) => end.is_some_and(|e| Instant::now() > e),
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
@@ -1165,33 +1222,40 @@ impl Worker {
         } else if visible && self.shown_draft().is_some_and(moved) {
             self.place();
         }
+        if matches!(self.shown, Some(Shown::Written(_))) {
+            self.tell_undoable();
+        }
+    }
+
+    /// With one shortcut for both, it is about a message once the mouse has moved to one. The bubble
+    /// must not promise to undo then.
+    fn tell_undoable(&mut self) {
+        let settings = self.app.settings();
+        let now = settings.read != settings.write
+            || self.hands.typed()
+            || inside(self.bubble(), pointer(), 0);
+        if self.undoable != now {
+            self.undoable = now;
+            let _ = self.handle.emit_to("bubble", "undoable", now);
+        }
     }
 
     /// Forgets what the user did until now.
     fn settle(&mut self) {
-        self.input = (keys::last_input(), pointer());
-        self.hands.settle(self.input.0, self.input.1);
+        let pointer = pointer();
+        self.hands.settle(keys::last_input(), pointer);
     }
 
-    /// Whether the user pressed a key, clicked or scrolled outside the bubble since the last look.
-    /// The only sign that something changed in an app that doesn't show Windows its text. It learns
-    /// that there was input, not which.
-    fn touched(&mut self) -> bool {
-        let (before, was) = self.input;
-        self.input = (keys::last_input(), pointer());
-        let (now, pointer) = self.input;
+    /// Where the bubble is while it shows.
+    fn bubble(&self) -> RECT {
         let mut bubble = RECT::default();
         let _ = unsafe { GetWindowRect(self.window, &mut bubble) };
-        let still = was == pointer;
-        // Alt or Ctrl alone may be the start of our own shortcut.
-        let own = self.is_own(now) || keys::is_holding();
-        now != before && still && !inside(bubble, pointer, 0) && !own
+        bubble
     }
 
     fn pointer_left(&self, message: RECT) -> bool {
-        let (pointer, mut bubble) = (pointer(), RECT::default());
-        let known = unsafe { GetWindowRect(self.window, &mut bubble) };
-        known.is_ok() && !inside(message, pointer, 16) && !inside(bubble, pointer, 16)
+        let pointer = pointer();
+        !inside(message, pointer, 16) && !inside(self.bubble(), pointer, 16)
     }
 
     // ---- The taxi ----
@@ -1255,7 +1319,9 @@ impl Worker {
 
     /// The same choice as in `act`, without reading what a message says.
     fn next_target(&self, window: HWND, pointer: POINT) -> Option<Target> {
-        let draft = || self.uia.draft(window).ok().map(Target::Draft);
+        // Only where it is matters here, not what it says.
+        let place = |d: Draft| Target::Draft(d.with_text(String::new()));
+        let draft = || self.uia.draft(window).ok().map(place);
         let message = || {
             let words = is_over(window, pointer).then(|| self.uia.words_at(pointer))?;
             Some(Target::Message(words?, pointer))
