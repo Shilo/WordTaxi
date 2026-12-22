@@ -326,6 +326,7 @@ fn open_page(page: &str, handle: AppHandle) -> Result<(), Failure> {
         "deepseek" => "https://platform.deepseek.com/api_keys",
         "claude" => "https://platform.claude.com/settings/keys",
         "opencode" => "https://opencode.ai/console",
+        "terms" => "https://github.com/Shilo/Shilo/blob/main/TERMS.md",
         _ => return Err(Failure::new("other")),
     };
     handle

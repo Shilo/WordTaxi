@@ -65,6 +65,14 @@ test('looking at another translator changes nothing', async () => {
   expect(asked.map(([name]) => name)).toEqual(['view', 'try_shortcuts', 'chatgpt_models']);
 });
 
+test('the terms open from the setup and from the settings', async () => {
+  for (const now of [view(), view({ account: 'a@b.c' }, { engine: 'chatgpt' })]) {
+    await open(now);
+    at('open-terms').click();
+    expect(asked.at(-1)).toEqual(['open_page', { page: 'terms' }]);
+  }
+});
+
 test('a new key is tried, and only then in use', async () => {
   const works = view({ keys: ['deepseek'] }, { engine: 'deepseek' });
   await open(view(), { use_engine: () => ({ view: works, text: 'sí', milliseconds: 900 }) });

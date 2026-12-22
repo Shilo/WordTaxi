@@ -167,8 +167,10 @@ const link = (id: string, text: string, onclick: () => void) =>
   h('button', { id, class: 'link', disabled: busy !== null, onclick }, text);
 
 /** Opens a page in the browser. */
-const web = (name: string, text: string) =>
-  h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, text, icon('out'));
+const web = (name: string, text: string, first?: Content) =>
+  h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, first, text, icon('out'));
+
+const terms = () => h('footer', {}, web('terms', 'Terms & privacy', icon('file')));
 
 function select(id: string, options: [string, string][], value: string, pick: (value: string) => void, label: string, left?: () => void) {
   const list = h(
@@ -413,6 +415,7 @@ function translators() {
     h('section', {}, h('h2', {}, 'Which language do you read?'), languagePicker(), ...news('language')),
     h('section', {}, h('h2', {}, 'Choose a translator'), list),
     h('p', { class: 'soft' }, 'WordTaxi reads a message only when you ask for it. It never sends one for you.'),
+    terms(),
   ];
 }
 
@@ -733,6 +736,7 @@ function home() {
         h('div', { class: 'modes' }, h('label', {}, startup, 'Start with Windows')),
         h('p', { class: 'soft' }, 'WordTaxi then waits in the background, with its icon beside the clock.'),
         ...news('startup'))),
+    terms(),
   ];
 }
 
