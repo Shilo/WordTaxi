@@ -62,7 +62,8 @@ pub fn use_own_clipboard() {
     unsafe {
         let own = CreateWindowStationW(None, 0, ALL, None).unwrap();
         SetProcessWindowStation(own).unwrap();
-        // It is the same one for every test, and can outlive them.
+        // It is the same one for every test, so they can't run at the same time, and it can outlive
+        // them.
         assert_ne!(station(), "WinSta0", "this is the user's clipboard");
         OpenClipboard(None).unwrap();
         EmptyClipboard().unwrap();

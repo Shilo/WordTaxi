@@ -57,6 +57,8 @@ impl Drop for Open {
 impl Borrowed {
     /// None if the clipboard is busy, or holds something that couldn't be put back.
     pub fn new() -> Option<Self> {
+        // The chat app may not know yet that the last one was given back.
+        std::thread::sleep(until_noticed());
         let open = Open::new()?;
         let kept = everything()?;
         drop(open);
@@ -69,7 +71,6 @@ impl Borrowed {
 
     /// The text that the chat app copies when `press` tells it to. None if it copies none in time.
     pub fn copied(&mut self, limit: Duration, press: impl FnOnce() -> bool) -> Option<String> {
-        wait_until_noticed();
         let before = number();
         if !press() {
             return None;
@@ -95,14 +96,31 @@ impl Borrowed {
         None
     }
 
-    /// Puts text there for the chat app to paste, which it can do right after this.
+    /// Puts text there for the chat app to paste, as soon as that has `noticed` it.
     pub fn put(&mut self, text: &str) -> bool {
         let text = text.replace('\n', "\r\n");
         let units = text.encode_utf16().chain([0]);
         let done = fill(&[(TEXT, units.flat_map(u16::to_le_bytes).collect())]);
         self.settle();
-        wait_until_noticed();
         done
+    }
+
+    /// Waits until the chat app knows what was put there. False if `goes_on` says no before that, or if
+    /// someone else copied something.
+    pub fn noticed(&self, goes_on: impl Fn() -> bool) -> bool {
+        while goes_on() && self.is_unchanged() {
+            let left = until_noticed();
+            if left.is_zero() {
+                return true;
+            }
+            std::thread::sleep(left.min(Duration::from_millis(5)));
+        }
+        false
+    }
+
+    /// Whether what this copied or put there last is still there.
+    pub fn is_unchanged(&self) -> bool {
+        number() == self.number
     }
 
     fn settle(&mut self) {
@@ -115,7 +133,7 @@ impl Drop for Borrowed {
     fn drop(&mut self) {
         // Ours has no owner, and neither has what some other programs put there. The chat app may
         // still be adding to what it copied, which counts as a change but is no one else's.
-        if number() == self.number || (self.owner != 0 && owner() == self.owner) {
+        if self.is_unchanged() || (self.owner != 0 && owner() == self.owner) {
             fill(&self.kept);
         }
     }
@@ -129,11 +147,9 @@ const NOTICING: Duration = Duration::from_millis(150);
 /// When this program last changed the clipboard.
 static CHANGED: Mutex<Option<Instant>> = Mutex::new(None);
 
-fn wait_until_noticed() {
+fn until_noticed() -> Duration {
     let since = CHANGED.lock().unwrap().map(|at| at.elapsed());
-    if let Some(left) = since.and_then(|since| NOTICING.checked_sub(since)) {
-        std::thread::sleep(left);
-    }
+    since.map_or(Duration::ZERO, |since| NOTICING.saturating_sub(since))
 }
 
 /// Goes up with every change.

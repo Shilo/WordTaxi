@@ -103,10 +103,11 @@ pub fn guess(
     to: &str,
 ) -> (Option<&'static str>, Option<Vec<&'static str>>) {
     let sure = sure(text);
-    if same_words(text, translation) {
+    let mut ranked = ranked(text);
+    let maybe_to = ranked.is_empty() || ranked.contains(&to);
+    if same_words(text, translation) && (sure.is_some() || maybe_to) {
         return (sure, None); // "ok" can be anything, and needs no translation
     }
-    let mut ranked = ranked(text);
     let first = ranked.first().copied();
     // It was translated, so it was hardly in that language.
     ranked.retain(|l| *l != to);
@@ -171,9 +172,9 @@ fn ranked(text: &str) -> Vec<&'static str> {
             return codes;
         }
         if MappingRecognizeText(service, &text, 0, None, &mut found).is_ok() {
-            if found.dwRangesCount > 0 {
+            let range = found.prgResultRanges.as_ref();
+            if let Some(range) = range.filter(|r| found.dwRangesCount > 0 && !r.pData.is_null()) {
                 // "sv", "da", each ends in a zero, and so does the list.
-                let range = &*found.prgResultRanges;
                 let length = range.dwDataSize as usize / 2;
                 let data = std::slice::from_raw_parts(range.pData.cast::<u16>(), length);
                 codes = data
@@ -284,6 +285,9 @@ mod tests {
         let english = "see you tomorrow at the station, I will bring the tickets";
         assert_eq!(guess(english, english), (Some("English"), None));
         assert_eq!(guess(english, "See you there"), (None, None));
+        // Not everything that comes back as it was is English.
+        let (from, others) = guess("tack så mycket", "Tack så mycket");
+        assert!(from.is_some() && others.unwrap().contains(&"Swedish"));
         let (from, others) = guess("good nite m8", "Good night, mate");
         assert!(from != Some("English") && !others.unwrap().contains(&"English"));
     }

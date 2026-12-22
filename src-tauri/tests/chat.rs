@@ -180,14 +180,18 @@ fn swaps_the_draft_and_puts_it_back() {
     let draft = b.write("Mateo", mine);
     let start = Instant::now();
     assert_eq!(
-        b.uia.replace(&draft, theirs, || true, |t| b.post(t)),
+        b.uia
+            .replace(&draft, theirs, || true, |_| true, |t| b.post(t)),
         Ok(())
     );
     println!("replaced in {} ms", start.elapsed().as_millis());
     b.would_send(theirs);
 
     let now = b.draft("Mateo").unwrap();
-    assert_eq!(b.uia.replace(&now, mine, || true, |t| b.post(t)), Ok(()));
+    assert_eq!(
+        b.uia.replace(&now, mine, || true, |_| true, |t| b.post(t)),
+        Ok(())
+    );
     b.would_send(mine);
 }
 
@@ -202,6 +206,7 @@ fn adds_below_without_touching_the_draft() {
             &draft,
             to,
             || true,
+            |_| true,
             |t| {
                 sent.set(t.to_string());
                 b.post(t)
@@ -258,10 +263,50 @@ fn types_nothing_when_something_changed() {
     let old = b.write("Mateo", "hello");
     let longer = b.write("Mateo", " there");
     assert_eq!(
-        b.uia.replace(&old, "hola", || true, never),
+        b.uia.replace(&old, "hola", || true, |_| true, never),
         Err(Blocked::Changed)
     );
     b.would_send("hello there");
+
+    // Right before typing, while it waits for the clipboard: the user types behind the cursor, or an
+    // input method opens, or it can't have the clipboard.
+    let below = "hello there\nhola";
+    let mut now = b.draft("Mateo").unwrap();
+    let typing = |_: &str| {
+        b.post(" you");
+        b.would_send("hello there you");
+        true
+    };
+    assert_eq!(
+        b.uia.replace(&now, below, || true, typing, never),
+        Err(Blocked::Changed)
+    );
+    b.would_send("hello there you");
+    now = b.draft("Mateo").unwrap();
+    assert_eq!(
+        b.uia
+            .replace(&now, "hello there you\nhola", || true, |_| false, never),
+        Err(Blocked::Clipboard)
+    );
+    // Or they select everything. Then only the translation is added, as always.
+    let selecting = |_: &str| {
+        let text = b.text_box("Mateo");
+        let pattern: IUIAutomationTextPattern =
+            unsafe { text.GetCurrentPatternAs(UIA_TextPatternId) }.unwrap();
+        unsafe { pattern.DocumentRange().unwrap().Select() }.is_ok()
+    };
+    let post = |t: &str| b.post(t);
+    let result = b
+        .uia
+        .replace(&now, "hello there you\nhola", || true, selecting, post);
+    assert_eq!(result, Ok(()));
+    b.would_send("hello there you\nhola");
+    now = b.draft("Mateo").unwrap();
+    assert_eq!(
+        b.uia
+            .replace(&now, "hello there", || true, |_| true, |t| b.post(t)),
+        Ok(())
+    );
 
     // The user went to another chat, which has its own draft.
     b.click("chat-Sam");
@@ -271,7 +316,7 @@ fn types_nothing_when_something_changed() {
         "another chat says nothing about this one"
     );
     assert_eq!(
-        b.uia.replace(&longer, "hola", || true, never),
+        b.uia.replace(&longer, "hola", || true, |_| true, never),
         Err(Blocked::Changed)
     );
     b.would_send("yo sam");
@@ -285,7 +330,7 @@ fn types_nothing_when_something_changed() {
             .filter(|d| d.text == "hello there" && d.chat == longer.chat)
     });
     assert_eq!(
-        b.uia.replace(&sam, "hola", || true, never),
+        b.uia.replace(&sam, "hola", || true, |_| true, never),
         Err(Blocked::Changed)
     );
     b.would_send("hello there");
@@ -310,7 +355,7 @@ fn types_nothing_when_something_changed() {
     // Mentions and emoji would be lost.
     let mention = b.write("Mateo", " @Yuki");
     assert_eq!(
-        b.uia.replace(&mention, "hola", || true, never),
+        b.uia.replace(&mention, "hola", || true, |_| true, never),
         Err(Blocked::Rich)
     );
     b.would_send("hello there @Yuki");
@@ -329,7 +374,8 @@ fn keeps_the_draft_when_typing_is_refused() {
     for (times, text) in [(0, "hello there!"), (1, "hello there!!")] {
         let here = b.draft("Mateo").unwrap();
         assert_eq!(
-            b.uia.replace(&here, "hola", left(Cell::new(times)), never),
+            b.uia
+                .replace(&here, "hola", left(Cell::new(times)), |_| true, never),
             Err(Blocked::Changed)
         );
         std::thread::sleep(Duration::from_millis(300));
@@ -340,7 +386,7 @@ fn keeps_the_draft_when_typing_is_refused() {
     // Windows refused the key presses.
     let here = b.draft("Mateo").unwrap();
     assert_eq!(
-        b.uia.replace(&here, "hola", || true, |_| false),
+        b.uia.replace(&here, "hola", || true, |_| true, |_| false),
         Err(Blocked::Unsure)
     );
     std::thread::sleep(Duration::from_millis(300));
@@ -360,7 +406,7 @@ fn keeps_the_draft_when_typing_is_refused() {
         false
     };
     assert_eq!(
-        b.uia.replace(&here, "hola", leave, never),
+        b.uia.replace(&here, "hola", leave, |_| true, never),
         Err(Blocked::Changed)
     );
     std::thread::sleep(Duration::from_millis(300));
@@ -380,6 +426,7 @@ fn notices_a_switch_in_the_middle_of_typing() {
         &draft,
         "hola amigo",
         || true,
+        |_| true,
         |text| {
             b.post(&text[..4]);
             std::thread::sleep(Duration::from_millis(100));

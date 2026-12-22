@@ -8,9 +8,10 @@ use windows::{
         Foundation::{HWND, LPARAM},
         UI::{
             Input::{
-                GetRawInputData, HRAWINPUT, KeyboardAndMouse::*, RAWINPUT, RAWINPUTDEVICE,
-                RAWINPUTDEVICE_FLAGS, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
-                RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RegisterRawInputDevices,
+                GetRawInputData, GetRegisteredRawInputDevices, HRAWINPUT, KeyboardAndMouse::*,
+                RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICE_FLAGS, RAWINPUTHEADER, RID_INPUT,
+                RIDEV_INPUTSINK, RIDEV_REMOVE, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
+                RegisterRawInputDevices,
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DestroyWindow, HWND_MESSAGE, RI_KEY_BREAK, RI_MOUSE_BUTTON_1_DOWN,
@@ -363,9 +364,13 @@ pub enum Input {
 /// each program, the last that asked. Tauri asks for them when it starts, and doesn't use them.
 pub struct Watcher {
     window: HWND,
-    keyboard: bool,
-    mouse: bool,
+    /// Whether Windows agreed, if they are asked for.
+    keyboard: Option<bool>,
+    mouse: Option<bool>,
 }
+
+const KEYBOARD: u16 = 6;
+const MOUSE: u16 = 2;
 
 impl Watcher {
     /// For the thread that calls it: that is where the messages go.
@@ -388,25 +393,49 @@ impl Watcher {
         }?;
         Ok(Self {
             window,
-            keyboard: false,
-            mouse: false,
+            keyboard: None,
+            mouse: None,
         })
     }
 
     pub fn keyboard(&mut self, on: bool) {
-        if self.keyboard != on && self.register(6, on) {
-            self.keyboard = on;
+        if self.keyboard.is_some() != on {
+            let done = self.register(KEYBOARD, on);
+            self.keyboard = on.then_some(done);
         }
     }
 
     pub fn has_keyboard(&self) -> bool {
-        self.keyboard
+        self.keyboard == Some(true)
     }
 
     pub fn mouse(&mut self, on: bool) {
-        if self.mouse != on && self.register(2, on) {
-            self.mouse = on;
+        if self.mouse.is_some() != on {
+            let done = self.register(MOUSE, on);
+            self.mouse = on.then_some(done);
         }
+    }
+
+    /// Asks again for what Windows refused or gave to another window of this program. Without this, no
+    /// shortcut would work until the user changes windows.
+    pub fn renew(&mut self) {
+        if self.keyboard.is_some() && !self.gets(KEYBOARD) {
+            self.keyboard = Some(self.register(KEYBOARD, true));
+        }
+        if self.mouse.is_some() && !self.gets(MOUSE) {
+            self.mouse = Some(self.register(MOUSE, true));
+        }
+    }
+
+    fn gets(&self, usage: u16) -> bool {
+        let mut all = [RAWINPUTDEVICE::default(); 16];
+        let mut room = all.len() as u32;
+        let size = size_of::<RAWINPUTDEVICE>() as u32;
+        let count =
+            unsafe { GetRegisteredRawInputDevices(Some(all.as_mut_ptr()), &mut room, size) };
+        let all = all.get(..count as usize).unwrap_or_default();
+        all.iter()
+            .any(|d| (d.usUsagePage, d.usUsage, d.hwndTarget) == (1, usage, self.window))
     }
 
     fn register(&self, usage: u16, on: bool) -> bool {
@@ -506,6 +535,27 @@ mod tests {
             assert_eq!(self.key(key, true, at), None);
             self.key(key, false, at + length)
         }
+    }
+
+    #[test]
+    fn asks_again_for_the_keys_when_another_window_got_them() {
+        let mut watcher = Watcher::new().unwrap();
+        watcher.renew();
+        assert!(!watcher.gets(KEYBOARD) && !watcher.gets(MOUSE), "unasked");
+        watcher.keyboard(true);
+        assert!(watcher.gets(KEYBOARD) && !watcher.gets(MOUSE));
+        let mut other = Watcher::new().unwrap();
+        other.keyboard(true);
+        assert!(!watcher.gets(KEYBOARD));
+        watcher.renew();
+        assert!(watcher.gets(KEYBOARD) && watcher.has_keyboard());
+        drop(other); // takes them away for the whole program
+        assert!(!watcher.gets(KEYBOARD));
+        watcher.renew();
+        assert!(watcher.gets(KEYBOARD) && !watcher.gets(MOUSE));
+        watcher.keyboard(false);
+        watcher.renew();
+        assert!(!watcher.gets(KEYBOARD));
     }
 
     #[test]

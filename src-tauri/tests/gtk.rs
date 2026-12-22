@@ -19,6 +19,7 @@ use windows::Win32::{
 };
 use wordtaxi::{
     clipboard::Borrowed,
+    draft,
     keys::Press,
     uia::{Blocked, Draft, DraftError, Uia, title},
 };
@@ -154,6 +155,64 @@ fn swaps_a_draft_that_windows_cannot_see() {
     assert_eq!(result, Err(Blocked::Changed));
     assert_eq!(chat.holds(), own);
 
+    // Below it. While it waits until GTK knows of the clipboard, the user leaves, or another program
+    // copies something: nothing is pasted, and what was copied stays.
+    let both = format!("{own}\nhola");
+    let turns = Cell::new(0);
+    let third = |then: fn() -> bool| {
+        turns.set(turns.get() + 1);
+        turns.get() < 3 || then()
+    };
+    for (then, expected) in [
+        ((|| false) as fn() -> bool, Blocked::Changed),
+        (
+            || {
+                arboard::Clipboard::new()
+                    .unwrap()
+                    .set_text("secret")
+                    .is_ok()
+            },
+            Blocked::Clipboard,
+        ),
+    ] {
+        turns.set(0);
+        let pressed = Cell::new(Vec::new());
+        let result = chat.uia.replace_hidden(
+            &mine,
+            &both,
+            || third(then),
+            |what| {
+                pressed.set([pressed.take(), vec![what]].concat());
+                chat.press(what)
+            },
+        );
+        assert_eq!(
+            (result, pressed.take()),
+            (Err(expected), vec![Press::CopyAll])
+        );
+        assert_eq!(chat.holds(), own);
+    }
+    let left = arboard::Clipboard::new().unwrap().get_text().unwrap();
+    assert_eq!(left, "secret");
+    assert!(clipboard.put("what the user had copied"));
+
+    // Blank lines at the end are the user's too. One of them is the line break it needs anyway.
+    for (blank, expected, holds) in [
+        ("\n", Ok(()), both.clone()),
+        ("\n\n", Err(Blocked::Fixed), format!("{own}\n\n")),
+    ] {
+        let now = mine.with_text(draft::visible(&chat.holds()));
+        assert_eq!(chat.replace(&now, "x"), Ok(()));
+        let now = mine.with_text("x".into());
+        assert_eq!(chat.replace(&now, &format!("{own}{blank}")), Ok(()));
+        assert_eq!(chat.holds(), format!("{own}{blank}"));
+        assert_eq!(chat.replace(&mine, &both), expected);
+        assert_eq!(chat.holds(), holds);
+    }
+    let now = mine.with_text(own.into());
+    assert_eq!(chat.replace(&now, "x"), Ok(()));
+    assert_eq!(chat.replace(&mine.with_text("x".into()), own), Ok(()));
+
     // Another program has the clipboard when GTK wants to paste, so it pastes late.
     let slow = |what: Press| {
         if [Press::Paste, Press::PasteAll].contains(&what) {
@@ -168,7 +227,6 @@ fn swaps_a_draft_that_windows_cannot_see() {
         }
         chat.press(what)
     };
-    let both = format!("{own}\nhola");
     let late = [
         (own, "hola", true),
         ("hola", own, false),

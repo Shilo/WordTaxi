@@ -224,6 +224,12 @@ pub fn is_down(key: VIRTUAL_KEY) -> bool {
     state < 0
 }
 
+/// All keys and mouse buttons that are down now.
+pub fn pressed() -> Vec<VIRTUAL_KEY> {
+    let all = (1..=254).map(VIRTUAL_KEY);
+    all.filter(|key| is_down(*key)).collect()
+}
+
 /// Which of Ctrl, Shift, Alt and the Windows key are held, as at the start of a shortcut.
 pub fn holding() -> Vec<VIRTUAL_KEY> {
     let held = |key: &VIRTUAL_KEY| is_down(*key);

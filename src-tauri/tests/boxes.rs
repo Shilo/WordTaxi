@@ -55,7 +55,11 @@ fn swaps_drafts_in_every_kind_of_box() {
             draft().ok().filter(|d| d.text == "hello there")
         });
         let theirs = "sí, mañana 😂 草";
-        assert_eq!(uia.replace(&mine, theirs, || true, post), Ok(()), "{id}");
+        assert_eq!(
+            uia.replace(&mine, theirs, || true, |_| true, post),
+            Ok(()),
+            "{id}"
+        );
         assert_eq!(uia.current_text(&mine).as_deref(), Some(theirs), "{id}");
 
         // Below it, another one instead, and away again. What is above is never typed.
@@ -66,7 +70,11 @@ fn swaps_drafts_in_every_kind_of_box() {
                 assert!(to.ends_with(text) && text.len() <= to.len() - theirs.len());
                 post(text)
             };
-            assert_eq!(uia.replace(&now, to, || true, add), Ok(()), "{id} {to}");
+            assert_eq!(
+                uia.replace(&now, to, || true, |_| true, add),
+                Ok(()),
+                "{id} {to}"
+            );
             assert_eq!(uia.current_text(&now).as_ref(), Some(to), "{id}");
         }
     }

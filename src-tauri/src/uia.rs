@@ -3,7 +3,7 @@
 use crate::{
     clipboard::Borrowed,
     draft,
-    keys::Press,
+    keys::{self, Press},
     message,
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
@@ -577,13 +577,15 @@ impl Uia {
     /// the old text.
     ///
     /// `in_place` says whether the keyboard still goes to the draft's box. It is asked right before
-    /// selecting, which would pull the focus back, and once more right before typing. `type_text` gets
-    /// nothing if what is selected has to go.
+    /// selecting, which would pull the focus back, and once more right before typing. `ready` gets the
+    /// text that `type_text` will, which is nothing if what is selected has to go. What takes time
+    /// belongs there, because nothing is sure any more after a wait.
     pub fn replace(
         &self,
         draft: &Draft,
         new: &str,
         in_place: impl Fn() -> bool,
+        ready: impl FnOnce(&str) -> bool,
         type_text: impl FnOnce(&str) -> bool,
     ) -> std::result::Result<(), Blocked> {
         let Place::Seen(element) = &draft.place else {
@@ -596,21 +598,16 @@ impl Uia {
             unsafe { element.GetCurrentPatternAs(UIA_TextPatternId) }
                 .map_err(|_| Blocked::Changed)?;
         let all = unsafe { pattern.DocumentRange() }.map_err(|_| Blocked::Changed)?;
-        let mut kept = draft::kept(&draft.text, new);
-        let adds = kept == draft.text.len();
-        let place = match after(&all, &draft.text[..kept]) {
-            Some(place) => place,
-            // Better not at all than by typing the user's own text again.
-            None if adds => return Err(Blocked::Fixed),
-            None => {
-                kept = 0;
-                all.clone()
-            }
-        };
+        let kept = draft::kept(&draft.text, new);
+        // Better not at all than by typing again what should stay.
+        let place = after(&all, &draft.text[..kept]).ok_or(Blocked::Fixed)?;
         let (stays, goes) = draft.text.split_at(kept);
         let retypes = !goes.is_empty() && kept < new.len();
         if !draft::is_plain(&draft.text) || (retypes && self.has_objects(element)) {
             return Err(Blocked::Rich);
+        }
+        if !ready(&new[kept..]) {
+            return Err(Blocked::Clipboard);
         }
         if !in_place() {
             return Err(Blocked::Changed);
@@ -628,7 +625,9 @@ impl Uia {
                 std::thread::sleep(Duration::from_millis(200));
             }
         }
-        let blocked = if !selected() || !in_place() {
+        // The box as a whole too: they may have typed something behind the cursor.
+        let same = || selected() && self.same_text(draft) && !composing(element);
+        let blocked = if !same() || !in_place() {
             Blocked::Changed
         } else if !type_text(&new[kept..]) {
             Blocked::Unsure
@@ -667,13 +666,14 @@ impl Uia {
         in_place: impl Fn() -> bool,
         press: impl Fn(Press) -> bool,
     ) -> std::result::Result<(), Blocked> {
-        if !self.same_chat(draft) || !in_place() {
-            return Err(Blocked::Changed);
-        }
         if !draft::is_plain(&draft.text) {
             return Err(Blocked::Rich);
         }
         let mut clipboard = Borrowed::new().ok_or(Blocked::Clipboard)?;
+        let held = keys::pressed();
+        if !self.same_chat(draft) || !in_place() {
+            return Err(Blocked::Changed);
+        }
         let copy = |clipboard: &mut Borrowed, how: Press| {
             let copied = clipboard.copied(COPYING, || press(how));
             copied.map(|raw| draft::lines(&raw))
@@ -683,13 +683,24 @@ impl Uia {
         if draft::visible(&now) != draft.text || !in_place() {
             return Err(Blocked::Changed);
         }
-        // Only what is missing at the end, if the rest can stay.
-        let added = new.strip_prefix(&now).filter(|_| {
-            let kept = draft::kept(&draft.text, new);
-            kept == draft.text.len()
-        });
+        // Only what is missing at the end, if the rest can stay. With more blank lines there than
+        // that has, it can't be added without taking them away.
+        let added = if draft::kept(&draft.text, new) == draft.text.len() {
+            Some(new.strip_prefix(&now).ok_or(Blocked::Fixed)?)
+        } else {
+            None
+        };
         if !clipboard.put(added.unwrap_or(new)) {
             return Err(Blocked::Clipboard);
+        }
+        // The box can't be looked at again, so any key or click in the meantime counts as a change.
+        let undisturbed = || in_place() && keys::pressed().iter().all(|k| held.contains(k));
+        if !clipboard.noticed(undisturbed) || !self.same_chat(draft) {
+            return Err(if clipboard.is_unchanged() {
+                Blocked::Changed
+            } else {
+                Blocked::Clipboard
+            });
         }
         let (paste, look) = match added {
             // Pasting late does no harm here, as long as nothing is selected.
@@ -816,7 +827,11 @@ fn selection(
     all: &IUIAutomationTextRange,
 ) -> Option<(String, String)> {
     unsafe {
-        let now = pattern.GetSelection().ok()?.GetElement(0).ok()?;
+        let all_selected = pattern.GetSelection().ok()?;
+        if all_selected.Length().ok()? != 1 {
+            return None;
+        }
+        let now = all_selected.GetElement(0).ok()?;
         let before = all.Clone().ok()?;
         before
             .MoveEndpointByRange(

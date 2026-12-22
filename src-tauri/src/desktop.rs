@@ -20,6 +20,7 @@ use crate::{
 };
 use serde::Serialize;
 use std::{
+    cell::RefCell,
     collections::HashMap,
     sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
@@ -785,6 +786,7 @@ impl Worker {
                 width,
                 height,
             } => {
+                self.look_at_front(); // they may have left just now
                 if number == self.number && self.shown.is_some() {
                     self.drawing = None;
                     self.size = (width, height);
@@ -993,7 +995,7 @@ impl Worker {
         {
             let limit = Duration::from_millis(150);
             selected = clipboard
-                .copied(limit, || keys::press_keys(Press::CopySelected))
+                .copied(limit, || press_in(window, Press::CopySelected))
                 .map(|raw| draft::visible(&raw))
                 .filter(|text| !text.trim().is_empty());
         }
@@ -1151,7 +1153,7 @@ impl Worker {
     fn copy_draft(&mut self, window: HWND, otherwise: Otherwise) {
         let mut draft = Err(DraftError::Hidden);
         if self.wait_released() {
-            draft = self.uia.hidden_draft(window, keys::press_keys);
+            draft = self.uia.hidden_draft(window, |what| press_in(window, what));
             self.settle();
         }
         self.use_draft(draft, otherwise);
@@ -1339,21 +1341,27 @@ impl Worker {
         }
         let in_place = || self.uia.has_focus(draft);
         if draft.is_hidden() {
-            return self
-                .uia
-                .replace_hidden(draft, new, in_place, keys::press_keys);
+            let press = |what| in_place() && keys::press_keys(what);
+            return self.uia.replace_hidden(draft, new, in_place, press);
         }
         // Elsewhere a typed line break may send, and a typed emoji may get lost. Pasted ones don't.
         let mut clipboard = None;
         if new.contains(|c| c == '\n' || c > '\u{ffff}') && !draft.in_discord() {
             clipboard = Some(Borrowed::new().ok_or(Blocked::Clipboard)?);
         }
-        let type_text = |text: &str| match &mut clipboard {
+        let clipboard = RefCell::new(clipboard);
+        let ready = |text: &str| match &mut *clipboard.borrow_mut() {
+            Some(clipboard) if !text.is_empty() => {
+                clipboard.put(text) && clipboard.noticed(in_place)
+            }
+            _ => true,
+        };
+        let type_text = |text: &str| match &*clipboard.borrow() {
             _ if text.is_empty() => keys::press_keys(Press::Delete),
-            Some(clipboard) => clipboard.put(text) && keys::press_keys(Press::Paste),
+            Some(clipboard) => clipboard.is_unchanged() && keys::press_keys(Press::Paste),
             None => keys::type_text(text),
         };
-        self.uia.replace(draft, new, in_place, type_text)
+        self.uia.replace(draft, new, in_place, ready, type_text)
     }
 
     fn offer(&mut self, why: Blocked, draft: Draft, mine: bool, text: String) {
@@ -1478,12 +1486,17 @@ impl Worker {
         let Some(drawing) = &mut self.drawing else {
             return;
         };
-        if drawing.since.elapsed() < Duration::from_secs(1) || drawing.tries > 5 {
+        if drawing.since.elapsed() < Duration::from_secs(1) {
             return;
+        }
+        // Without giving up, the shortcut would go on being about a bubble that no one sees. An offer
+        // has text that is nowhere else.
+        if drawing.tries > 5 && !matches!(self.shown, Some(Shown::Offer { .. })) {
+            return self.stop_reading();
         }
         drawing.since = Instant::now();
         drawing.tries += 1;
-        if drawing.tries == 3
+        if drawing.tries % 3 == 0
             && let Some(page) = self.handle.get_webview_window("bubble")
         {
             let _ = page.reload();
@@ -1554,6 +1567,7 @@ impl Worker {
             return;
         }
         self.checked = Instant::now();
+        self.watcher.renew();
         self.draw_again();
         // Sent or edited: the user's own text no longer belongs to what is in the box.
         if self
@@ -1693,6 +1707,12 @@ impl Worker {
             None => {}
         }
     }
+}
+
+/// If the user is still there.
+fn press_in(window: HWND, what: Press) -> bool {
+    let front = unsafe { GetForegroundWindow() };
+    front == window && keys::press_keys(what)
 }
 
 fn copy(text: &str) -> Result<(), Failure> {
