@@ -15,7 +15,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.13.0"
+    "@tauri-apps/api": "2.13.0",
+    "whisper-i18n": "^3.1.1"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
