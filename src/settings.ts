@@ -30,6 +30,7 @@ interface View {
   downloading: number | null;
   installFailure: Failure | null;
   taken: string[];
+  gap: number;
   problem: Failure | null;
 }
 interface Tried { view: View; text: string; milliseconds: number }
@@ -586,8 +587,8 @@ const later = () => setTimeout(() => {
 
 /** Ends that. `back` moves the focus to where the user came from. */
 let stop: (back?: boolean) => void = () => {};
-/** The longest time between two taps, and the shortest hold, in milliseconds. Like in `presses.rs`. */
-const GAP = 500;
+/** The shortest hold, in milliseconds. The same as in `presses.rs`. */
+const HOLD = 500;
 /** Waits for new keys. `why` says what was wrong with the last ones. */
 function listenFor(job: Job, way: Way, picked = false, why: typeof message = null) {
   stop(false);
@@ -599,17 +600,16 @@ function listenFor(job: Job, way: Way, picked = false, why: typeof message = nul
   /** Ctrl, Shift, Alt or the Windows key, as long as nothing else is pressed with it. It only counts
    * when it is used as it will be, because one tap of Ctrl also silences many screen readers. */
   let alone = '';
+  let since = 0;
   let tapped = { key: '', at: 0 };
-  let hold: ReturnType<typeof setTimeout> | undefined;
   const done = (keys: string) => void setShortcut(job, { way, keys }, picked);
   const heard = (e: KeyboardEvent) => {
     const modifier = modifiers[e.key];
-    if (!e.repeat) clearTimeout(hold);
     if (modifier) {
       e.preventDefault();
       if (e.repeat) return;
       alone = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length > 1 ? '' : modifier;
-      if (alone && way === 'hold') hold = setTimeout(() => done(modifier), GAP);
+      since = performance.now();
       return;
     }
     alone = tapped.key = '';
@@ -623,14 +623,14 @@ function listenFor(job: Job, way: Way, picked = false, why: typeof message = nul
     done([...parts, letter].join('+'));
   };
   const letGo = (e: KeyboardEvent) => {
-    clearTimeout(hold);
-    if (!alone || modifiers[e.key] !== alone || way === 'hold') return;
-    const now = performance.now();
-    if (way === 'once' || (tapped.key === alone && now - tapped.at <= GAP)) done(alone);
-    else tapped = { key: alone, at: now };
+    if (!alone || modifiers[e.key] !== alone) return;
+    // Only now, because they may hold Ctrl for a while before they find the other key.
+    const held = performance.now() - since >= HOLD;
+    const twice = tapped.key === alone && since - tapped.at <= view.gap;
+    if ({ once: true, twice, hold: held }[way]) done(alone);
+    else tapped = { key: alone, at: since };
   };
   const quit = () => {
-    clearTimeout(hold);
     removeEventListener('keydown', heard, true);
     removeEventListener('keyup', letGo, true);
     removeEventListener('blur', left);

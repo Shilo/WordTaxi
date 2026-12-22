@@ -4,7 +4,7 @@ use crate::{
     App,
     desktop::{self, Desktop, Event},
     languages::LANGUAGES,
-    presses::Gesture,
+    presses::{self, Gesture},
     store::Settings,
     translate::{self, Engine, Failure, Model, chatgpt, signin},
     windows_list,
@@ -50,6 +50,8 @@ struct View {
     install_failure: Option<Failure>,
     /// Keys that don't work because another program has taken them.
     taken: Vec<String>,
+    /// The longest time between the two taps of a double-tap, in milliseconds.
+    gap: u32,
     /// Why the translator in use can't translate.
     problem: Option<Failure>,
 }
@@ -102,6 +104,7 @@ fn describe(app: &App) -> View {
         downloading: app.local.progress(),
         install_failure: app.local.failure(),
         taken,
+        gap: presses::longest_gap(),
         settings,
     }
 }
