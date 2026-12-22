@@ -183,8 +183,9 @@ pub fn share_keyboard(window: HWND) {
 
 /// Key presses need the visible desktop, so these go straight to the window.
 pub fn post(window: HWND, what: Press) -> bool {
-    let (ctrl, keys) = what.keys();
-    post_keys(window, ctrl, keys);
+    let (with_ctrl, after) = what.keys();
+    post_keys(window, true, with_ctrl);
+    post_keys(window, false, after);
     true
 }
 

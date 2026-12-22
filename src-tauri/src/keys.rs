@@ -100,28 +100,31 @@ pub fn type_text(text: &str) -> bool {
 /// What a person would press to work with text in any program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Press {
+    /// Leaves nothing selected, or the next key would replace the whole text.
     CopyAll,
     CopySelected,
+    /// Over what is selected.
     Paste,
-    /// Goes to the end of the selected text, so that the next key doesn't replace it.
-    Unselect,
+    /// Over the whole text.
+    PasteAll,
 }
 
 impl Press {
-    /// Whether Ctrl is held, and the keys to press one after the other.
-    pub fn keys(self) -> (bool, &'static [VIRTUAL_KEY]) {
+    /// The keys to press while Ctrl is held, and the ones after that.
+    pub fn keys(self) -> (&'static [VIRTUAL_KEY], &'static [VIRTUAL_KEY]) {
         match self {
-            Self::CopyAll => (true, &[VK_A, VK_C]),
-            Self::CopySelected => (true, &[VK_C]),
-            Self::Paste => (true, &[VK_V]),
-            Self::Unselect => (false, &[VK_RIGHT]),
+            Self::CopyAll => (&[VK_A, VK_C], &[VK_RIGHT]),
+            Self::CopySelected => (&[VK_C], &[]),
+            Self::Paste => (&[VK_V], &[]),
+            Self::PasteAll => (&[VK_A, VK_V], &[]),
         }
     }
 }
 
-/// Everything goes to Windows in one call, like `type_text`.
+/// Everything goes to Windows in one call, like `type_text`, so nothing the user types gets in
+/// between.
 pub fn press_keys(what: Press) -> bool {
-    let (ctrl, keys) = what.keys();
+    let (with_ctrl, after) = what.keys();
     let stroke = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| {
         // Some programs go by the place on the keyboard instead of the key's name.
         let place = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) } as u16;
@@ -133,16 +136,11 @@ pub fn press_keys(what: Press) -> bool {
         press(key, place, KEYBD_EVENT_FLAGS(flags.0 | arrow))
     };
     let down = KEYBD_EVENT_FLAGS(0);
-    let mut inputs = Vec::new();
-    if ctrl {
-        inputs.push(stroke(VK_CONTROL, down));
-    }
-    for key in keys {
-        inputs.extend([stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)]);
-    }
-    if ctrl {
-        inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
-    }
+    let tap = |key: &VIRTUAL_KEY| [stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)];
+    let mut inputs = vec![stroke(VK_CONTROL, down)];
+    inputs.extend(with_ctrl.iter().flat_map(tap));
+    inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
+    inputs.extend(after.iter().flat_map(tap));
     send(&inputs)
 }
 

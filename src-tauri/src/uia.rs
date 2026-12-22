@@ -401,7 +401,6 @@ impl Uia {
         let place = focus_of(window);
         let mut clipboard = Borrowed::new().ok_or(DraftError::Clipboard)?;
         let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
-        press(Press::Unselect);
         let text = draft::visible(&copied.ok_or(DraftError::NothingCopied)?);
         if text.trim().is_empty() {
             return Err(DraftError::Empty);
@@ -580,41 +579,33 @@ impl Uia {
             let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
             copied.map(|raw| draft::visible(&raw))
         };
-        let blocked = if copy(&mut clipboard).as_deref() != Some(&draft.text) || !in_place() {
-            Blocked::Changed
-        } else if !clipboard.put(new) {
-            Blocked::Clipboard
-        } else if !press(Press::Paste) {
-            Blocked::Unsure
-        } else {
-            let expected = draft::visible(new);
-            let mut now = None;
-            let done = wait_for(Duration::from_millis(1500), || {
-                // The app takes the text off the clipboard a moment later. Copying before that would
-                // take it away.
-                std::thread::sleep(Duration::from_millis(150));
-                // The user left, and the keys would go to another window.
-                if !in_place() {
-                    return true;
-                }
-                now = copy(&mut clipboard);
-                now.as_deref() == Some(&expected)
-            });
-            if done && now.as_deref() == Some(&expected) {
-                press(Press::Unselect);
-                return Ok(());
-            }
-            if now.as_deref() == Some(&draft.text) {
-                Blocked::Fixed
-            } else {
-                Blocked::Unsure
-            }
-        };
-        // Left selected, the draft would be wiped by the next key the user presses.
-        if in_place() {
-            press(Press::Unselect);
+        if copy(&mut clipboard).as_deref() != Some(&draft.text) || !in_place() {
+            return Err(Blocked::Changed);
         }
-        Err(blocked)
+        if !clipboard.put(new) {
+            return Err(Blocked::Clipboard);
+        }
+        if !press(Press::PasteAll) {
+            return Err(Blocked::Unsure);
+        }
+        let expected = draft::visible(new);
+        let mut now = None;
+        wait_for(Duration::from_millis(1500), || {
+            // The app takes the text off the clipboard a moment later. Copying before that would take
+            // it away.
+            std::thread::sleep(Duration::from_millis(150));
+            // The user left, and the keys would go to another window.
+            if !in_place() {
+                return true;
+            }
+            now = copy(&mut clipboard);
+            now.as_deref() == Some(&expected)
+        });
+        match now {
+            Some(text) if text == expected => Ok(()),
+            Some(text) if text == draft.text => Err(Blocked::Fixed),
+            _ => Err(Blocked::Unsure),
+        }
     }
 
     /// Emoji, mentions and links the chat app has already turned into objects.
