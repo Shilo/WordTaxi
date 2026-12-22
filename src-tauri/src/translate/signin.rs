@@ -10,6 +10,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
@@ -432,7 +433,16 @@ fn tokens_from(answer: &Value, old: Option<&Tokens>) -> Option<Tokens> {
 }
 
 /// An access token that is good for at least another two minutes.
-pub async fn access_token(app: &App) -> Result<String, Failure> {
+pub async fn access_token(app: &Arc<App>) -> Result<String, Failure> {
+    let app = app.clone();
+    // On its own, because the caller may give up on a message at any time. A refresh that stops
+    // halfway has used up the old token without saving the new one, and that ends the sign-in.
+    tokio::spawn(async move { refreshed(&app).await })
+        .await
+        .map_err(|e| Failure::with("other", e))?
+}
+
+async fn refreshed(app: &App) -> Result<String, Failure> {
     // One at a time: each refresh replaces the token that the next one needs.
     let _turn = app.refreshing.lock().await;
     let account = app

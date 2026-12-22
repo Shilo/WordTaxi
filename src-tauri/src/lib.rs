@@ -29,6 +29,8 @@ use translate::{Failure, local::Local, signin::Servers};
 /// Everything the parts share.
 pub struct App {
     pub http: reqwest::Client,
+    /// Opens a new connection for each request. For when the ones in `http` may be dead.
+    pub fresh: reqwest::Client,
     pub local: Local,
     pub servers: Servers,
     files: Files,
@@ -49,16 +51,24 @@ struct Problem {
 
 impl App {
     pub fn new(folder: PathBuf, servers: Servers) -> std::io::Result<Self> {
-        let http = reqwest::Client::builder()
-            .user_agent(concat!("wordtaxi/", env!("CARGO_PKG_VERSION")))
-            .connect_timeout(Duration::from_secs(8))
-            // Half a minute without a single byte means it's stuck, however long the whole takes.
-            .read_timeout(Duration::from_secs(30))
-            .build()
-            .map_err(std::io::Error::other)?;
+        let client = || {
+            reqwest::Client::builder()
+                .user_agent(concat!("wordtaxi/", env!("CARGO_PKG_VERSION")))
+                .connect_timeout(Duration::from_secs(8))
+                // Half a minute without a single byte means it's stuck, however long the whole takes.
+                .read_timeout(Duration::from_secs(30))
+                // A connection that died while the PC slept looks fine until something is sent.
+                .http2_keep_alive_interval(Duration::from_secs(15))
+                .http2_keep_alive_timeout(Duration::from_secs(3))
+                .http2_keep_alive_while_idle(true)
+        };
+        let http = client().build().map_err(std::io::Error::other)?;
+        let fresh = client().pool_max_idle_per_host(0).build();
+        let fresh = fresh.map_err(std::io::Error::other)?;
         let files = Files::new(folder.clone());
         Ok(Self {
             http,
+            fresh,
             servers,
             settings: RwLock::new(Arc::new(files.settings()?)),
             secrets: RwLock::new(Arc::new(files.secrets()?)),

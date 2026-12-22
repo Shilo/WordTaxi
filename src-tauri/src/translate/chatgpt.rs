@@ -3,9 +3,10 @@
 use super::{Engine, Failure, Model, signin};
 use crate::App;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 /// The models this account may use, in OpenAI's order. Picks one if the user has none of them yet.
-pub async fn models(app: &App) -> Result<Vec<Model>, Failure> {
+pub async fn models(app: &Arc<App>) -> Result<Vec<Model>, Failure> {
     let token = signin::access_token(app).await?;
     let url = format!("{}/models", app.servers.api);
     let response = app.http.get(url).bearer_auth(token).send().await?;
@@ -45,24 +46,33 @@ fn default_model(models: &[Model]) -> Option<&Model> {
         .or(models.first())
 }
 
-pub async fn ask(app: &App, model: &str, system: &str, text: &str) -> Result<String, Failure> {
+/// The least thinking this model can do. A chat message needs none, and the user is waiting.
+fn effort(model: &str) -> &'static str {
+    if model.contains("luna") {
+        "none"
+    } else {
+        "low"
+    }
+}
+
+pub async fn ask(
+    app: &Arc<App>,
+    http: &reqwest::Client,
+    model: &str,
+    system: &str,
+    text: &str,
+) -> Result<String, Failure> {
     let token = signin::access_token(app).await?;
     let body = json!({
         "model": model,
         "instructions": system,
         "input": [{ "role": "user", "content": text }],
-        "reasoning": { "effort": "low" },
+        "reasoning": { "effort": effort(model) },
         "store": false,
         "stream": true,
     });
     let url = format!("{}/responses", app.servers.api);
-    let mut response = app
-        .http
-        .post(url)
-        .bearer_auth(token)
-        .json(&body)
-        .send()
-        .await?;
+    let mut response = http.post(url).bearer_auth(token).json(&body).send().await?;
     let status = response.status().as_u16();
     if status != 200 {
         return Err(failure(status, &response.json().await.unwrap_or_default()));

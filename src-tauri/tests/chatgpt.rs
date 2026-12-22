@@ -5,8 +5,11 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering::SeqCst},
+    },
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -23,6 +26,9 @@ use wordtaxi::{
 
 type Requests = Arc<Mutex<Vec<(String, String)>>>;
 type Answer = Arc<dyn Fn(&str, &str) -> (u16, String) + Send + Sync>;
+
+/// Instead of a status: the request is left hanging.
+const NEVER: u16 = 0;
 
 /// Answers every request with what `answer` makes of its path and body.
 async fn serve(answer: Answer) -> (String, Requests) {
@@ -62,6 +68,9 @@ async fn serve(answer: Answer) -> (String, Requests) {
                 let path = head.split_whitespace().nth(1).unwrap().to_string();
                 let (status, reply) = answer(&path, &body);
                 log.lock().unwrap().push((path, body));
+                if status == NEVER {
+                    return std::future::pending().await;
+                }
                 let reply = format!(
                     "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
                     reply.len()
@@ -108,7 +117,8 @@ async fn stand(name: &str, change: fn(&str, &str) -> Option<(u16, Value)>) -> St
     let sent = nonce.clone();
     let (address, seen) = serve(Arc::new(move |path, body| {
         if let Some((status, answer)) = change(path, body) {
-            return (status, answer.to_string());
+            let words = answer.as_str().map(String::from);
+            return (status, words.unwrap_or_else(|| answer.to_string()));
         }
         let form: HashMap<_, _> = url::form_urlencoded::parse(body.as_bytes()).into_owned().collect();
         match path {
@@ -310,7 +320,7 @@ async fn says_why_the_plan_cannot_be_used() {
     })
     .await;
     s.sign_in(|_| {}).await.0.unwrap();
-    let failure = chatgpt::ask(&s.app, "gpt-6-luna", "", "hola")
+    let failure = chatgpt::ask(&s.app, &s.app.http, "gpt-6-luna", "", "hola")
         .await
         .unwrap_err();
     assert_eq!(failure.code, "planlimit");
@@ -364,6 +374,65 @@ async fn a_translator_that_works_takes_over_and_a_later_problem_is_remembered() 
     assert_eq!(s.app.settings().engine, Some(Engine::Chatgpt));
     translate::stop_using(&s.app, Engine::Chatgpt).unwrap();
     assert_eq!(s.app.settings().engine, None);
+}
+
+#[tokio::test]
+async fn a_request_that_hangs_or_breaks_is_asked_again() {
+    static ASKED: AtomicUsize = AtomicUsize::new(0);
+    let s = stand("again", |path, _| {
+        // The first one hangs, the third one breaks off.
+        let first = || match ASKED.fetch_add(1, SeqCst) {
+            0 => Some((NEVER, Value::Null)),
+            2 => Some((500, json!({}))),
+            _ => None,
+        };
+        (path == "/v1/responses").then(first)?
+    })
+    .await;
+    s.sign_in(|_| {}).await.0.unwrap();
+    s.app
+        .update_settings(|x| x.engine = Some(Engine::Chatgpt))
+        .unwrap();
+    for (seconds, asked) in [(3..5, 2), (0..2, 4)] {
+        let start = Instant::now();
+        let direction = Direction::TheirsIn("Spanish");
+        let found = translate::translate(&s.app, "hola", "English", direction).await;
+        assert_eq!(found.unwrap().from, Some("Spanish"));
+        let took = start.elapsed().as_secs();
+        assert!(seconds.contains(&took), "{took} s");
+        assert_eq!(s.bodies("/v1/responses").len(), asked);
+    }
+}
+
+#[tokio::test]
+async fn writes_a_reply_and_says_what_it_means() {
+    let s = stand("reply", |path, _| {
+        let delta = json!({ "type": "response.output_text.delta", "delta": "sí, y tú?\n---\nyes, and you?" });
+        let events = format!("data: {delta}\n\ndata: {{\"type\":\"response.completed\"}}\n\n");
+        (path == "/v1/responses").then(|| (200, Value::String(events)))
+    })
+    .await;
+    s.sign_in(|_| {}).await.0.unwrap();
+    let using = |engine| s.app.update_settings(|x| x.engine = Some(engine)).unwrap();
+    using(Engine::Chatgpt);
+    let reply = translate::reply(&s.app, "estás bien?", Some("Spanish")).await;
+    let reply = reply.unwrap();
+    assert_eq!(
+        (reply.text.as_str(), reply.meaning.as_str()),
+        ("sí, y tú?", "yes, and you?")
+    );
+    let request: Value = serde_json::from_str(&s.bodies("/v1/responses")[0]).unwrap();
+    assert_eq!(request["input"][0]["content"], "estás bien?");
+    assert_eq!(request["reasoning"]["effort"], "none");
+    let system = request["instructions"].as_str().unwrap();
+    assert!(
+        system.contains("in Spanish,") && system.contains("says in English"),
+        "{system}"
+    );
+
+    using(Engine::Local);
+    let failure = translate::reply(&s.app, "hola", None).await.unwrap_err();
+    assert_eq!(failure.code, "noreply");
 }
 
 #[tokio::test]
