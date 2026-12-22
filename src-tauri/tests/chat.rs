@@ -8,6 +8,7 @@ mod hidden;
 use hidden::{Hidden, Reader, until};
 use std::{
     cell::Cell,
+    sync::{Once, mpsc},
     time::{Duration, Instant},
 };
 use windows::{
@@ -19,6 +20,23 @@ use windows::{
 };
 use wordtaxi::uia::{Blocked, Draft, DraftError, ReadError, Source, Uia, title};
 
+/// The app also has one all the time. Without it, Windows can fail to make the first ones if several
+/// tests start at the same moment.
+fn keep_one() {
+    static KEPT: Once = Once::new();
+    KEPT.call_once(|| {
+        let (ready, kept) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _kept = Uia::new().unwrap();
+            ready.send(()).unwrap();
+            loop {
+                std::thread::park();
+            }
+        });
+        kept.recv().unwrap();
+    });
+}
+
 struct Browser {
     uia: Uia,
     window: HWND,
@@ -29,6 +47,7 @@ struct Browser {
 
 impl Browser {
     fn open(name: &str) -> Self {
+        keep_one();
         let here = env!("CARGO_MANIFEST_DIR");
         let script = std::path::Path::new(here).join("target/chat/chat.js");
         assert!(script.exists(), "run `npm run build:chat` first");
