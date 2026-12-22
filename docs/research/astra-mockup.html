@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice chat · Local translator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#202c32);font:15px/1.48 var(--font-sans,system-ui);--ink:var(--muted-foreground,#58666e);--line:var(--border,#d7dedf);--accent:var(--primary,#126455);--paper:var(--card,#fff)}
+main{max-width:728px;margin:auto;border:1px solid var(--line);border-radius:var(--radius,14px);overflow:hidden;background:var(--background,#f6f8f7)}
+header,footer,.row,article{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{padding:13px 18px;background:var(--paper)}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line)}
+.grow{flex:1;min-width:0}
+small,time,aside{color:var(--ink);font-size:13px}
+time{margin-left:8px;font-size:12px}
+button,select,textarea{color:inherit;font:inherit;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius,8px);padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px;min-height:40px}
+button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+.action{color:var(--primary-foreground,white);background:var(--accent);border-color:transparent}
+section{padding:18px}
+article{align-items:start;flex-wrap:nowrap;margin:0 0 18px;overflow-wrap:anywhere}
+.avatar{display:grid;place-items:center;border-radius:50%;background:#f5c9a4;color:#613115;width:36px;height:36px;flex:none;font-weight:700}
+.mine{background:#c2e6dd;color:#14584a}
+.msg{white-space:pre-wrap}
+#log{max-height:230px;overflow:auto}
+#strip{background:var(--paper);border-left:4px solid var(--accent);padding:12px 14px;margin:0 0 14px;box-shadow:0 4px 14px #1634350c}
+#readout{margin-top:5px;font-size:17px}
+textarea{display:block;width:100%;resize:vertical;min-height:78px;padding:12px;margin:16px 0 10px}
+aside{padding:10px 0 0}
+kbd{font:12px var(--font-mono,monospace);background:var(--muted,#e9eeee);color:var(--foreground,#253337);padding:3px 5px;border-radius:4px}
+#prefs{border-bottom:1px solid var(--line);background:var(--paper)}
+#prefs label{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
+#preview{border:1px solid var(--line);padding:12px;background:var(--paper);margin:12px 0}
+#result{white-space:pre-wrap;margin:6px 0 12px;font-size:17px}
+[hidden]{display:none!important}
+@media(max-width:480px){section,header,footer{padding:12px}button{padding:8px 10px}.keys{display:none}.row{gap:7px}}
+</style>
+<main>
+<header><span class="avatar">L</span><div class="grow"><b>Lucía</b><br><small>Practice chat</small></div><button id="settings" aria-expanded="false">Settings</button></header>
+<section id="prefs" hidden>
+<label>My language <b>English</b></label>
+<label>Lucía speaks <select id="lang"><option>Spanish</option><option>French</option></select></label>
+<label>When I paste <select id="mode"><option>Replace selection</option><option>Append translation</option></select></label>
+<small>Changing language resets the practice chat. The reader uses the message area above the draft.</small>
+</section>
+<section>
+<div id="log" aria-live="polite"></div>
+<div id="strip"><div class="row"><b class="grow" id="direction"></b><button id="toggle">Pause</button></div><div id="readout" aria-live="polite"></div></div>
+<div class="row"><button id="next">Receive message</button><button id="once">Read latest</button></div>
+<textarea id="draft" rows="2" aria-label="Your draft" placeholder="Try Yes or Thanks"></textarea>
+<div id="preview" hidden><strong id="caption"></strong><div id="result" aria-live="polite"></div><div class="row"><button class="action" id="paste">Paste <span class="keys">· Ctrl V</span></button><button id="cancel">Cancel</button></div></div>
+<div class="row"><button id="translate">Translate to <span id="target"></span></button><span class="grow"></span><button class="action" id="send">Send</button></div>
+<aside id="hint" role="status"></aside>
+</section>
+<footer><small class="grow">Offline simulation · Sample phrases only</small><button id="reset">Reset chat</button></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), draft=$('draft'), log=$('log');
+const phrases=[
+['Are you playing tonight?','¿Vas a jugar esta noche?','Tu joues ce soir ?'],
+['We need one more.','Nos falta uno.','Il nous manque une personne.'],
+['See you in ten minutes!','¡Nos vemos en diez minutos!','À dans dix minutes !'],
+['Yes, give me five minutes.','Sí, dame cinco minutos.','Oui, donne-moi cinq minutes.'],
+['Thanks!','¡Gracias!','Merci !'],['Yes','Sí','Oui'],['No','No','Non'],['Hello','Hola','Salut'],['Good game!','¡Buena partida!','Bien joué !']];
+let column,index,live=true,last,pending;
+function hint(s){$('hint').textContent=s}
+function post(mine,body){
+ const item=document.createElement('article');
+ item.innerHTML='<span class="avatar'+(mine?' mine':'')+'">'+(mine?'Y':'L')+'</span><div class="grow"><b>'+(mine?'You':'Lucía')+'</b><time></time><div class="msg"></div></div>';
+ item.querySelector('time').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ item.querySelector('.msg').textContent=body;log.append(item);log.scrollTop=log.scrollHeight;
+}
+function read(){ $('readout').textContent=phrases[last][0] }
+function receive(){last=index++%3;post(false,phrases[last][column]);if(live)read()}
+function status(){
+ $('direction').textContent=(live?'Live':'Paused')+' · '+$('lang').value+' → English';
+ $('toggle').textContent=live?'Pause':'Resume';
+ if(live)read();else $('readout').textContent='Use Read latest for one message.';
+}
+function closePreview(){pending=null;$('preview').hidden=true}
+function reset(){
+ closePreview();column=1+$('lang').selectedIndex;index=0;log.replaceChildren();receive();status();
+ draft.value=phrases[3][0];$('target').textContent=$('lang').value;
+ hint('Try Receive message. Select the draft and press Ctrl Shift Space, or use Translate. Paste, then send.');
+}
+function norm(s){return s.trim().toLowerCase().replace(/[.!?]+$/,'')}
+function translate(){
+ closePreview();let a=draft.selectionStart,b=draft.selectionEnd;
+ if(a===b){a=0;b=draft.value.length}
+ const source=draft.value.slice(a,b),pair=phrases.find(p=>norm(p[0])===norm(source));
+ if(!pair){hint('Try “Yes”, “Thanks”, “Hello” or “Good game!”');return}
+ const value=($('mode').selectedIndex?source+'\n':'')+pair[column];
+ pending={a,b,value,original:draft.value};$('result').textContent=value;
+ $('caption').textContent='English → '+$('lang').value+' · '+$('mode').value;
+ $('preview').hidden=false;draft.focus();draft.setSelectionRange(a,b);
+ hint('Preview only. Paste to update the draft. Esc cancels.');
+}
+function paste(){
+ if(!pending)return;
+ const {a,b,value,original}=pending;closePreview();
+ if(draft.value!==original||draft.selectionStart!==a||draft.selectionEnd!==b){hint('Selection changed. Translate again.');return}
+ draft.setRangeText(value,a,b,'end');draft.focus();hint('Check the language and recipient before sending.');
+}
+function send(){
+ if(pending){hint('Paste or cancel the preview first.');return}
+ if(!draft.value.trim())return;
+ post(true,draft.value);draft.value='';hint('Sent in this practice chat. Try “Thanks!” next.');
+}
+$('settings').onclick=()=>{$('prefs').hidden=!$('prefs').hidden;$('settings').setAttribute('aria-expanded',String(!$('prefs').hidden))};
+$('next').onclick=receive;$('once').onclick=read;$('toggle').onclick=()=>{live=!live;status()};
+$('lang').onchange=$('reset').onclick=reset;$('mode').onchange=()=>{if(pending)translate()};
+$('translate').onclick=translate;$('paste').onclick=paste;$('send').onclick=send;
+$('cancel').onclick=()=>{closePreview();draft.focus();hint('Draft unchanged.')};
+draft.oninput=()=>{closePreview();hint('Select text and press Ctrl Shift Space, or use Translate for the whole draft.')};
+draft.onkeydown=e=>{
+ if(e.ctrlKey&&e.shiftKey&&e.code==='Space'){e.preventDefault();if(draft.selectionStart===draft.selectionEnd){hint('Select the draft first with Ctrl A.');return}translate()}
+ else if(pending&&e.ctrlKey&&e.key.toLowerCase()==='v'){e.preventDefault();paste()}
+ else if(e.key==='Escape')$('cancel').click();
+ else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}
+};
+reset();
+</script></html>
+

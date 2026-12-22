@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Translator mock-up</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--foreground,#1b1c1f);font:15px/1.45 var(--font-sans,system-ui,sans-serif)}
+:root{--ink2:var(--muted-foreground,#63666d);--line:var(--border,#dcdde1);--panel:var(--card,#fff);--soft:var(--muted,#f1f1f4);--pri:var(--primary,#3b5bdb);--onpri:var(--primary-foreground,#fff);--r:var(--radius,10px)}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+[hidden]{display:none!important}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;margin:0 0 14px;padding:0}
+.steps li{display:flex;gap:9px;align-items:flex-start;color:var(--ink2);font-size:14px;line-height:1.35}
+.steps i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:700 11px/1 var(--font-sans,system-ui)}
+.steps .now{color:var(--foreground,#1b1c1f)}
+.steps .now i{border-color:var(--pri)}
+.steps .done i{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.steps .done i::after{content:"✓"}
+
+.app{display:grid;grid-template-columns:148px minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);overflow:hidden}
+nav{background:var(--soft);padding:8px;border-right:1px solid var(--line)}
+nav button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 9px;align-items:center;width:100%;min-height:46px;padding:6px 8px;border:0;border-radius:7px;background:none;text-align:left}
+nav button[aria-current=true]{background:var(--panel)}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:13px;color:#fff;background:var(--c)}
+nav b{font-weight:600;font-size:14px}
+nav small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.2}
+
+.chat{display:flex;flex-direction:column}
+.log{height:236px;overflow:auto;padding:14px 14px 4px}
+.m{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 11px;padding:5px 8px;margin:0 -8px;border-radius:7px;cursor:default}
+.m.at{background:var(--soft)}
+.m .who{font-weight:600;font-size:14px}
+.m .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.m .av{grid-row:span 3;margin-top:2px}
+.ptr{position:absolute;right:12px;bottom:-4px;width:18px;height:18px;fill:var(--foreground,#111);stroke:var(--panel);stroke-width:1.5;pointer-events:none}
+
+/* everything the translator draws uses the accent, so it can't be mistaken for the chat app */
+.t{border:1.5px solid var(--pri);border-radius:9px;background:var(--panel);box-shadow:0 6px 18px #0003}
+.view{position:relative}
+.bub{position:absolute;left:55px;right:14px;z-index:2;padding:7px 11px 9px}
+.bub p{margin:0;font-size:16px;overflow-wrap:anywhere}
+.cap{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;color:var(--ink2);font-size:13px}
+.cap select{border:0;background:none;padding:2px 0;font-weight:600;color:var(--pri);cursor:pointer}
+.cap select option{color:#111;background:#fff}
+.cap .x{margin-left:auto}
+kbd{font:600 12px/1 var(--font-mono,ui-monospace,monospace);padding:3px 5px;border-radius:4px;background:var(--soft);color:var(--foreground,#111)}
+
+.write{padding:6px 14px 14px}
+#wb{margin:0 0 8px;padding:8px 11px}
+#wb p{margin:3px 0 0;overflow-wrap:anywhere}
+textarea{display:block;width:100%;height:62px;resize:none;border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:9px 11px;font-size:16px}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.samples button,.ghost{border:1px solid var(--line);border-radius:7px;background:none;padding:6px 10px;font-size:13.5px;min-height:34px}
+.samples button:hover,.ghost:hover{background:var(--soft)}
+
+.keys{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.key{border:1px solid var(--pri);border-bottom-width:4px;border-radius:9px;background:var(--pri);color:var(--onpri);font-weight:650;padding:8px 13px;min-height:46px}
+.key small{font-weight:450;font-size:13px;opacity:.85;margin-left:4px}
+.key:active{transform:translateY(2px);border-bottom-width:2px}
+.key.alt{background:none;color:inherit;border-color:var(--line)}
+.keys{justify-content:flex-start}
+
+#cc{padding:9px 13px 11px;margin-bottom:12px}
+#cc p{margin:3px 0 0;font-size:16px}
+#cc p:not(:last-child){color:var(--ink2);font-size:14px}
+
+.set{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:4px 16px}
+.set>div,.set fieldset{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 14px;align-items:center;margin:0;padding:11px 0;border:0;border-bottom:1px solid var(--line)}
+.set>:last-child{border:0}
+.set fieldset{align-items:start}
+.set legend{float:left;padding:2px 0 0;font-weight:600}
+.set label.n,.set span.n{font-weight:600}
+.set select{justify-self:start;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:6px 9px;min-height:36px}
+.set select option{color:#111;background:#fff}
+.opts{display:grid;gap:8px}
+.opts label{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;cursor:pointer}
+.opts small{display:block;color:var(--ink2);font-size:13px}
+input[type=radio],input[type=checkbox]{accent-color:var(--pri);width:17px;height:17px;margin:2px 0 0}
+
+@media(max-width:560px){
+ .steps{grid-template-columns:1fr;gap:6px}
+ .app{grid-template-columns:1fr}
+ nav{display:flex;border-right:0;border-bottom:1px solid var(--line);gap:4px;padding:6px}
+ nav button{grid-template-columns:minmax(0,1fr);min-height:44px}
+ nav .av{display:none}
+ .set>div,.set fieldset{grid-template-columns:1fr}
+ .set legend{float:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<ol class="steps">
+ <li id="s1" class="now"><i></i><span>Point at a message and press <kbd>Alt W</kbd> to read it</span></li>
+ <li id="s2"><i></i><span>Pick a sample reply and press <kbd>Alt T</kbd> to translate it</span></li>
+ <li id="s3"><i></i><span>Check it, then press <kbd>Enter</kbd> to send</span></li>
+</ol>
+
+<div class="app">
+ <nav aria-label="Chats" id="nav"></nav>
+ <div class="chat">
+  <div class="view"><div class="log" id="log" aria-live="polite"></div><div class="t bub" id="rb" role="status" hidden></div></div>
+  <div class="write">
+   <div id="wb" class="t" role="status" hidden></div>
+   <textarea id="box" aria-label="Message" placeholder="Message Mateo"></textarea>
+   <div class="samples" id="samples"></div>
+  </div>
+ </div>
+</div>
+
+<div class="keys">
+ <button class="key" id="read">Alt W <small>read theirs</small></button>
+ <button class="key" id="key">Alt T <small>translate mine</small></button>
+ <button class="key alt" id="send">Enter <small>send</small></button>
+ <button class="ghost" id="new">New message arrives</button>
+ <button class="ghost" id="setb" aria-expanded="false">Settings</button>
+</div>
+
+<div id="cc" class="t" hidden></div>
+
+<div class="set" id="set" hidden>
+ <div><label class="n" for="mine">My language</label><select id="mine"><option>English</option></select></div>
+ <div><span class="n">Read theirs</span><span><kbd>Alt W</kbd></span></div>
+ <div><span class="n">Translate mine</span><span><kbd>Alt T</kbd></span></div>
+ <fieldset><legend>Put the translation</legend><div class="opts">
+  <label><input type="radio" name="mode" value="replace" checked><span>In place of my text</span></label>
+  <label><input type="radio" name="mode" value="both"><span>Under my text, so both are sent</span></label></div></fieldset>
+ <fieldset><legend>Translate with</legend><div class="opts">
+  <label><input type="radio" name="eng" checked><span>My ChatGPT plan<small>Best with slang. Uses your plan's allowance.</small></span></label>
+  <label><input type="radio" name="eng"><span>An API key<small>DeepSeek, Claude or OpenCode. Pay as you go.</small></span></label>
+  <label><input type="radio" name="eng"><span>This PC<small>Free and private. 1.35 GB download. Weaker with slang.</small></span></label></div></fieldset>
+ <div><label class="n" for="live">Live captions<br><small style="font-weight:400;color:var(--ink2)">second release</small></label><label class="opts" style="display:flex;gap:9px;cursor:pointer"><input type="checkbox" id="live"><span>Show new messages from <span id="lw"></span> in English</span></label></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LANGS=['Spanish','Japanese'];
+const LINES=[
+ ['yeah tomorrow works, same time?',{Spanish:'sí, mañana puedo, ¿a la misma hora?',Japanese:'うん、明日いけるよ。同じ時間？'}],
+ ['gg you carried hard',{Spanish:'gg, te echaste el equipo al hombro',Japanese:'gg、マジでキャリーしてくれたね'}],
+ ['brb grabbing food',{Spanish:'ahora vuelvo, voy por comida',Japanese:'ちょっとご飯取ってくる、すぐ戻る'}]];
+const chats={
+ mateo:{name:'Mateo',c:'#c2553a',speaks:'Spanish',lang:null,live:false,cap:[],msgs:[
+  {t:'jajaja no mames wey, esa pelea estuvo brutal',en:'lol no way dude, that fight was brutal'},
+  {t:'¿la repetimos mañana?',en:'run it back tomorrow?'}],
+  next:[['órale, ahí nos vemos','sweet, see you there'],['trae a tu amigo, nos falta uno','bring your friend, we need one more'],['voy tarde, denme 10 min','running late, give me 10 min']]},
+ yuki:{name:'Yuki',c:'#2f7d6b',speaks:'Japanese',lang:null,live:false,cap:[],msgs:[
+  {t:'草 それはやばいw',en:"lmao that's wild"},{t:'明日もやる？',en:'wanna play again tomorrow?'}],
+  next:[['ごめん、10分遅れる',"sorry, I'll be 10 min late"],['もう一人呼んでいい？','can I invite one more person?']]},
+ sam:{name:'Sam',c:'#5a62b8',speaks:'English',lang:null,live:false,cap:[],msgs:[{t:'yo you on tonight?'},{t:'need a healer lol'}],next:[['sick, hopping on now']]}
+};
+let cur='mateo',at=1,undo=null,stage=1;
+const mode=()=>document.querySelector('[name=mode]:checked').value;
+const C=()=>chats[cur];
+const step=n=>{if(n!==stage)return;stage++;for(let i=1;i<4;i++)$('s'+i).className=i<stage?'done':i===stage?'now':''};
+const pick=(sel,id)=>`<select id="${id}" aria-label="Language of this chat">${LANGS.map(l=>`<option${l===sel?' selected':''}>${l}</option>`).join('')}</select>`;
+
+function nav(){$('nav').innerHTML=Object.entries(chats).map(([k,c])=>`<button data-k="${k}" aria-current="${k===cur}"><span class="av" style="--c:${c.c}">${c.name[0]}</span><span><b>${c.name}</b><small>writes ${c.speaks}</small></span></button>`).join('')}
+function log(){
+ const c=C();
+ $('log').innerHTML=c.msgs.map((m,i)=>`<div class="m${i===at?' at':''}" data-i="${i}"><span class="av" style="--c:${m.me?'#74777f':c.c}">${m.me?'Y':c.name[0]}</span><span class="who">${m.me?'You':c.name}</span><span class="tx">${esc(m.t)}</span>${i===at&&!m.me?'<svg class="ptr" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1l12 8-5.5 1L7 16z"/></svg>':''}</div>`).join('');
+}
+function caps(){const c=C();$('lw').textContent=c.name;$('live').checked=c.live;$('live').disabled=c.speaks==='English';
+ $('cc').hidden=!c.live;if(c.live)$('cc').innerHTML=`<div class="cap">Live captions · ${c.name} · ${c.speaks} to English</div>`+(c.cap.length?c.cap.slice(-3).map(x=>`<p>${esc(x)}</p>`).join(''):'<p>Waiting for a new message</p>')}
+function say(h){$('wb').hidden=!h;$('wb').innerHTML=h||''}
+function draw(){hide();nav();log();caps();$('box').placeholder='Message '+C().name}
+function bottom(){$('log').scrollTop=1e6}
+
+function put(src){
+ const c=C(),line=LINES.find(l=>l[0]===src.trim().toLowerCase());
+ if(!line){say('<div class="cap">This mock-up only knows the three sample replies.</div>');return}
+ const out=line[1][c.lang];undo=src;$('box').value=mode()==='both'?src+'\n'+out:out;
+ say(`<div class="cap"><span>English to ${pick(c.lang,'pl')}</span><span class="x"><kbd>Alt T</kbd> puts your text back</span></div>${mode()==='both'?'':`<p>${esc(src)}</p>`}`);
+ $('pl').onchange=e=>{c.lang=e.target.value;put(src)};
+ step(2);$('box').focus();
+}
+function hide(){$('rb').hidden=true}
+function read(){
+ const c=C(),m=c.msgs[at],rb=$('rb');
+ if(!m||m.me){say('<div class="cap">Point at one of their messages first.</div>');return}
+ if(!rb.hidden&&rb.dataset.i==at){hide();return}
+ rb.dataset.i=at;rb.hidden=false;
+ rb.innerHTML=m.en?`<div class="cap">${c.speaks} to English</div><p>${esc(m.en)}</p>`:'<div class="cap">Already in English</div>';
+ if(m.en)c.seen=c.speaks;
+ const el=$('log').querySelector('.at'),log=$('log');el.scrollIntoView({block:'nearest'});
+ let y=el.offsetTop-log.scrollTop+el.offsetHeight;if(y+rb.offsetHeight>log.clientHeight+20)y=el.offsetTop-log.scrollTop-rb.offsetHeight;
+ rb.style.top=y+'px';step(1);
+}
+function press(){
+ const c=C(),b=$('box');hide();
+ if(undo!==null){b.value=undo;undo=null;say('');b.focus();return}
+ if(!b.value.trim()){say('<div class="cap">Type a message first, or pick a sample reply.</div>');return}
+ if(c.lang){put(b.value);return}
+ say(`<div class="cap">Which language for ${c.name}? You're asked once per chat.</div><div class="samples">${[...LANGS].sort((a,b)=>(b===c.seen)-(a===c.seen)).map(l=>`<button data-l="${l}">${l}</button>`).join('')}</div>`);
+ $('wb').querySelectorAll('[data-l]').forEach(x=>x.onclick=()=>{c.lang=x.dataset.l;put(b.value)});
+}
+function send(){
+ const b=$('box'),t=b.value.trim();if(!t)return;
+ C().msgs.push({me:true,t});if(undo!==null)step(3);b.value='';undo=null;say('');at=-1;hide();log();bottom();
+}
+$('samples').innerHTML=LINES.map((l,i)=>`<button data-s="${i}">${l[0]}</button>`).join('');
+$('samples').onclick=e=>{const s=e.target.dataset.s;if(s===undefined)return;$('box').value=LINES[s][0];undo=null;say('');$('box').focus()};
+$('nav').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;cur=k;at=C().msgs.length-1;while(at>=0&&C().msgs[at].me)at--;undo=null;$('box').value='';say('');draw();bottom()};
+const aim=e=>{const i=e.target.closest('.m')?.dataset.i;if(i===undefined||+i===at)return;at=+i;hide();log()};
+$('log').addEventListener('pointermove',aim);$('log').addEventListener('click',aim);
+$('box').oninput=()=>{undo=null;say('')};
+$('box').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+addEventListener('keydown',e=>{if(e.key==='Escape')hide();if(!e.altKey||e.ctrlKey)return;if(e.code==='KeyT'){e.preventDefault();press()}if(e.code==='KeyW'){e.preventDefault();read()}});
+$('key').onclick=press;$('read').onclick=read;for(const w of ['wheel','touchmove'])$('log').addEventListener(w,hide,{passive:true});$('send').onclick=send;
+$('new').onclick=()=>{const c=C(),n=c.next.shift();if(!n)return;c.next.push(n);c.msgs.push({t:n[0],en:n[1]});if(c.live&&n[1])c.cap.push(n[1]);at=c.msgs.length-1;draw();bottom()};
+$('live').onchange=e=>{C().live=e.target.checked;caps()};
+$('setb').onclick=()=>{const s=$('set');s.hidden=!s.hidden;$('setb').setAttribute('aria-expanded',!s.hidden)};
+draw();bottom();
+}
+</script>
+</body>
+</html>
