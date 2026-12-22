@@ -5,13 +5,12 @@ use windows::Win32::Foundation::{POINT, RECT};
 
 /// Of the screen's height. More would hide too much of what is behind it.
 const HIGHEST: f64 = 0.85;
-/// The bubble doesn't end any closer below a pointer that is in it.
-const UNDER_POINTER: i32 = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// The translation is there, and until now they could only wait.
-    Answer,
+    /// The translation is there. Until now they could only wait, or read the original if they opened
+    /// that.
+    Answer { reading: bool },
     /// They opened something, or more came after the translation.
     More,
 }
@@ -22,6 +21,8 @@ pub struct Size {
     pub height: i32,
     /// The height in which it is still good to use, with the longest text scrolling.
     pub least: i32,
+    /// How far it reaches beyond a pointer that has to stay in it.
+    pub edge: i32,
 }
 
 pub fn inside(r: RECT, p: POINT, margin: i32) -> bool {
@@ -40,6 +41,11 @@ pub fn is_above(asked: bool, anchor: RECT, height: i32, screen: RECT) -> bool {
     let height = height.min(highest(screen));
     let stays = wanted >= height || (other < height && wanted >= other);
     asked == stays
+}
+
+/// How much higher it can get without anything in it moving.
+pub fn room(now: RECT, screen: RECT) -> i32 {
+    (screen.bottom - now.bottom).min(highest(screen) - (now.bottom - now.top))
 }
 
 fn highest(screen: RECT) -> i32 {
@@ -69,23 +75,30 @@ pub fn change(
 ) -> RECT {
     let height = size.height.min(highest(screen));
     let held = inside(old, pointer, 0);
-    if step == Step::Answer && !held {
+    if step == (Step::Answer { reading: false }) && !held {
         // The edge beside the message stays, so the message stays visible.
         let top = if above { old.bottom - height } else { old.top };
         return on_screen(old.left, top, size.width, height, screen);
     }
     // The top stays, with everything that they can be reading or pointing at. If there is no room
     // for more under it, the text scrolls before anything moves.
-    let mut height = height;
-    if step == Step::Answer {
-        height = height.max(pointer.y + UNDER_POINTER - old.top);
+    let (mut width, mut height, mut least) = (size.width, height, size.least);
+    if let Step::Answer { reading } = step {
+        if held {
+            width = width.max(pointer.x + size.edge - old.left);
+            height = height.max(pointer.y + size.edge - old.top);
+        }
+        if !reading {
+            least = height;
+        }
     }
     let room = screen.bottom - old.top;
-    height = height.min(room.max(size.least.min(height)));
-    on_screen(old.left, old.top, size.width, height, screen)
+    height = height.min(room.max(least.min(height)));
+    on_screen(old.left, old.top, width, height, screen)
 }
 
 fn on_screen(left: i32, top: i32, width: i32, height: i32, screen: RECT) -> RECT {
+    let width = width.min(screen.right - screen.left);
     let clamp = |v: i32, low: i32, high: i32| v.min(high).max(low);
     let left = clamp(left, screen.left, screen.right - width);
     let top = clamp(top, screen.top, screen.bottom - height);
@@ -120,6 +133,7 @@ mod tests {
             width,
             height,
             least: 320,
+            edge: 12,
         }
     }
 
@@ -154,15 +168,21 @@ mod tests {
 
     #[test]
     fn the_answer_keeps_the_side() {
-        let answer = |old, above, size, (x, y)| {
-            change(old, Step::Answer, above, size, SCREEN, POINT { x, y })
+        let to = |reading, old, above, size, (x, y)| {
+            let step = Step::Answer { reading };
+            change(old, step, above, size, SCREEN, POINT { x, y })
         };
+        let answer = |old, above, size, pointer| to(false, old, above, size, pointer);
+        // They opened the original and moved the pointer out of the way to read it.
+        let reading = to(true, ABOVE, true, size(300, 400), AWAY);
+        assert_eq!(reading, r(50, 300, 350, 700));
         let to = |height, pointer| answer(ABOVE, true, size(300, height), pointer);
         assert_eq!(to(400, AWAY), r(50, 200, 350, 600));
         assert_eq!(to(200, AWAY), r(50, 400, 350, 600));
         // With the pointer in it, what is under the pointer stays there.
         assert_eq!(to(400, (100, 350)), r(50, 300, 350, 700));
         assert_eq!(to(120, (100, 500)), r(50, 300, 350, 512));
+        assert_eq!(to(120, (340, 310)), r(50, 300, 352, 420));
         let low = r(50, 600, 350, 700);
         let up = answer(low, false, size(300, 300), AWAY);
         assert_eq!(up, r(50, 500, 350, 800));
@@ -206,12 +226,15 @@ mod tests {
             let mut now = size(next(200, 480), next(60, 1000));
             let above = is_above(next(0, 2) == 0, anchor, now.height, screen);
             let mut old = beside(anchor, above, now, screen);
-            for step in [Step::Answer, Step::More, Step::More] {
+            let answer = Step::Answer {
+                reading: next(0, 2) == 0,
+            };
+            for step in [answer, Step::More, Step::More] {
                 let pointer = POINT {
                     x: next(-300, 900),
                     y: next(40, 840),
                 };
-                now = size(now.width.max(next(200, 640)), next(60, 1000));
+                now = size(next(200, 640), next(60, 1000));
                 let to = change(old, step, above, now, screen, pointer);
                 let all = [
                     to.left >= screen.left,
@@ -220,8 +243,9 @@ mod tests {
                     to.bottom <= screen.bottom,
                 ];
                 assert!(all.iter().all(|ok| *ok), "{to:?} from {old:?}");
-                let grows = to.bottom - to.top >= old.bottom - old.top;
-                if inside(old, pointer, 0) && (grows || step == Step::Answer) {
+                let grows = to.bottom - to.top >= old.bottom - old.top
+                    && to.right - to.left >= old.right - old.left;
+                if inside(old, pointer, 0) && (grows || step == answer) {
                     assert!(inside(to, pointer, 0), "{to:?} from {old:?}, {pointer:?}");
                 }
                 old = to;

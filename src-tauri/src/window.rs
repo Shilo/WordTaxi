@@ -344,12 +344,20 @@ fn open_page(page: &str, handle: AppHandle) -> Result<(), Failure> {
 }
 
 #[tauri::command]
-fn bubble_fit(number: u64, width: f64, height: f64, least: f64, desktop: State<Desktop>) {
+fn bubble_fit(
+    number: u64,
+    width: f64,
+    height: f64,
+    least: f64,
+    open: bool,
+    desktop: State<Desktop>,
+) {
     desktop.send(Event::Fit {
         number,
         width,
         height,
         least,
+        open,
     });
 }
 

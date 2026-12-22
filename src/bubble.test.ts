@@ -262,15 +262,66 @@ test('a long text makes it wider, and it does not get narrower before another me
 });
 
 test('the languages for your own text are above the button, because that bubble grows upwards', async () => {
-  const order = () => [...box().firstElementChild!.children].map((e) => e.classList[0]);
+  const order = () => [...box().querySelectorAll('.original, .main-text, .languages, .status, .corner')].map((e) => e.classList[0]);
   for (const [bubble, all] of [
     [{ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } }, ['original', 'languages', 'status', 'corner']],
-    [reading, ['original', 'text', 'status', 'corner', 'languages']],
+    [reading, ['original', 'text', 'status', 'languages', 'corner']],
   ] as const) {
+    events.room({ payload: 200 });
     show(bubble);
     box().querySelector<HTMLButtonElement>('.pick')!.click();
     await vi.waitFor(() => expect(order()).toEqual(all));
   }
+});
+
+test('without room under it, a list of languages opens above the button too', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(188);
+  const isAbove = async (bubble: object, room: number) => {
+    show(bubble as Record<string, unknown>);
+    events.room({ payload: room });
+    box().querySelector<HTMLButtonElement>('.pick')!.click();
+    await vi.waitFor(() => expect(box().querySelector('.languages')).not.toBeNull());
+    return box().querySelector('.languages')!.nextElementSibling === box().querySelector('.status');
+  };
+  expect(await isAbove(reading, 100)).toBe(true);
+  expect(await isAbove({ ...reading, original: 'other' , from: 'Dutch' }, 188)).toBe(false);
+  vi.restoreAllMocks();
+});
+
+test('a list they opened stays open when the reply comes', async () => {
+  show(reading);
+  button('From Spanish. Change the language')!.click();
+  await vi.waitFor(() => expect(box().querySelector('.languages')).not.toBeNull());
+  const list = box().querySelector('.languages')!;
+  for (const reply of [{ state: 'busy' }, { state: 'copied', text: 'sí', meaning: 'yes' }]) {
+    show({ ...reading, reply });
+    expect(box().querySelector('.languages')).toBe(list);
+    expect(box().querySelector<HTMLButtonElement>('.icon-reply')!.closest('button')!.disabled).toBe(reply.state === 'busy');
+  }
+});
+
+test('every bubble starts with its own width', () => {
+  const width = () => box().style.getPropertyValue('--least');
+  const measured = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+  for (const bubble of [{ kind: 'offer', why: 'changed', mine: false, text: 'a long one' }, { kind: 'offer', why: 'changed', mine: false, text: 'short' }]) {
+    let before = '?';
+    measured.mockImplementation(() => { before = width(); return new DOMRect(0, 0, 300, 100); });
+    show(bubble);
+    expect(before).toBe('');
+    expect(width()).toBe('300px');
+  }
+  measured.mockRestore();
+});
+
+test('what they scrolled to stays there in another language', async () => {
+  show(reading);
+  box().querySelector<HTMLButtonElement>('.words')!.click();
+  const place = () => box().querySelector('.words > span')!;
+  const old = place();
+  old.scrollTop = 40;
+  events.language({ payload: 'Spanish' });
+  await vi.waitFor(() => expect(place()).not.toBe(old));
+  expect(place().scrollTop).toBe(40);
 });
 
 test('a translated draft says how to undo it, and can be closed', () => {

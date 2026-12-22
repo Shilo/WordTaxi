@@ -16,10 +16,12 @@ html { background: transparent; overflow: hidden }
   background: var(--panel);
   box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
-#bubble.free { width: max-content; max-width: 424px; height: auto }
-#bubble.free:has(.main-text, .undo, .tools) { max-width: 480px }
-#bubble.free.wide { max-width: 640px }
-#bubble > div { display: flex; flex-direction: column; gap: 6px; height: 100% }
+#bubble.free { --wanted: 424px; width: max-content; min-width: var(--least); max-width: min(var(--wanted), var(--most)); height: auto }
+#bubble.free:has(.main-text, .undo, .tools) { --wanted: 480px }
+#bubble.free.wide { --wanted: 640px }
+.still, .still .text { overflow: hidden !important }
+#bubble > div, .foot { display: flex; flex-direction: column; gap: 6px }
+#bubble > div { height: 100% }
 #bubble > div > * { flex: none }
 .corner { position: absolute; top: 5px; inset-inline-end: 6px; display: flex; gap: 2px }
 #bubble > div > :first-child { margin-inline-end: 54px }

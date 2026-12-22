@@ -73,6 +73,8 @@ pub enum Event {
         height: f64,
         /// The height in which it is still good to use.
         least: f64,
+        /// They opened the original.
+        open: bool,
     },
     SettingsChanged,
     /// Whether the settings window wants to know when the user does a shortcut in it.
@@ -839,12 +841,13 @@ impl Worker {
                 width,
                 height,
                 least,
+                open,
             } => {
                 self.look_at_front(); // they may have left just now
                 if number == self.number && self.shown.is_some() {
                     self.drawing = None;
                     self.size = (width, height, least);
-                    self.place();
+                    self.place(open);
                 }
             }
             Event::SettingsChanged => {
@@ -906,7 +909,7 @@ impl Worker {
             if let Some(Shown::Offer { draft, .. }) = &self.shown
                 && draft.window == window
             {
-                self.place();
+                self.place(false);
             }
         }
     }
@@ -1691,15 +1694,17 @@ impl Worker {
     }
 
     /// Below the message or above the text box, inside the screen it is on. After that, it stays
-    /// there as well as it can. Only beside a text box it follows that.
-    fn place(&mut self) {
+    /// there as well as it can. Only beside a text box it follows that. `reading` says whether they
+    /// opened the original.
+    fn place(&mut self, reading: bool) {
         let text_box = self.shown_draft().map(|d| self.uia.place_of(d));
         // The window may have moved to another screen in the meantime.
         self.anchor = text_box.unwrap_or(self.anchor);
         let (old, pointer) = (self.bubble(), pointer());
         let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
         let held = visible && inside(old, pointer, 0);
-        let new = !visible || text_box.is_some() || (self.aimed && !held);
+        let by_text_box = text_box.is_some() || self.above;
+        let new = !visible || by_text_box || (self.aimed && !held);
         let waits = matches!(self.shown, Some(Shown::Working));
         unsafe {
             let monitor = MonitorFromRect(&self.anchor, MONITOR_DEFAULTTONEAREST);
@@ -1714,19 +1719,30 @@ impl Worker {
                 width: real(self.size.0),
                 height: real(self.size.1),
                 least: real(self.size.2),
+                edge: real(12.0),
             };
             let (anchor, screen) = (self.anchor, info.rcWork);
             let to = if new {
-                self.is_above = place::is_above(self.above, anchor, size.height, screen);
+                if !visible || self.aimed {
+                    self.is_above = place::is_above(self.above, anchor, size.height, screen);
+                }
                 place::beside(anchor, self.is_above, size, screen)
             } else {
                 let answered = self.waited && !waits;
-                let step = if answered { Step::Answer } else { Step::More };
+                let step = if answered {
+                    Step::Answer { reading }
+                } else {
+                    Step::More
+                };
                 place::change(old, step, self.is_above, size, screen, pointer)
             };
             self.aimed = false;
             self.waited = waits;
-            self.slipped = (held && !inside(to, pointer, 0)).then_some(pointer);
+            if held {
+                self.slipped = (!inside(to, pointer, 0)).then_some(pointer);
+            }
+            let room = f64::from(place::room(to, screen)) / scale;
+            let _ = self.handle.emit_to("bubble", "room", room);
             let (x, y) = (to.left, to.top);
             if MonitorFromWindow(self.window, MONITOR_DEFAULTTONULL) != monitor {
                 // First onto that screen, because Windows resizes a window that changes scale.
@@ -1793,7 +1809,7 @@ impl Worker {
         } else if over {
             self.hide();
         } else if visible && self.shown_draft().is_some_and(moved) {
-            self.place();
+            self.place(false);
         }
     }
 

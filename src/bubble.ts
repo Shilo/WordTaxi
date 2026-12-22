@@ -36,23 +36,43 @@ const MANY = 6;
 const FEW = 5;
 /** What the bubble is about. As long as that stays, it only gets wider. */
 let subject = '';
+/** How much higher it can get without anything in it moving. */
+let room = Infinity;
 
 /** Asks the app to make the window as big as the bubble and show it. The bubble then fills the window,
  * and if that got less room than this asks for, the text scrolls. */
 function fit() {
   const text = box.querySelector<HTMLElement>('.main-text');
-  const place = text?.scrollTop ?? 0;
+  const places = scrolled();
+  // On a small screen with large letters, even this is too much.
+  box.style.setProperty('--most', `${screen.availWidth - 2 * EDGE}px`);
   box.classList.add('free');
   const lines = text ? text.offsetHeight / LINE : 0;
   // Not while the original is open, because its lines would break in other places.
-  if (lines > MANY && !box.querySelector('.original.open')) box.classList.add('wide');
+  const open = box.querySelector('.original.open') !== null;
+  if (lines > MANY && !open) box.classList.add('wide');
   const { width, height } = box.getBoundingClientRect();
   const spare = text ? Math.max(0, text.offsetHeight - FEW * LINE) : 0;
   box.classList.remove('free');
-  box.style.minWidth = `${width}px`;
-  if (text) text.scrollTop = place;
-  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE, least: height - spare + 2 * EDGE });
+  box.style.setProperty('--least', `${width}px`);
+  places();
+  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE, least: height - spare + 2 * EDGE, open });
 }
+
+/** Remembers how far they scrolled, to do that again. */
+function scrolled() {
+  const parts = () => [box, box.querySelector('.words > span'), box.querySelector('.main-text')];
+  const before = parts().map((part) => part?.scrollTop ?? 0);
+  return () => parts().forEach((part, i) => { if (part) part.scrollTop = before[i]; });
+}
+
+/** While the window was still smaller, there may have been a scroll bar. That makes the lines shorter,
+ * so more of them, and then it stays although there is room now. */
+addEventListener('resize', () => {
+  box.classList.add('still');
+  void box.offsetHeight;
+  box.classList.remove('still');
+});
 
 /** Parts that can still be there in the next bubble, by what they say. Then they stay the same element:
  * they may be scrolling it, or have the focus or a selection in it. */
@@ -113,6 +133,9 @@ const status = (look: string, ...content: Content[]) =>
     h('button', { class: 'taxi', title: t('bubble.settings'), 'aria-label': t('bubble.settings'), onclick: openSettings },
       h('img', { src: taxi, srcset: `${smallTaxi} 1x, ${taxi} 1.25x`, alt: '' })),
     ...content);
+/** The line under the text, with what they open in it. It stays the same while more comes under it. */
+const foot = (about: unknown[], content: () => Content[]) =>
+  keep(`foot: ${JSON.stringify(about)}`, () => h('div', { class: 'foot' }, status('', ...content())));
 const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => unknown, word?: string) => {
   const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
   return button;
@@ -173,11 +196,15 @@ function picker(language: string | null, label: WhisperKey, other: string | null
       if (!known.length) known = await invoke<string[]>('languages');
       list?.remove();
       list = languages(known.filter((l) => l !== language && l !== other), 999, command);
-      // The bubble of your own text grows upwards. Under the button, the list would push that away.
-      const line = pick.closest('.status')!;
-      if (open && last?.kind === 'written') line.before(list);
-      else if (open) line.parentElement!.append(list);
+      if (open) {
+        const line = pick.closest('.status')!;
+        line.parentElement!.append(list);
+        // The bubble of your own text grows upwards, and others too if there is no room under them.
+        // Then a list under the button would push that away.
+        if (last?.kind === 'written' || list.offsetHeight > room) line.before(list);
+      }
       fit();
+      if (open) list.scrollIntoView({ block: 'nearest' });
     },
   }, name, icon('down'));
   return pick;
@@ -221,11 +248,11 @@ function replied(reply: Reply): Content[] {
 }
 
 function show(bubble: Bubble) {
-  const now = 'original' in bubble ? JSON.stringify(bubble.original) : bubble.kind;
+  const now = JSON.stringify('original' in bubble ? bubble.original : bubble);
   if (now !== subject) {
     subject = now;
     box.classList.remove('wide');
-    box.style.minWidth = '';
+    box.style.removeProperty('--least');
   }
   switch (bubble.kind) {
     case 'working':
@@ -233,24 +260,35 @@ function show(bubble: Bubble) {
         bubble.original && original(bubble.original, bubble.source),
         bubble.original && bubble.doing === 'theirs' && expected(bubble.original),
         status('busy', t(`bubble.working.${bubble.doing}`)));
-    case 'read':
-      return draw(original(bubble.original, bubble.source), translated(bubble.text),
-        status('',
+    case 'read': {
+      const { reply, from, to, source, canSelect, canReply } = bubble;
+      const line = foot([from, to, source, canSelect, canReply], () => [
           ...fill('bubble.fromTo', {
-            from: picker(bubble.from, 'bubble.changeFrom', bubble.to),
-            to: picker(bubble.to, 'bubble.changeTo', bubble.from, 'bubble_pick_to'),
+            from: picker(from, 'bubble.changeFrom', to),
+            to: picker(to, 'bubble.changeTo', from, 'bubble_pick_to'),
           }),
           h('span', { class: 'tools' },
-            bubble.source === 'screen' && about(bubble.canSelect),
+            source === 'screen' && about(canSelect),
             copier(t('bubble.copyTranslation'), 'bubble_copy'),
-            bubble.canReply && tool(t(bubble.reply?.state === 'copied' ? 'bubble.writeAnother' : 'bubble.writeReply'), icon('reply'), (button) => {
+            canReply && tool('', icon('reply'), (button) => {
               button.disabled = true;
               void invoke('bubble_reply');
-            }, t('bubble.reply')))),
-        ...(bubble.reply ? replied(bubble.reply) : []));
+            }, t('bubble.reply'))),
+      ]);
+      const button = line.querySelector('.icon-reply')?.closest('button');
+      if (button) {
+        button.title = t(reply?.state === 'copied' ? 'bubble.writeAnother' : 'bubble.writeReply');
+        button.setAttribute('aria-label', button.title);
+        button.disabled = reply?.state === 'busy';
+      }
+      return draw(original(bubble.original, source), translated(bubble.text), line, ...(reply ? replied(reply) : []));
+    }
     case 'same':
       return draw(original(bubble.original, bubble.source),
-        status('', ...fill('bubble.alreadyIn', { language: picker(bubble.to, 'bubble.changeAlready') }), bubble.source === 'screen' && h('span', { class: 'tools' }, about(bubble.canSelect))));
+        foot([bubble.to, bubble.source, bubble.canSelect], () => [
+          ...fill('bubble.alreadyIn', { language: picker(bubble.to, 'bubble.changeAlready') }),
+          bubble.source === 'screen' && h('span', { class: 'tools' }, about(bubble.canSelect)),
+        ]));
     case 'ask':
       return draw(
         title(false, t('bubble.whichLanguage', { chat: apart(bubble.chat) })),
@@ -259,8 +297,10 @@ function show(bubble: Bubble) {
     case 'written':
       return draw(
         original(bubble.original),
-        status('', ...fill('bubble.nowIn', { language: picker(bubble.to, 'bubble.changeNow', bubble.from) }),
-          h('span', { class: 'undo' }, ...fill(`bubble.undo.${bubble.undo.way}`, { keys: keys(bubble.undo.keys) }))));
+        foot([bubble.to, bubble.from, bubble.undo], () => [
+          ...fill('bubble.nowIn', { language: picker(bubble.to, 'bubble.changeNow', bubble.from) }),
+          h('span', { class: 'undo' }, ...fill(`bubble.undo.${bubble.undo.way}`, { keys: keys(bubble.undo.keys) })),
+        ]));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(
@@ -287,10 +327,13 @@ void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
   last = payload;
   show(payload);
 });
+void listen<number>('room', ({ payload }) => { room = payload; });
 // This window is always there, so it also tells the menu of the icon beside the clock what to say.
 subscribe(() => {
   kept.clear();
+  const places = scrolled();
   if (last) show(last);
+  places();
   void invoke('name_tray_menu', { settings: t('tray.settings'), quit: t('tray.quit') });
 });
 void listen<string>('language', ({ payload }) => speak(payload));
