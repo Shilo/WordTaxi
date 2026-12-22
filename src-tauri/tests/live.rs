@@ -54,15 +54,20 @@ fn idle_seconds() -> u32 {
 fn watch_for_the_user() {
     extern "system" fn key(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         let event = unsafe { &*(l.0 as *const KBDLLHOOKSTRUCT) };
-        if code >= 0 && !event.flags.contains(LLKHF_INJECTED) {
-            TOUCHED.store(true, SeqCst);
+        if code >= 0 && !event.flags.contains(LLKHF_INJECTED) && !TOUCHED.swap(true, SeqCst) {
+            println!("stopped by a key");
         }
         unsafe { CallNextHookEx(None, code, w, l) }
     }
     extern "system" fn mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         let event = unsafe { &*(l.0 as *const MSLLHOOKSTRUCT) };
-        if code >= 0 && event.flags & LLMHF_INJECTED == 0 {
-            TOUCHED.store(true, SeqCst);
+        if code >= 0 && event.flags & LLMHF_INJECTED == 0 && !TOUCHED.swap(true, SeqCst) {
+            let mut before = POINT::default();
+            let _ = unsafe { GetCursorPos(&mut before) };
+            println!(
+                "stopped by the mouse: {:#x}, {before:?} to {:?}",
+                w.0, event.pt
+            );
         }
         unsafe { CallNextHookEx(None, code, w, l) }
     }
@@ -523,7 +528,7 @@ fn open_browser() -> (Screen, Job) {
     let automation: IUIAutomation =
         unsafe { CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER) }.unwrap();
     let root = unsafe { automation.ElementFromHandle(chat) }.unwrap();
-    let s = Screen {
+    let mut s = Screen {
         automation,
         chat,
         root,
@@ -531,6 +536,8 @@ fn open_browser() -> (Screen, Job) {
     go_to(chat);
     s.in_front();
     until("the messages", 15, || {
+        // One from before the page was there stays empty.
+        s.root = unsafe { s.automation.ElementFromHandle(chat) }.ok()?;
         s.find(UIA_AutomationIdPropertyId, "chat-messages-1-0")
     });
     pause(2500); // the model loads
