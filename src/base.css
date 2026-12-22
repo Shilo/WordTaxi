@@ -1,28 +1,59 @@
+/* WordTaxi's look. Taxi yellow means "press this": the two keys, and the one button to press next.
+   It is always a filled area with dark text, because on white it is too pale for text and lines. */
 :root {
   color-scheme: light dark;
-  --ink: light-dark(#1b1c1f, #f1f2f4);
-  --soft-ink: light-dark(#5c5f66, #a9adb6);
-  --panel: light-dark(#fff, #1f2024);
-  --page: light-dark(#f4f4f7, #151619);
-  --line: light-dark(#d8d9de, #3a3c43);
-  --hover: light-dark(#eef0f6, #2b2d34);
-  /* Taxi yellow is for surfaces. On white it is too pale for text and thin lines, so those use --main. */
+  --page: light-dark(#f4f3f0, #171611);
+  --panel: light-dark(#fff, #23211b);
+  --hover: light-dark(#eceae4, #312e26);
+  --line: light-dark(#dcd9d1, #3a372e);
+  --edge: #8a8473;
+  --ink: light-dark(#1f1b12, #f4f2ec);
+  --soft: light-dark(#625d52, #b5b0a3);
   --taxi: #ffc21a;
+  --taxi-hover: #ffd45c;
   --on-taxi: #1f1b12;
-  --main: light-dark(#1f1b12, #ffc93c);
   --bad: light-dark(#b3261e, #ff9d94);
-  font: 15px/1.45 system-ui, sans-serif;
+  --good: light-dark(#25753a, #7fd18b);
+  font: 15px/22px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);
+  accent-color: var(--ink);
+  scrollbar-color: var(--edge) transparent;
 }
 * { box-sizing: border-box; min-width: 0 }
-body { margin: 0 }
+body, h1, h2, h3, p { margin: 0 }
+::selection { background: var(--taxi); color: var(--on-taxi) }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+
 button, select, input { font: inherit; color: inherit }
-button { cursor: pointer }
-:focus-visible { outline: 2px solid var(--main); outline-offset: 2px }
+button, select { cursor: pointer }
+.plain, .main, .black, select, input[type=password] {
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.plain, .main, .black { flex: none; white-space: nowrap }
+.plain:hover, select:hover { background-color: var(--hover) }
+.main { border-color: light-dark(var(--on-taxi), var(--taxi)); background: var(--taxi); color: var(--on-taxi); font-weight: 600 }
+.main:hover { background: var(--taxi-hover) }
+button:active { transform: translateY(1px) }
+button:disabled { opacity: .55; cursor: default; transform: none }
+
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+.icon-alert { width: 18px; height: 18px; margin-top: 2px; fill: var(--bad); fill-rule: evenodd; stroke: none }
+.soft { color: var(--soft); font-size: 13px; line-height: 18px }
+
+.keys { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px }
 kbd {
-  font: 600 12px/1 ui-monospace, Consolas, monospace;
-  padding: 3px 6px;
+  flex: none;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
   border-radius: 4px;
-  background: var(--hover);
-  white-space: nowrap;
+  background: var(--panel);
+  color: var(--ink);
+  font: 600 13px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  text-align: center;
 }

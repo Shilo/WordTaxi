@@ -8,38 +8,39 @@ html { background: transparent; overflow: hidden }
   top: 10px;
   width: max-content;
   max-width: 380px;
-  padding: 8px 12px 10px;
-  border: 2px solid var(--taxi);
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--panel);
-  box-shadow: 0 3px 9px #0004;
+  box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
-p { margin: 2px 0 0; font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 320px; overflow: auto }
-.original { font-size: 14px; color: var(--soft-ink) }
-.line { display: flex; align-items: baseline; gap: 14px; color: var(--soft-ink); font-size: 13px }
-.line b { color: var(--ink); font-size: 14px }
-.end { margin-left: auto; white-space: nowrap }
-.close {
-  margin-left: auto;
-  border: 0;
-  background: none;
-  font-size: 18px;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: 5px;
+#bubble > div { display: grid; gap: 6px }
+.text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.wrote { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.wrote span { color: var(--soft) }
+
+/* Whose bubble it is, and what it knows about the text above */
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
+.status img { width: 20px; height: 20px; flex: none }
+.status.says { color: var(--ink); font-size: 15px }
+.undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
+.pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
+.pick:hover, .close:hover, .languages button:hover { background: var(--hover) }
+
+.title { display: flex; align-items: flex-start; gap: 8px }
+.title b { flex: 1; font-weight: 600; overflow-wrap: anywhere }
+.close { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px -8px -3px 0; border: 0; border-radius: 6px; background: none; color: var(--soft) }
+.under { padding-left: 26px; overflow-wrap: anywhere }
+.copy { margin-left: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
+.action { margin: 4px 0 2px 26px }
+
+.languages { display: flex; flex-wrap: wrap; gap: 6px }
+.languages button { min-height: 32px; padding: 4px 11px; border: 1px solid var(--edge); border-radius: 6px; background: none }
+.languages .more { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; border-color: transparent }
+.languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 350px; max-height: 188px; overflow: auto }
+.languages.all button { border-color: transparent; text-align: left }
+
+@media (prefers-reduced-motion: no-preference) {
+  .busy img { animation: drive .7s ease-in-out infinite alternate }
+  @keyframes drive { to { transform: translateY(-2px) } }
 }
-.change { border: 0; background: none; padding: 1px 3px; border-radius: 5px; color: var(--main); font-weight: 600 }
-.change::after { content: ' ▾' }
-.languages { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
-.languages.all { max-height: 190px; overflow: auto }
-.languages button {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: none;
-  padding: 5px 10px;
-  font-size: 14px;
-}
-.languages button:hover, .close:hover, .change:hover { background: var(--hover) }
-.languages .more { border-color: transparent; color: var(--main) }
-.actions { margin-top: 8px }
-.main { border: 0; border-radius: 7px; background: var(--taxi); color: var(--on-taxi); font-weight: 600; padding: 6px 14px }

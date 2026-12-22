@@ -21,6 +21,7 @@
     "@types/node": "^25.9.13",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "happy-dom": "21.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "slate": "0.148.1",

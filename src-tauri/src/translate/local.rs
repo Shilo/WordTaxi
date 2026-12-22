@@ -45,6 +45,8 @@ pub struct Local {
     downloading: AtomicBool,
     stop: Notify,
     received: AtomicU64,
+    /// Why the last download or first start failed, for a window opened since then.
+    failure: std::sync::Mutex<Option<Failure>>,
 }
 
 struct Server {
@@ -66,6 +68,7 @@ impl Local {
             downloading: AtomicBool::new(false),
             stop: Notify::new(),
             received: AtomicU64::new(0),
+            failure: Default::default(),
         })
     }
 
@@ -87,6 +90,17 @@ impl Local {
         self.downloading
             .load(Relaxed)
             .then(|| (self.received.load(Relaxed) * 100 / total).min(100))
+    }
+
+    pub fn failure(&self) -> Option<Failure> {
+        self.failure
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn set_failure(&self, failure: Option<Failure>) {
+        *self.failure.lock().unwrap_or_else(|e| e.into_inner()) = failure;
     }
 
     pub fn cancel(&self) {

@@ -1,8 +1,11 @@
 //! Reads chat messages and text boxes through UI Automation, the interface screen readers use.
 
 use crate::{
-    draft, message,
-    windows_list::{exe_of, is_discord, process_of},
+    clipboard::Borrowed,
+    draft,
+    keys::Press,
+    message,
+    windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use message::{Kind, Node};
 use std::time::{Duration, Instant};
@@ -15,8 +18,8 @@ use windows::{
         UI::{
             Accessibility::*,
             WindowsAndMessaging::{
-                GA_ROOT, GetAncestor, GetForegroundWindow, GetWindowRect, GetWindowTextW,
-                WindowFromPoint,
+                GA_ROOT, GUITHREADINFO, GetAncestor, GetForegroundWindow, GetGUIThreadInfo,
+                GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, WindowFromPoint,
             },
         },
     },
@@ -27,13 +30,18 @@ pub struct Uia {
     automation: IUIAutomation,
     walker: IUIAutomationTreeWalker,
     snapshot: IUIAutomationCacheRequest,
+    /// Matches what a window with readable content has at least one of.
+    content: IUIAutomationCondition,
 }
 
 /// A message found under the pointer.
 pub struct Found {
     pub text: String,
     pub rect: RECT,
-    pub element: IUIAutomationElement,
+    /// None if it was read off the screen or copied.
+    pub element: Option<IUIAutomationElement>,
+    /// Read off the screen, so a letter may be wrong.
+    pub off_screen: bool,
 }
 
 /// What the user had typed when they pressed the shortcut.
@@ -43,7 +51,16 @@ pub struct Draft {
     pub chat: String,
     pub text: String,
     pub rect: RECT,
-    element: IUIAutomationElement,
+    place: Place,
+}
+
+/// The text box a draft is in.
+#[derive(Clone)]
+enum Place {
+    Seen(IUIAutomationElement),
+    /// Somewhere in this window, which has the keyboard but shows Windows only a picture. Gajim is
+    /// like that. Its text can only be copied and pasted.
+    Hidden(HWND),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,7 +74,13 @@ pub enum ReadError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DraftError {
     NoTextBox,
+    /// There may be one, but Windows can't look into this app. `hidden_draft` can.
+    Hidden,
     Empty,
+    /// Nothing was copied: no text box, an empty one, or one that doesn't let its text be copied.
+    NothingCopied,
+    /// The clipboard is busy, or holds something that couldn't be put back.
+    Clipboard,
     /// A Japanese, Chinese or Korean word is still being typed.
     Composing,
 }
@@ -68,8 +91,10 @@ pub enum Blocked {
     Changed,
     /// Mentions, emoji or code would be lost. Nothing was typed.
     Rich,
-    /// It has a line break, which only Discord is known to take without sending. Nothing was typed.
-    Lines,
+    /// The text had to be pasted, but the clipboard couldn't be used. Nothing was typed.
+    Clipboard,
+    /// The app didn't take the new text. The box still has the draft.
+    Fixed,
     /// The translation has other links than the draft, or fewer emoji. Nothing was typed.
     Lost,
     /// The text was typed, but the box doesn't show what it should.
@@ -105,6 +130,11 @@ impl Draft {
         is_discord(&exe_of(process_of(self.window)))
     }
 
+    /// Whether its text can only be known by copying it.
+    pub fn is_hidden(&self) -> bool {
+        matches!(self.place, Place::Hidden(_))
+    }
+
     pub fn with_text(&self, text: String) -> Self {
         Self {
             text,
@@ -138,7 +168,23 @@ impl Uia {
             snapshot.SetTreeScope(TreeScope_Subtree)?;
             snapshot.SetTreeFilter(&automation.RawViewCondition()?)?;
             snapshot.SetAutomationElementMode(AutomationElementMode_None)?;
+
+            // Not buttons: a title bar has those even when there is nothing else.
+            let kinds = [
+                UIA_TextControlTypeId,
+                UIA_EditControlTypeId,
+                UIA_DocumentControlTypeId,
+                UIA_HyperlinkControlTypeId,
+                UIA_ListItemControlTypeId,
+            ];
+            let mut content = automation.CreateFalseCondition()?;
+            for kind in kinds {
+                let one = automation
+                    .CreatePropertyCondition(UIA_ControlTypePropertyId, &kind.0.into())?;
+                content = automation.CreateOrCondition(&content, &one)?;
+            }
             Ok(Self {
+                content,
                 walker: automation.RawViewWalker()?,
                 automation,
                 snapshot,
@@ -214,7 +260,8 @@ impl Uia {
         Ok(Found {
             text: text.ok_or(ReadError::NoText)?,
             rect,
-            element,
+            element: Some(element),
+            off_screen: false,
         })
     }
 
@@ -247,10 +294,21 @@ impl Uia {
         Some(node_from_cache(&root))
     }
 
-    /// Whether the message is no longer where it was: scrolled, deleted or another chat.
+    /// Whether the message is no longer where it was: scrolled, deleted or another chat. Not known
+    /// if it was read off the screen.
     pub fn moved(&self, found: &Found) -> bool {
-        unsafe { found.element.CurrentBoundingRectangle() }
-            .map_or(true, |r| !same_rect(r, found.rect))
+        found.element.as_ref().is_some_and(|e| {
+            unsafe { e.CurrentBoundingRectangle() }.map_or(true, |r| !same_rect(r, found.rect))
+        })
+    }
+
+    /// Whether this window shows Windows no text at all, only a picture.
+    pub fn shows_nothing(&self, window: HWND) -> bool {
+        unsafe { self.automation.ElementFromHandle(window) }.is_ok_and(|root| self.is_blank(&root))
+    }
+
+    fn is_blank(&self, element: &IUIAutomationElement) -> bool {
+        unsafe { element.FindFirst(TreeScope_Descendants, &self.content) }.is_err()
     }
 
     /// The text box with the keyboard focus, and what is typed in it, if it is in this window.
@@ -270,29 +328,45 @@ impl Uia {
         window: HWND,
         element: IUIAutomationElement,
     ) -> std::result::Result<Draft, DraftError> {
-        // In Discord, only the boxes for messages: its search is a combo box, and names, settings and
-        // the like have a single line.
-        let discord = is_discord(&exe_of(process_of(window)));
-        let usable = unsafe {
-            element.CurrentControlType() == Ok(UIA_EditControlTypeId)
-                && (!discord
-                    || element
-                        .CurrentAriaProperties()
-                        .is_ok_and(|p| p.to_string().contains("multiline=true")))
-                && element.CurrentIsPassword().is_ok_and(|p| !p.as_bool())
-                && element
-                    .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
-                    .and_then(|v| v.CurrentIsReadOnly())
-                    .is_ok_and(|r| !r.as_bool())
+        let exe = exe_of(process_of(window));
+        let password = unsafe { element.CurrentIsPassword() }.is_ok_and(|p| p.as_bool());
+        let kind = unsafe { element.CurrentControlType() }.unwrap_or_default();
+        let writable = is_writable(&element);
+        let usable = if password {
+            false
+        } else if is_discord(&exe) {
+            // Only the boxes for messages: its search is a combo box, and names, settings and the
+            // like have a single line.
+            let properties = unsafe { element.CurrentAriaProperties() }.unwrap_or_default();
+            let lines = properties.to_string().contains("multiline=true");
+            kind == UIA_EditControlTypeId && lines && writable
+        } else {
+            // Notepad calls its text box a document, and some web pages a group.
+            [
+                UIA_EditControlTypeId,
+                UIA_DocumentControlTypeId,
+                UIA_GroupControlTypeId,
+                UIA_CustomControlTypeId,
+            ]
+            .contains(&kind)
+                && writable
         };
-        if !usable {
-            return Err(DraftError::NoTextBox);
+        if !usable || self.text_of(&element).is_none() {
+            let text_box = usable || self.is_hidden(&element, kind);
+            let hidden = !password && !is_discord(&exe) && !is_terminal(&exe) && text_box;
+            return Err(if hidden {
+                DraftError::Hidden
+            } else {
+                DraftError::NoTextBox
+            });
         }
         if composing(&element) {
             return Err(DraftError::Composing);
         }
         let text = self.text_of(&element).ok_or(DraftError::NoTextBox)?;
-        if text.trim().is_empty() {
+        // Some web pages report a thing without text in an empty box.
+        let empty = |c: char| c.is_whitespace() || c == '\u{fffc}';
+        if text.chars().all(empty) || is_only_label(&element, &text) {
             return Err(DraftError::Empty);
         }
         let rect = unsafe { element.CurrentBoundingRectangle() }.unwrap_or_default();
@@ -301,8 +375,46 @@ impl Uia {
             chat: draft::chat_name(&title(window)),
             text,
             rect,
-            element,
+            place: Place::Seen(element),
         })
+    }
+
+    /// Whether the keyboard goes to something that says nothing about itself. A list or a button does.
+    fn is_hidden(&self, element: &IUIAutomationElement, kind: UIA_CONTROLTYPE_ID) -> bool {
+        let vague = [
+            UIA_WindowControlTypeId,
+            UIA_PaneControlTypeId,
+            UIA_CustomControlTypeId,
+            UIA_GroupControlTypeId,
+            UIA_DocumentControlTypeId,
+        ];
+        vague.contains(&kind) && self.is_blank(element)
+    }
+
+    /// The draft in a window that Windows can't look into. Copies it the way a person would, and
+    /// puts the clipboard back.
+    pub fn hidden_draft(
+        &self,
+        window: HWND,
+        press: impl Fn(Press) -> bool,
+    ) -> std::result::Result<Draft, DraftError> {
+        let place = focus_of(window);
+        let mut clipboard = Borrowed::new().ok_or(DraftError::Clipboard)?;
+        let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
+        press(Press::Unselect);
+        let text = draft::visible(&copied.ok_or(DraftError::NothingCopied)?);
+        if text.trim().is_empty() {
+            return Err(DraftError::Empty);
+        }
+        let mut draft = Draft {
+            window,
+            chat: draft::chat_name(&title(window)),
+            text,
+            rect: RECT::default(),
+            place: Place::Hidden(place),
+        };
+        draft.rect = self.place_of(&draft);
+        Ok(draft)
     }
 
     fn text_of(&self, element: &IUIAutomationElement) -> Option<String> {
@@ -314,38 +426,52 @@ impl Uia {
         }
     }
 
-    /// What the draft's text box holds now.
+    /// What the draft's text box holds now, if that can be known without copying it.
     pub fn current_text(&self, draft: &Draft) -> Option<String> {
-        self.text_of(&draft.element)
+        match &draft.place {
+            Place::Seen(element) => self.text_of(element),
+            Place::Hidden(_) => None,
+        }
     }
 
     /// Whether the keyboard still goes to the draft's window and text box.
     pub fn has_focus(&self, draft: &Draft) -> bool {
-        unsafe {
-            GetForegroundWindow() == draft.window
-                && self
-                    .automation
-                    .GetFocusedElement()
-                    .is_ok_and(|now| self.same_element(&now, &draft.element))
-        }
+        let same = || match &draft.place {
+            Place::Seen(element) => unsafe { self.automation.GetFocusedElement() }
+                .is_ok_and(|now| self.same_element(&now, element)),
+            Place::Hidden(place) => focus_of(draft.window) == *place,
+        };
+        let front = unsafe { GetForegroundWindow() };
+        front == draft.window && same()
     }
 
     /// Where the draft's text box is now, or else the bottom of its window.
     pub fn place_of(&self, draft: &Draft) -> RECT {
-        let now = unsafe { draft.element.CurrentBoundingRectangle() }.unwrap_or_default();
+        let now = match &draft.place {
+            Place::Seen(element) => unsafe { element.CurrentBoundingRectangle() },
+            Place::Hidden(_) => Ok(RECT::default()),
+        }
+        .unwrap_or_default();
         if now.right > now.left {
             return now;
         }
         let mut window = RECT::default();
         let _ = unsafe { GetWindowRect(draft.window, &mut window) };
         RECT {
+            // Beside the list of chats that most apps have on the left.
+            left: window.left + (window.right - window.left) / 3,
             top: window.bottom - 60,
             ..window
         }
     }
 
     pub fn same_box(&self, a: &Draft, b: &Draft) -> bool {
-        a.window == b.window && a.chat == b.chat && self.same_element(&a.element, &b.element)
+        let same = match (&a.place, &b.place) {
+            (Place::Seen(a), Place::Seen(b)) => self.same_element(a, b),
+            (Place::Hidden(a), Place::Hidden(b)) => a == b,
+            _ => false,
+        };
+        a.window == b.window && a.chat == b.chat && same
     }
 
     fn same_element(&self, a: &IUIAutomationElement, b: &IUIAutomationElement) -> bool {
@@ -356,9 +482,11 @@ impl Uia {
         draft::chat_name(&title(draft.window)) == draft.chat
     }
 
-    /// Whether the same chat still holds the same draft, wherever the focus is.
+    /// Whether the same chat still holds the same draft, wherever the focus is. For a hidden draft
+    /// only the chat is known.
     pub fn same_text(&self, draft: &Draft) -> bool {
-        self.same_chat(draft) && self.current_text(draft).as_deref() == Some(&draft.text)
+        let same = || self.current_text(draft).as_deref() == Some(&draft.text);
+        self.same_chat(draft) && (draft.is_hidden() || same())
     }
 
     /// Whether the draft was edited or sent. Not known while the user is in another chat.
@@ -381,14 +509,17 @@ impl Uia {
         in_place: impl Fn() -> bool,
         type_text: impl FnOnce(&str) -> bool,
     ) -> std::result::Result<(), Blocked> {
-        if !self.same_text(draft) || composing(&draft.element) {
+        let Place::Seen(element) = &draft.place else {
+            return Err(Blocked::Changed);
+        };
+        if !self.same_text(draft) || composing(element) {
             return Err(Blocked::Changed);
         }
-        if !draft::is_plain(&draft.text) || self.has_objects(&draft.element) {
+        if !draft::is_plain(&draft.text) || self.has_objects(element) {
             return Err(Blocked::Rich);
         }
         let pattern: IUIAutomationTextPattern =
-            unsafe { draft.element.GetCurrentPatternAs(UIA_TextPatternId) }
+            unsafe { element.GetCurrentPatternAs(UIA_TextPatternId) }
                 .map_err(|_| Blocked::Changed)?;
         let all = unsafe { pattern.DocumentRange() }.map_err(|_| Blocked::Changed)?;
         if !in_place() {
@@ -413,8 +544,7 @@ impl Uia {
         // Left selected, the draft would be wiped by the next key the user presses. Selecting also
         // takes the focus, so this is only for when the user is still in the box.
         unsafe {
-            if draft
-                .element
+            if element
                 .CurrentHasKeyboardFocus()
                 .is_ok_and(|yes| yes.as_bool())
             {
@@ -430,6 +560,63 @@ impl Uia {
         Err(blocked)
     }
 
+    /// The same for a hidden draft: copies it to see that it is unchanged, pastes over it, and copies
+    /// again to see that it worked. A paste never sends, even with line breaks.
+    pub fn replace_hidden(
+        &self,
+        draft: &Draft,
+        new: &str,
+        in_place: impl Fn() -> bool,
+        press: impl Fn(Press) -> bool,
+    ) -> std::result::Result<(), Blocked> {
+        if !self.same_chat(draft) || !in_place() {
+            return Err(Blocked::Changed);
+        }
+        if !draft::is_plain(&draft.text) {
+            return Err(Blocked::Rich);
+        }
+        let mut clipboard = Borrowed::new().ok_or(Blocked::Clipboard)?;
+        let copy = |clipboard: &mut Borrowed| {
+            let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
+            copied.map(|raw| draft::visible(&raw))
+        };
+        let blocked = if copy(&mut clipboard).as_deref() != Some(&draft.text) || !in_place() {
+            Blocked::Changed
+        } else if !clipboard.put(new) {
+            Blocked::Clipboard
+        } else if !press(Press::Paste) {
+            Blocked::Unsure
+        } else {
+            let expected = draft::visible(new);
+            let mut now = None;
+            let done = wait_for(Duration::from_millis(1500), || {
+                // The app takes the text off the clipboard a moment later. Copying before that would
+                // take it away.
+                std::thread::sleep(Duration::from_millis(150));
+                // The user left, and the keys would go to another window.
+                if !in_place() {
+                    return true;
+                }
+                now = copy(&mut clipboard);
+                now.as_deref() == Some(&expected)
+            });
+            if done && now.as_deref() == Some(&expected) {
+                press(Press::Unselect);
+                return Ok(());
+            }
+            if now.as_deref() == Some(&draft.text) {
+                Blocked::Fixed
+            } else {
+                Blocked::Unsure
+            }
+        };
+        // Left selected, the draft would be wiped by the next key the user presses.
+        if in_place() {
+            press(Press::Unselect);
+        }
+        Err(blocked)
+    }
+
     /// Emoji, mentions and links the chat app has already turned into objects.
     fn has_objects(&self, element: &IUIAutomationElement) -> bool {
         fn any(node: &Node) -> bool {
@@ -438,6 +625,51 @@ impl Uia {
             })
         }
         self.node(element).is_none_or(|n| any(&n))
+    }
+}
+
+/// Longer than any app needs to copy a chat message, unless there is nothing to copy.
+const COPYING: Duration = Duration::from_millis(400);
+
+/// The window inside this one that gets the key presses.
+fn focus_of(window: HWND) -> HWND {
+    let mut info = GUITHREADINFO {
+        cbSize: size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        let _ = GetGUIThreadInfo(GetWindowThreadProcessId(window, None), &mut info);
+    }
+    info.hwndFocus
+}
+
+/// Whether the user can type in it.
+fn is_writable(element: &IUIAutomationElement) -> bool {
+    unsafe {
+        if let Ok(value) =
+            element.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+        {
+            return value.CurrentIsReadOnly().is_ok_and(|r| !r.as_bool());
+        }
+        // Formatted text has no simple value, but says it of its text.
+        element
+            .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+            .and_then(|p| {
+                p.DocumentRange()?
+                    .GetAttributeValue(UIA_IsReadOnlyAttributeId)
+            })
+            .is_ok_and(|r| bool::try_from(&r) == Ok(false))
+    }
+}
+
+/// Browsers give an empty box's label as its text: "Type a message".
+fn is_only_label(element: &IUIAutomationElement, text: &str) -> bool {
+    unsafe {
+        element.CurrentName().is_ok_and(|name| name == text)
+            && element
+                .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                .and_then(|p| p.CurrentValue())
+                .is_ok_and(|value| draft::visible(&value.to_string()).trim().is_empty())
     }
 }
 

@@ -383,7 +383,7 @@ fn both_shortcuts_work_with_real_keys() {
     let start = Instant::now();
     println!(
         "read: {} ({} ms)",
-        s.bubble_says("the reading", 12, "English"),
+        s.bubble_says("the reading", 12, "From "),
         start.elapsed().as_millis()
     );
     s.keys(&alt_w, 60);
@@ -399,14 +399,14 @@ fn both_shortcuts_work_with_real_keys() {
     println!("written: {theirs}");
     println!(
         "bubble: {}",
-        s.bubble_says("the bubble", 3, "puts your text back")
+        s.bubble_says("the bubble", 3, "to undo")
     );
     s.keys(&alt_t, 60);
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
     // Change the language with the mouse. The bubble must not end up with the focus.
     s.keys(&alt_t, 60);
-    s.bubble_says("the bubble", 12, "puts your text back");
+    s.bubble_says("the bubble", 12, "to undo");
     s.click_in_bubble("Change the language");
     s.click_in_bubble("German");
     let german = s.draft_is("German", 12, |d| {
@@ -465,13 +465,16 @@ fn both_shortcuts_work_with_real_keys() {
     println!("left and back: {}", s.bubble_says("the offer", 3, "Copy"));
     s.draft_is("my own text", 3, |d| d == r#""where are you now""#);
 
-    // Two lines: this isn't Discord's own app, so they are not typed.
+    // Two lines: this isn't Discord's own app, where typing them could send, so they are pasted.
+    let mine = r#""hello my friend\nsee you tomorrow""#;
     s.write("hello my friend\nsee you tomorrow");
     s.keys(&alt_t, 60);
-    println!("two lines: {}", s.bubble_says("the offer", 12, "Copy"));
-    s.draft_is("both lines still there", 3, |d| {
-        d == r#""hello my friend\nsee you tomorrow""#
+    let theirs = s.draft_is("both lines translated", 12, |d| {
+        d.contains("\\n") && !d.contains("friend") && !d.contains("tomorrow")
     });
+    println!("two lines: {theirs}");
+    s.keys(&alt_t, 60);
+    s.draft_is("both of my lines back", 5, |d| d == mine);
     // In Discord they are typed like this, which must not send.
     s.keys(&[VK_CONTROL, VK_A], 20);
     assert!(type_text("hola amigo\nnos vemos"));

@@ -2,9 +2,11 @@
 
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS,
-    KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_F1, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, GetLastInputInfo, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD,
+    KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
+    LASTINPUTINFO, MAPVK_VK_TO_VSC, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MapVirtualKeyW,
+    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_LWIN, VK_MENU, VK_RETURN, VK_RIGHT,
+    VK_RWIN, VK_SHIFT, VK_V,
 };
 
 /// A key that no keyboard has. Pressed while Alt is held, it stops the app from opening its menu
@@ -93,6 +95,71 @@ pub fn type_text(text: &str) -> bool {
         }
     }
     send(&inputs)
+}
+
+/// What a person would press to work with text in any program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Press {
+    CopyAll,
+    CopySelected,
+    Paste,
+    /// Goes to the end of the selected text, so that the next key doesn't replace it.
+    Unselect,
+}
+
+impl Press {
+    /// Whether Ctrl is held, and the keys to press one after the other.
+    pub fn keys(self) -> (bool, &'static [VIRTUAL_KEY]) {
+        match self {
+            Self::CopyAll => (true, &[VK_A, VK_C]),
+            Self::CopySelected => (true, &[VK_C]),
+            Self::Paste => (true, &[VK_V]),
+            Self::Unselect => (false, &[VK_RIGHT]),
+        }
+    }
+}
+
+/// Everything goes to Windows in one call, like `type_text`.
+pub fn press_keys(what: Press) -> bool {
+    let (ctrl, keys) = what.keys();
+    let stroke = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| {
+        // Some programs go by the place on the keyboard instead of the key's name.
+        let place = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) } as u16;
+        let arrow = if key == VK_RIGHT {
+            KEYEVENTF_EXTENDEDKEY.0
+        } else {
+            0
+        };
+        press(key, place, KEYBD_EVENT_FLAGS(flags.0 | arrow))
+    };
+    let down = KEYBD_EVENT_FLAGS(0);
+    let mut inputs = Vec::new();
+    if ctrl {
+        inputs.push(stroke(VK_CONTROL, down));
+    }
+    for key in keys {
+        inputs.extend([stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)]);
+    }
+    if ctrl {
+        inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
+    }
+    send(&inputs)
+}
+
+/// Changes with every key, click, scroll and mouse move.
+pub fn last_input() -> u32 {
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    let _ = unsafe { GetLastInputInfo(&mut last) };
+    last.dwTime
+}
+
+/// Whether Alt, Ctrl or Shift is held, as at the start of a shortcut.
+pub fn holding() -> bool {
+    let held = |key: &VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
+    [VK_MENU, VK_CONTROL, VK_SHIFT].iter().any(held)
 }
 
 pub fn keep_menu_closed() {

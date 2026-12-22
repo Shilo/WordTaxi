@@ -93,7 +93,7 @@ pub fn visible(raw: &str) -> String {
 pub fn chat_name(title: &str) -> String {
     let mut rest = title.trim();
     // The unread count and dot come and go while the chat stays the same.
-    while let Some(next) = rest.strip_prefix(['•', '●', '*']).or_else(|| {
+    while let Some(next) = rest.strip_prefix(['•', '●', '*', '!']).or_else(|| {
         let (count, after) = rest.strip_prefix('(')?.split_once(')')?;
         count
             .chars()
@@ -102,17 +102,24 @@ pub fn chat_name(title: &str) -> String {
     }) {
         rest = next.trim_start();
     }
-    let parts: Vec<_> = rest
-        .split(" | ")
-        .flat_map(|p| p.split(" - "))
+    let even = rest.replace(['–', '—', '|'], "-");
+    let parts: Vec<_> = even
+        .split(" - ")
         .map(str::trim)
-        .filter(|p| !p.is_empty() && !p.eq_ignore_ascii_case("discord"))
+        .filter(|p| !p.is_empty() && !p.eq_ignore_ascii_case("discord") && !is_count(p))
         .collect();
     if parts.is_empty() {
         rest.to_string()
     } else {
         parts.join(" · ")
     }
+}
+
+/// "(3)" or "3 new items", which other apps have in the middle or at the end.
+fn is_count(part: &str) -> bool {
+    let part = part.trim_matches(['(', ')']);
+    let words = part.trim_start_matches(|c: char| c.is_ascii_digit() || c == '+');
+    words.len() < part.len() && matches!(words.trim(), "" | "new item" | "new items" | "unread")
 }
 
 #[cfg(test)]
@@ -197,6 +204,12 @@ mod tests {
             chat_name("#general | Friends - Discord"),
             "#general · Friends"
         );
+        assert_eq!(
+            chat_name("! general (Channel) - Acme - 3 new items - Slack"),
+            "general (Channel) · Acme · Slack"
+        );
+        assert_eq!(chat_name("Mateo – (12)"), "Mateo");
+        assert_eq!(chat_name("Room 12 – 7 friends"), "Room 12 · 7 friends");
         assert_eq!(chat_name("Discord"), "Discord");
         assert_eq!(chat_name("(hi) there"), "(hi) there");
     }

@@ -19,11 +19,11 @@ A small Windows tray app, MIT. It starts with Discord, and you can switch it on 
 
 ## Rules that keep it safe
 
-1. It never sends a message. A line break is typed as Shift+Enter, and only in the Discord app. Anywhere else, Discord in a browser included, a translation with several lines gets a Copy button.
+1. It never sends a message. A line break is typed as Shift+Enter, and only in the Discord app. Anywhere else, Discord in a browser included, a translation with several lines is pasted, which never sends.
 2. Before replacing text it checks the window, its title, the text box and the draft, and checks the focus once more right before typing. If anything differs, it shows the translation with a Copy button instead.
 3. Alt+T only restores your English if it is the same text box and the translated text hasn't been edited.
 4. If the pointer is between two messages, it asks you to point again. It reads only from the window in front.
-5. It types the translation. It touches the clipboard only when you press Copy.
+5. It types the translation. It uses the clipboard only when you press Copy, for line breaks and emoji outside Discord, and in apps that hide their text. Then it puts back what was there, and it does nothing if it couldn't.
 6. It leaves the draft alone if emoji, links, mentions or code would be lost, or while an Asian-language keyboard is still composing a word.
 7. Translation gives up after 12 seconds and says so.
 8. Messages are untrusted text. The model gets no tools, files or history.
@@ -87,7 +87,19 @@ With real key presses, in a visible Edge window and with the model on this PC, i
 
 That was a real fault: with every processor thread busy, as with a game running, the local model needed over 20 seconds a message. It now runs at a slightly higher priority on half the processor, and needs about 0.4 seconds.
 
-Not tested: typing in Discord, a real ChatGPT sign-in, a translation with a real DeepSeek, Claude or OpenCode key (a wrong key is reported correctly by all three), games, and Asian-language keyboards.
+Text boxes in other apps, on a hidden desktop, each with a draft swapped for a translation:
+
+| Made with | Used by | Result |
+| --- | --- | --- |
+| Quill, Lexical, ProseMirror, CKEditor, plain boxes, in Edge | Many web chats | Works, also with line breaks |
+| Plain boxes, in Firefox | | Works, also with line breaks |
+| Qt | Telegram, among others | Works, also with line breaks |
+| WPF, and rich text in Windows Forms | Windows programs | Works |
+| GTK 4 | Gajim | Hidden from Windows. Works over the clipboard, in about 0.4 seconds |
+
+Reading off the screen got Spanish exactly right and Japanese nearly so, from pictures of a Gajim-like chat in light and dark. It takes about 0.2 seconds.
+
+Not tested: the apps Telegram, WhatsApp, Slack, Teams and Signal themselves, real chats in Gajim, typing in Discord, a real ChatGPT sign-in, a translation with a real DeepSeek, Claude or OpenCode key (a wrong key is reported correctly by all three), games, and Asian-language keyboards.
 
 ## Where the two of us disagreed
 

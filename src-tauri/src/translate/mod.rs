@@ -75,6 +75,25 @@ impl Failure {
         }
     }
 
+    /// Whether it stays until the user changes something in the settings window.
+    pub fn fixed_in_settings(&self) -> bool {
+        let codes = [
+            "engine",
+            "nokey",
+            "key",
+            "credit",
+            "model",
+            "signin",
+            "rejected",
+            "declined",
+            "plan",
+            "blocked",
+            "planlimit",
+            "download",
+        ];
+        codes.contains(&self.code)
+    }
+
     /// The meaning of an HTTP error that every service shares.
     pub fn from_status(status: u16, detail: &str) -> Self {
         let code = match status {
@@ -124,8 +143,70 @@ pub async fn translate(
     to: &str,
     direction: Direction,
 ) -> Result<Translation, Failure> {
+    let round = app.round();
     let engine = app.settings().engine.ok_or(Failure::new("engine"))?;
-    tokio::time::timeout(LIMIT, ask(app, engine, text, to, direction))
+    let result = ask_in_time(app, engine, None, text, to, direction).await;
+    app.remember(round, &result);
+    result
+}
+
+/// Translates a sample with this engine. `key` is a new API key for it, which isn't saved yet.
+pub async fn try_out(app: &Arc<App>, engine: Engine, key: Option<&str>) -> Result<String, Failure> {
+    let round = app.round();
+    let to = if app.settings().my_language == "Spanish" {
+        "English"
+    } else {
+        "Spanish"
+    };
+    if engine == Engine::Local {
+        app.local.start().await?; // may take longer than a message should
+    }
+    let sample = "yeah tomorrow works, same time?";
+    let result = ask_in_time(app, engine, key, sample, to, Direction::Mine).await;
+    if key.is_none() && app.settings().engine == Some(engine) {
+        app.remember(round, &result);
+    }
+    result.map(|t| t.text)
+}
+
+/// Makes this engine the one in use, but only if it works. So what works now never stops working
+/// because the user looked at something else.
+pub async fn switch_to(
+    app: &Arc<App>,
+    engine: Engine,
+    key: Option<&str>,
+) -> Result<String, Failure> {
+    let text = try_out(app, engine, key).await?;
+    if let Some(key) = key {
+        app.update_secrets(|s| drop(s.keys.insert(engine, key.to_string())))?;
+    }
+    start_using(app, Some(engine))?;
+    Ok(text)
+}
+
+pub fn start_using(app: &App, engine: Option<Engine>) -> Result<(), Failure> {
+    app.update_settings(|s| s.engine = engine)?;
+    app.next_round();
+    Ok(())
+}
+
+/// After its key or sign-in is gone. Another one may be in use.
+pub fn stop_using(app: &App, engine: Engine) -> Result<(), Failure> {
+    if app.settings().engine == Some(engine) {
+        start_using(app, None)?;
+    }
+    Ok(())
+}
+
+async fn ask_in_time(
+    app: &Arc<App>,
+    engine: Engine,
+    key: Option<&str>,
+    text: &str,
+    to: &str,
+    direction: Direction,
+) -> Result<Translation, Failure> {
+    tokio::time::timeout(LIMIT, ask(app, engine, key, text, to, direction))
         .await
         .map_err(|_| Failure::new("timeout"))?
 }
@@ -133,6 +214,7 @@ pub async fn translate(
 async fn ask(
     app: &Arc<App>,
     engine: Engine,
+    new_key: Option<&str>,
     text: &str,
     to: &str,
     direction: Direction,
@@ -141,10 +223,9 @@ async fn ask(
     let model = settings.model(engine);
     let system = instructions(to, direction);
     let key = || {
-        app.secrets()
-            .keys
-            .get(&engine)
-            .cloned()
+        new_key
+            .map(str::to_string)
+            .or_else(|| app.secrets().keys.get(&engine).cloned())
             .ok_or(Failure::new("nokey"))
     };
     let answer = match engine {

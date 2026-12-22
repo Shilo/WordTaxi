@@ -6,13 +6,13 @@ use crate::{
     keys::Shortcut,
     languages::LANGUAGES,
     store::Settings,
-    translate::{self, Direction, Engine, Failure, Model, chatgpt, signin},
+    translate::{self, Engine, Failure, Model, chatgpt, signin},
     windows_list,
 };
 use serde::Serialize;
 use std::{collections::HashMap, sync::Arc, time::Instant};
 use tauri::{
-    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -46,8 +46,12 @@ struct View {
     plans: Vec<Model>,
     installed: bool,
     downloading: Option<u64>,
+    /// Why the last download failed.
+    install_failure: Option<Failure>,
     /// Shortcuts that another program has taken.
     taken: Vec<String>,
+    /// Why the translator in use can't translate.
+    problem: Option<Failure>,
 }
 
 #[derive(Serialize)]
@@ -69,11 +73,18 @@ fn describe(app: &App) -> View {
     });
     let taken = [&settings.read_shortcut, &settings.write_shortcut]
         .into_iter()
-        .filter(|s| !Shortcut::parse(s).is_some_and(desktop::is_free))
+        .filter(|s| Shortcut::parse(s).is_none_or(desktop::is_taken))
         .cloned()
         .collect();
     let account = secrets.chatgpt.as_ref().filter(|a| a.tokens.is_some());
+    let missing = match settings.engine {
+        Some(Engine::Chatgpt) if account.is_none() => Some("signin"),
+        Some(Engine::Local) if !app.local.installed() => Some("download"),
+        Some(e) if listed.contains(&e) && !secrets.keys.contains_key(&e) => Some("nokey"),
+        _ => None,
+    };
     View {
+        problem: app.problem().or(missing.map(Failure::new)),
         languages: LANGUAGES.to_vec(),
         models: models.into(),
         keys: secrets.keys.keys().copied().collect(),
@@ -88,6 +99,7 @@ fn describe(app: &App) -> View {
         plans: Vec::new(),
         installed: app.local.installed(),
         downloading: app.local.progress(),
+        install_failure: app.local.failure(),
         taken,
         settings,
     }
@@ -111,15 +123,19 @@ async fn save(
     if read == write {
         return Err(Failure::new("sameshortcut"));
     }
-    // The bubble writes the chats, and may have done so since this window opened.
+    // These two can have changed since this window opened, and it never changes them itself.
+    let new_model = app.settings().models != new.models;
     app.update_settings(|s| {
         *s = Settings {
             chats: std::mem::take(&mut s.chats),
+            engine: s.engine,
             ..new
         }
     })?;
+    if new_model {
+        app.next_round(); // the model may have been the problem
+    }
     desktop.send(Event::SettingsChanged);
-    ready_engine(&app);
     Ok(describe(&app))
 }
 
@@ -136,43 +152,42 @@ fn ready_engine(app: &Arc<App>) {
     });
 }
 
-#[tauri::command]
-fn set_key(engine: Engine, key: String, app: Shared) -> Result<View, Failure> {
-    let key = key.trim().to_string();
-    if key.chars().any(|c| !c.is_ascii_graphic()) {
-        return Err(Failure::new("key"));
-    }
-    app.update_secrets(|s| {
-        if key.is_empty() {
-            s.keys.remove(&engine)
-        } else {
-            s.keys.insert(engine, key)
-        };
-    })?;
-    Ok(describe(&app))
-}
-
 #[derive(Serialize)]
 struct Tried {
+    view: View,
     text: String,
     milliseconds: u128,
 }
 
-/// Translates a sample, to show that the engine works and how fast it is.
+/// Tries this translator and, if it works, uses it from now on.
 #[tauri::command]
-async fn try_engine(app: Shared<'_>) -> Result<Tried, Failure> {
+async fn use_engine(
+    engine: Engine,
+    key: Option<String>,
+    app: Shared<'_>,
+) -> Result<Tried, Failure> {
     let start = Instant::now();
-    let to = if app.settings().my_language == "Spanish" {
-        "English"
-    } else {
-        "Spanish"
-    };
-    let sample = "yeah tomorrow works, same time?";
-    let answer = translate::translate(&app, sample, to, Direction::Mine).await?;
+    let key = key.as_deref().map(str::trim);
+    if key.is_some_and(|k| k.is_empty() || k.chars().any(|c| !c.is_ascii_graphic())) {
+        return Err(Failure::new("key"));
+    }
+    let result = translate::switch_to(&app, engine, key).await;
+    if engine == Engine::Local && result.is_ok() {
+        app.local.set_failure(None);
+    }
+    ready_engine(&app);
     Ok(Tried {
-        text: answer.text,
+        text: result?,
         milliseconds: start.elapsed().as_millis(),
+        view: describe(&app),
     })
+}
+
+#[tauri::command]
+fn remove_key(engine: Engine, app: Shared) -> Result<View, Failure> {
+    app.update_secrets(|s| drop(s.keys.remove(&engine)))?;
+    translate::stop_using(&app, engine)?;
+    Ok(describe(&app))
 }
 
 #[tauri::command]
@@ -189,14 +204,23 @@ async fn sign_in(
             .open_url(url, None::<&str>)
             .map_err(|e| Failure::with("browser", e))
     };
-    let models = tokio::select! {
+    let result = tokio::select! {
         result = async {
             signin::sign_in(&app, saved.as_deref(), open).await?;
+            // An account can sign in and list models without being allowed to use them.
             let models = chatgpt::models(&app).await?;
-            chatgpt::check(&app).await.map(|()| models)
-        } => result?,
-        () = stop.0.notified() => return Err(Failure::new("stopped")),
+            translate::switch_to(&app, Engine::Chatgpt, None).await.map(|_| models)
+        } => result,
+        () = stop.0.notified() => Err(Failure::new("stopped")),
     };
+    ready_engine(&app);
+    if let Err(f) = &result
+        && ["plan", "blocked", "rejected"].contains(&f.code)
+    {
+        // This account can't be used, so staying signed in would only be in the way of another.
+        let _ = signin::sign_out(&app).await;
+    }
+    let models = result?;
     Ok(View {
         plans: models,
         ..describe(&app)
@@ -210,7 +234,9 @@ fn stop_sign_in(stop: State<StopSignIn>) {
 
 #[tauri::command]
 async fn sign_out(app: Shared<'_>) -> Result<View, Failure> {
-    signin::sign_out(&app).await?;
+    let told = signin::sign_out(&app).await;
+    translate::stop_using(&app, Engine::Chatgpt)?;
+    told?;
     Ok(describe(&app))
 }
 
@@ -220,9 +246,28 @@ async fn chatgpt_models(app: Shared<'_>) -> Result<Vec<Model>, Failure> {
 }
 
 #[tauri::command]
-async fn install_local(app: Shared<'_>) -> Result<View, Failure> {
-    app.local.install(&app.http).await?;
+async fn install_local(handle: AppHandle, app: Shared<'_>) -> Result<View, Failure> {
+    let before = app.settings().engine;
+    app.local.set_failure(None);
+    let result = async {
+        app.local.install(&app.http).await?;
+        translate::try_out(&app, Engine::Local, None).await?;
+        // It takes a while, and they may have picked something else by now.
+        if app.settings().engine == before {
+            translate::start_using(&app, Some(Engine::Local))?;
+        }
+        Ok(())
+    }
+    .await;
     ready_engine(&app);
+    let failure = result
+        .as_ref()
+        .err()
+        .filter(|f: &&Failure| f.code != "stopped");
+    app.local.set_failure(failure.cloned());
+    // The window may have been closed and opened again in the meantime.
+    let _ = handle.emit_to("settings", "changed", ());
+    result?;
     Ok(describe(&app))
 }
 
@@ -363,8 +408,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(app)?;
 
-    if shared.settings().engine.is_none() {
-        open_settings(&handle)?; // the first start: pick how to translate
+    // The first start, or the translator lost its key, sign-in or model.
+    if shared.settings().engine.is_none() || describe(&shared).problem.is_some() {
+        open_settings(&handle)?;
     }
     Ok(())
 }
@@ -382,8 +428,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             view,
             save,
-            set_key,
-            try_engine,
+            use_engine,
+            remove_key,
             sign_in,
             stop_sign_in,
             sign_out,

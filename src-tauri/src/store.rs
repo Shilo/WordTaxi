@@ -1,6 +1,7 @@
 //! The two files the app keeps: settings, and keys and sign-ins encrypted for this Windows user.
 
 use crate::{
+    languages,
     translate::{Engine, signin::Account},
     windows_list::is_discord,
 };
@@ -41,7 +42,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            my_language: "English".into(),
+            my_language: languages::of_windows().unwrap_or("English").into(),
             read_shortcut: "Alt+W".into(),
             write_shortcut: "Alt+T".into(),
             keep_both: false,
