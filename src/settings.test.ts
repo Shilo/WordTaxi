@@ -41,6 +41,10 @@ const button = (name: string) => [...document.querySelectorAll('button')].find((
 const part = (id: string) => document.querySelector(`[aria-labelledby="${id}-name"]`)!;
 const key = (type: string, init: object) => dispatchEvent(Object.assign(new KeyboardEvent(type, { cancelable: true }), init));
 const keyDown = (init: object) => key('keydown', init);
+const press = (name: string) => keyDown({ key: name, code: name, keyCode: 0 });
+const tapCtrl = () => { keyDown({ key: 'Control', ctrlKey: true }); key('keyup', { key: 'Control' }); };
+const spoken = () => document.getElementById('spoken')!.textContent!;
+const focused = () => document.activeElement!.id;
 const pick = (id: string) => { at(id).checked = true; at(id).dispatchEvent(new Event('change')); };
 const saved = () => asked.filter(([name]) => name === 'save').map(([, input]) => input.new);
 /** A promise to finish by hand. */
@@ -58,7 +62,7 @@ test('looking at another translator changes nothing', async () => {
   at('open-key').click();
   at('service-claude').click();
   expect(text()).toContain('ChatGPT stays in use until another one works.');
-  expect(asked.map(([name]) => name)).toEqual(['view', 'chatgpt_models']);
+  expect(asked.map(([name]) => name)).toEqual(['view', 'try_shortcuts', 'chatgpt_models']);
 });
 
 test('a new key is tried, and only then in use', async () => {
@@ -151,16 +155,29 @@ test('says when a download changed the translator', async () => {
   expect(text()).toContain('Ready. WordTaxi now uses This PC.');
 });
 
+/** Why the app refuses these shortcuts, for the ones used here. */
+function refusal({ read, write }: any) {
+  const both = [read, write];
+  if (both.some((g) => g.way === 'once' && ['Ctrl', 'Shift'].includes(g.keys))) return 'onlyalone';
+  if (both.some((g) => g.keys.includes('?'))) return 'shortcut';
+  return read.keys === write.keys && read.way !== write.way && both.some((g) => g.way === 'once') ? 'clash' : '';
+}
+
 /** A window that is set up, and saves like the app does. */
 const openHome = (settings: object = {}, more: Commands = {}) => {
   let now: any = view({}, { engine: 'local', ...settings });
-  return open(now, { view: () => now, save: ({ new: s }) => (now = view({}, s)), ...more });
+  const save = ({ new: s }: any) => {
+    const code = refusal(s);
+    if (code) throw problem(code);
+    return (now = view({}, s));
+  };
+  return open(now, { view: () => now, save, ...more });
 };
 
 test('records the letter on the key, wherever it is', async () => {
   await openHome();
   at('read-keys').click();
-  expect(document.getElementById('spoken')!.textContent).toBe('Press a key, or Esc to cancel.');
+  expect(document.getElementById('spoken')!.textContent).toBe('Double-tap Ctrl or Shift, or press other keys. Esc cancels.');
   keyDown({ key: 'z', code: 'KeyW', keyCode: 90, altKey: true }); // Z on a French keyboard
   await settle();
   expect(saved()).toMatchObject([{ read: { way: 'twice', keys: 'Alt+Z' }, write: ctrl }]);
@@ -170,8 +187,12 @@ test('records the letter on the key, wherever it is', async () => {
 test('records Ctrl or Shift alone, but not on the way to another key', async () => {
   await openHome();
   at('write-keys').click();
-  keyDown({ key: 'Shift', shiftKey: true });
-  key('keyup', { key: 'Shift' });
+  for (let i = 0; i < 2; i++) {
+    await settle();
+    expect(saved()).toEqual([]); // one tap of Ctrl silences many screen readers
+    keyDown({ key: 'Shift', shiftKey: true });
+    key('keyup', { key: 'Shift' });
+  }
   await settle();
   expect(saved().at(-1).write.keys).toBe('Shift');
   at('write-keys').click();
@@ -182,47 +203,96 @@ test('records Ctrl or Shift alone, but not on the way to another key', async () 
   expect(saved().map((s) => s.write.keys)).toEqual(['Shift', 'Ctrl+E']);
 });
 
+test('records a held Ctrl only once it has been held', async () => {
+  await openHome({ read: { way: 'hold', keys: 'Ctrl+E' } });
+  at('read-keys').click();
+  tapCtrl();
+  tapCtrl();
+  keyDown({ key: 'Control', ctrlKey: true });
+  await settle(450);
+  expect(saved()).toEqual([]);
+  await settle(100);
+  expect(saved()[0].read).toEqual({ way: 'hold', keys: 'Ctrl' });
+});
+
 test('keys that do not fit change nothing, and it goes on asking', async () => {
-  await openHome({}, { save: () => { throw problem('onlyalone'); } });
+  await openHome();
   pick('read-once');
   await settle();
   expect(text()).toContain('This key alone is a part of other shortcuts.');
   expect(text()).toContain('Press the keys, or Esc to cancel.');
   expect(at('read-once').checked).toBe(true);
-  keyDown({ key: 'Escape', code: 'Escape', keyCode: 27 });
+  expect(focused()).toBe('read-keys');
+  press('Escape');
   await settle();
   expect(at('read-twice').checked).toBe(true);
+  expect(focused()).toBe('read-twice');
   expect(text()).not.toContain('This key alone');
+});
+
+test('the arrow keys and leaving end the recording', async () => {
+  await openHome();
+  pick('read-once');
+  await settle();
+  press('ArrowLeft');
+  expect(focused()).toBe('read-twice');
+  expect(text()).not.toContain('This key alone');
+  pick('read-once');
+  await settle();
+  dispatchEvent(new Event('blur'));
+  await settle(250);
+  expect(at('read-twice').checked).toBe(true);
+  expect(text()).not.toContain('This key alone');
+  expect(saved().every((s) => s.read.way === 'once')).toBe(true);
+});
+
+test('a quick second pick wins over a late refusal', async () => {
+  await openHome({}, { save: async ({ new: s }) => { await settle(5); if (refusal(s)) throw problem(refusal(s)); return view({}, s); } });
+  pick('read-once');
+  await settle(1);
+  pick('read-hold');
+  await settle(40);
+  expect(at('read-hold').checked).toBe(true);
+  expect(text()).not.toContain('Esc');
 });
 
 test('two shortcuts that clash get a way out', async () => {
   const ctrlE = { way: 'twice', keys: 'Ctrl+E' };
-  let now: any = view({}, { engine: 'local', read: ctrlE, write: ctrlE });
-  await open(now, {
-    view: () => now,
-    save: ({ new: s }) => {
-      if (s.read.keys === s.write.keys && s.read.way !== s.write.way && [s.read.way, s.write.way].includes('once')) throw problem('clash');
-      return (now = view({}, s));
-    },
-  });
+  await openHome({ read: ctrlE, write: ctrlE });
   pick('read-once');
   await settle();
   expect(text()).toContain('One press would act before you can double-tap the keys for “Translate what you typed”.');
-  button('Hold them instead')!.click();
+  expect(spoken()).toContain('Pick other keys');
+  button('Pick other keys')!.click();
+  expect(text()).toContain('Press the keys, or Esc to cancel.');
+  keyDown({ key: 'F8', code: 'F8', keyCode: 119 });
   await settle();
-  expect(now.settings).toMatchObject({ read: { way: 'hold', keys: 'Ctrl+E' }, write: ctrlE });
-  pick('write-once');
+  const once = { way: 'once', keys: 'F8' };
+  expect(saved().at(-1)).toMatchObject({ read: once, write: ctrlE });
+  at('write-keys').click();
+  keyDown({ key: 'F8', code: 'F8', keyCode: 119 });
   await settle();
-  button('Double-tap them instead')!.click();
+  expect(text()).toContain('“Read a message” already acts on one press of these keys.');
+  at('fix-it').focus();
+  button('Hold them for “Read a message”')!.click();
   await settle();
-  expect(now.settings.write).toEqual(ctrlE);
+  expect(saved().at(-1)).toMatchObject({ read: { way: 'hold', keys: 'F8' }, write: { way: 'twice', keys: 'F8' } });
+  expect(focused()).toBe('write-keys');
+});
+
+test('each key button says what it is for', async () => {
+  await openHome();
+  expect(at('read-keys').getAttribute('aria-label')).toBe('Change Ctrl for “Read a message”');
+  expect(at('write-keys').getAttribute('aria-label')).toBe('Change Ctrl for “Translate what you typed”');
 });
 
 test('says what decides while both are the same, and resets', async () => {
   await openHome({ read: { way: 'hold', keys: 'Ctrl' } });
   expect(text()).not.toContain('Same for both');
+  at('reset').focus();
   button('Reset')!.click();
   await settle();
+  expect(focused()).toBe('try');
   expect(text()).toContain('Same for both');
   expect(button('Reset')).toBeUndefined();
 });
@@ -230,19 +300,27 @@ test('says what decides while both are the same, and resets', async () => {
 test('the sample chat follows the app, and is off while new keys are chosen', async () => {
   await openHome();
   const on = () => asked.filter(([name]) => name === 'try_shortcuts').map(([, input]) => input.on);
+  expect(on()).toEqual([false]); // it may still be on from before a reload
   at('try').click();
-  expect(on()).toEqual([true]);
+  expect(on()).toEqual([false, true]);
   events.tried({ payload: { read: true, write: true, typed: true } });
   expect(at('reply').value).toBe('dale, nos vemos a las 8');
   events.tried({ payload: { read: true, write: true, typed: true } });
   expect(at('reply').value).toBe('sure, see you at 8');
   events.tried({ payload: { read: true, write: false, typed: true } });
   expect(text()).toContain('Now point at the message first.');
+  at('reply').value = 'hello there';
+  at('reply').dispatchEvent(new Event('input'));
+  events.tried({ payload: { read: true, write: true, typed: true } });
+  expect(text()).toContain('In a chat, it swaps your words for their translation.');
+  pick('write-hold');
+  await settle();
+  expect(text()).toContain('Then do your shortcut.');
   at('read-keys').click();
-  expect(on()).toEqual([true, false]);
+  expect(on()).toEqual([false, true, false]);
   keyDown({ key: 'Escape', code: 'Escape', keyCode: 27 });
   at('change').click();
-  expect(on()).toEqual([true, false, true, false]);
+  expect(on()).toEqual([false, true, false, true, false]);
 });
 
 test('nothing gets lost while a shortcut is recorded', async () => {
@@ -264,6 +342,21 @@ test('two quick changes are both kept', async () => {
   at('both-true').dispatchEvent(new Event('change'));
   await settle(30);
   expect(asked.at(-1)![1].new).toMatchObject({ myLanguage: 'Hebrew', keepBoth: true });
+});
+
+test('two quick clicks on the taxi leave it on', async () => {
+  await openHome({}, { save: async ({ new: s }) => { await settle(5); return view({}, s); } });
+  at('taxi').click();
+  at('taxi').click();
+  await settle(40);
+  expect(saved().map((s) => s.taxi)).toEqual([false, true]);
+});
+
+test('the first page names the shortcut that is set', async () => {
+  await open(view());
+  expect(text()).toContain('It translates your chats when you double-tap Ctrl.');
+  await open(view({}, { read: { way: 'hold', keys: 'F8' } }));
+  expect(text()).toContain('It translates your chats with your own shortcuts.');
 });
 
 test('trying again says how it went', async () => {

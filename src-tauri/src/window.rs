@@ -322,7 +322,8 @@ fn bubble_copy(desktop: State<Desktop>) {
     desktop.send(Event::Copy);
 }
 
-/// Tells this window when the user does a shortcut in it, until it is turned off again.
+/// Tells the settings window when the user does a shortcut in it, until it is turned off again. The
+/// page also turns it off when it opens, because it may have been closed in the middle of that.
 #[tauri::command]
 fn try_shortcuts(on: bool, desktop: State<Desktop>) {
     desktop.send(Event::Try(on));
@@ -347,9 +348,6 @@ fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = handle.get_webview_window("settings") {
         window.unminimize()?;
         return window.set_focus();
-    }
-    if let Some(desktop) = handle.try_state::<Desktop>() {
-        desktop.send(Event::Try(false)); // it may have been closed in the middle of that
     }
     WebviewWindowBuilder::new(handle, "settings", WebviewUrl::App("settings.html".into()))
         .title("WordTaxi")
