@@ -10,7 +10,11 @@
 use std::{
     os::windows::io::AsRawHandle,
     process::Command,
-    sync::atomic::{AtomicBool, Ordering::SeqCst},
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering::SeqCst},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 use windows::{
@@ -54,12 +58,15 @@ fn watch_for_the_user() {
         }
         unsafe { CallNextHookEx(None, code, w, l) }
     }
-    std::thread::spawn(|| unsafe {
+    let (watching, ready) = mpsc::channel();
+    std::thread::spawn(move || unsafe {
         SetWindowsHookExW(WH_KEYBOARD_LL, Some(key), None, 0).unwrap();
         SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), None, 0).unwrap();
+        watching.send(()).unwrap();
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).as_bool() {}
     });
+    ready.recv().expect("it notices the user");
 }
 
 fn until<T>(what: &str, seconds: u64, mut get: impl FnMut() -> Option<T>) -> T {
@@ -183,6 +190,8 @@ impl Screen {
     fn letters(&self, text: &str) {
         self.in_front();
         for unit in text.encode_utf16() {
+            let front = unsafe { GetForegroundWindow() };
+            assert!(front == self.chat, "stopped: another window is in front");
             if unit == u16::from(b'\n') {
                 self.keys(&[VK_SHIFT, VK_RETURN], 10);
                 continue;
@@ -325,34 +334,41 @@ impl Drop for Restore {
             };
             unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
         }
-        unsafe {
-            if !TOUCHED.load(SeqCst) {
+        if !TOUCHED.load(SeqCst) {
+            unsafe {
                 let _ = SetCursorPos(self.0.x, self.0.y);
+                let _ = SetForegroundWindow(self.1);
             }
-            let _ = SetForegroundWindow(self.1);
         }
     }
 }
 
-/// Only when nobody uses the computer. The second test follows right after the first.
+/// Only when nobody uses the computer. Decided once: after a refusal no other test may start either,
+/// and after a yes the next one follows right away, although this has pressed keys itself by then.
 fn take_over() {
-    static WATCHING: AtomicBool = AtomicBool::new(false);
-    if WATCHING.swap(true, SeqCst) {
-        return assert!(!TOUCHED.load(SeqCst), "someone is using the computer");
-    }
-    let mut last = LASTINPUTINFO {
-        cbSize: size_of::<LASTINPUTINFO>() as u32,
-        dwTime: 0,
-    };
-    let idle = unsafe {
-        let _ = GetLastInputInfo(&mut last);
-        GetTickCount().wrapping_sub(last.dwTime) / 1000
-    };
+    static IDLE: OnceLock<u32> = OnceLock::new();
+    let idle = *IDLE.get_or_init(|| {
+        let mut last = LASTINPUTINFO {
+            cbSize: size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        let idle = unsafe {
+            let _ = GetLastInputInfo(&mut last);
+            GetTickCount().wrapping_sub(last.dwTime) / 1000
+        };
+        if idle >= IDLE_SECONDS {
+            watch_for_the_user();
+        }
+        idle
+    });
     assert!(
         idle >= IDLE_SECONDS,
         "someone used the computer {idle} s ago"
     );
-    watch_for_the_user();
+    assert!(
+        !TOUCHED.load(SeqCst),
+        "stopped: someone is using the computer"
+    );
 }
 
 /// Starts it with the local model, for one program where this chat has a language.
