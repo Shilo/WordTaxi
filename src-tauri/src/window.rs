@@ -5,7 +5,7 @@ use crate::{
     desktop::{self, Desktop, Event},
     keys::Shortcut,
     languages::LANGUAGES,
-    store::Settings,
+    store::{self, Settings},
     translate::{self, Engine, Failure, Model, chatgpt, signin},
     windows_list,
 };
@@ -376,7 +376,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let folder = match own_folder() {
         Some(folder) => folder.into(),
-        None => app.path().app_local_data_dir()?,
+        None => {
+            let folder = app.path().app_local_data_dir()?;
+            // The ID until December 2026. Before any window, because its browser data is in there.
+            store::adopt(&folder.with_file_name("app.wordtaxi.desktop"), &folder)?;
+            folder
+        }
     };
     let shared = Arc::new(App::new(folder, signin::Servers::default())?);
     app.manage(shared.clone());
