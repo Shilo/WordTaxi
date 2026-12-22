@@ -8,12 +8,17 @@ use crate::{
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use message::{Kind, Node};
+use serde::Serialize;
 use std::time::{Duration, Instant};
 use windows::{
     Win32::{
         Foundation::{HWND, POINT, RECT},
-        System::Com::{
-            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        System::{
+            Com::{
+                CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+                CoTaskMemFree,
+            },
+            Ole::SafeArrayDestroy,
         },
         UI::{
             Accessibility::*,
@@ -36,14 +41,25 @@ pub struct Uia {
     content: IUIAutomationCondition,
 }
 
-/// A message found under the pointer.
+/// Where a text to translate comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Source {
+    /// The app gave the text of the whole message.
+    Message,
+    /// The user selected it.
+    Selection,
+    /// From a picture of the screen, so a letter may be wrong.
+    Screen,
+}
+
+/// A message under the pointer, or what the user selected.
 pub struct Found {
     pub text: String,
     pub rect: RECT,
-    /// None if it was read off the screen or copied.
+    /// None if it isn't a whole message that the app gave.
     pub element: Option<IUIAutomationElement>,
-    /// Read off the screen, so a letter may be wrong.
-    pub off_screen: bool,
+    pub source: Source,
 }
 
 /// A message under a resting pointer.
@@ -119,6 +135,10 @@ pub fn is_over(window: HWND, point: POINT) -> bool {
 
 pub fn same_rect(a: RECT, b: RECT) -> bool {
     (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
+}
+
+fn overlap(a: RECT, b: RECT) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
 /// Waits for something the chat app does a moment after it is asked to.
@@ -358,8 +378,89 @@ impl Uia {
             text: text.ok_or(ReadError::NoText)?,
             rect,
             element: Some(element),
-            off_screen: false,
+            source: Source::Message,
         })
+    }
+
+    /// What the user has selected in the window at this spot. Not if they point at a `message` that it
+    /// isn't in, because then they mean that one, and not in a text box, because that is their own.
+    pub fn selected_at(&self, point: POINT, message: Option<RECT>) -> Option<Found> {
+        let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
+        // The whole page knows it, or in simpler apps the text itself.
+        let mut element = Some(leaf);
+        for _ in 0..40 {
+            let now = element?;
+            if let Some((text, rects, around)) = self.selected_in(&now) {
+                let is_there = |m: RECT| rects.iter().any(|r| overlap(*r, m));
+                let (first, rest) = rects.split_first()?;
+                let ok = message.is_none_or(is_there) && !self.is_typed(around);
+                return ok.then(|| Found {
+                    text,
+                    rect: rest.iter().fold(*first, |all, r| RECT {
+                        left: all.left.min(r.left),
+                        top: all.top.min(r.top),
+                        right: all.right.max(r.right),
+                        bottom: all.bottom.max(r.bottom),
+                    }),
+                    element: None,
+                    source: Source::Selection,
+                });
+            }
+            element = unsafe { self.walker.GetParentElement(&now) }.ok();
+        }
+        None
+    }
+
+    /// The text, where the parts of it are that can be seen, and what it is a part of.
+    fn selected_in(
+        &self,
+        element: &IUIAutomationElement,
+    ) -> Option<(String, Vec<RECT>, IUIAutomationElement)> {
+        unsafe {
+            let pattern: IUIAutomationTextPattern =
+                element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
+            let all = pattern.GetSelection().ok()?;
+            (0..all.Length().ok()?).find_map(|i| {
+                let range = all.GetElement(i).ok()?;
+                let text = message::tidy(&range.GetText(-1).ok()?.to_string())?;
+                Some((
+                    text,
+                    self.rects_of(&range)?,
+                    range.GetEnclosingElement().ok()?,
+                ))
+            })
+        }
+    }
+
+    fn rects_of(&self, range: &IUIAutomationTextRange) -> Option<Vec<RECT>> {
+        unsafe {
+            let array = range.GetBoundingRectangles().ok()?;
+            let mut rects = std::ptr::null_mut();
+            let count = self
+                .automation
+                .SafeArrayToRectNativeArray(array, &mut rects);
+            let _ = SafeArrayDestroy(array);
+            let count = usize::try_from(count.ok()?).ok()?;
+            let all = if rects.is_null() {
+                Vec::new()
+            } else {
+                std::slice::from_raw_parts(rects, count).to_vec()
+            };
+            CoTaskMemFree(Some(rects.cast()));
+            Some(all)
+        }
+    }
+
+    fn is_typed(&self, element: IUIAutomationElement) -> bool {
+        let mut element = Some(element);
+        for _ in 0..10 {
+            let Some(now) = element else { break };
+            if is_writable(&now) {
+                return true;
+            }
+            element = unsafe { self.walker.GetParentElement(&now) }.ok();
+        }
+        false
     }
 
     fn is_discord(&self, element: &IUIAutomationElement) -> bool {

@@ -14,7 +14,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, heard: (e
 const box = () => document.getElementById('bubble')!;
 const button = (label: string) => [...box().querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label);
 const show = (bubble: object) => events.bubble({ payload: { number: 1, ...bubble } });
-const reading = { kind: 'read', original: 'jaja ni de broma', from: 'Spanish', to: 'English', text: 'lol no way', seen: false, canReply: true, reply: null };
+const reading = { kind: 'read', original: 'jaja ni de broma', from: 'Spanish', to: 'English', text: 'lol no way', source: 'message', canSelect: true, canReply: true, reply: null };
 const commands = () => asked.map(([name]) => name).filter((name) => name !== 'bubble_fit');
 
 beforeEach(async () => {
@@ -56,6 +56,41 @@ test('the language of a message can be corrected, also when it seems to be your 
   }
 });
 
+test('it says where the text comes from, and why a letter may be wrong', () => {
+  for (const [source, words] of [['message', 'Message: '], ['selection', 'Selected: '], ['screen', 'On screen: ']]) {
+    for (const bubble of [{ kind: 'same', original: reading.original, to: 'English', source, canSelect: true }, { ...reading, source }]) {
+      show(bubble);
+      expect(box().querySelector('.original')!.textContent).toBe(`${words}jaja ni de broma`);
+      const about = button('About text from your screen');
+      expect(Boolean(about)).toBe(source === 'screen');
+    }
+  }
+  const info = button('About text from your screen')!;
+  expect(info.title).toContain('A letter may be wrong.');
+  expect(info.nextElementSibling, 'left of it').toBe(button('Copy translation'));
+  const why = () => box().querySelector('.why')?.textContent;
+  for (const open of [true, false, true]) {
+    asked.length = 0;
+    info.click();
+    expect(why()).toBe(open ? info.title : undefined);
+    expect(info.getAttribute('aria-expanded')).toBe(String(open));
+    expect(asked.map(([name]) => name), 'the window fits it').toEqual(['bubble_fit']);
+  }
+});
+
+test('the language to read in can be changed too', async () => {
+  show(reading);
+  const lists = () => box().querySelectorAll('.languages');
+  button('From Spanish. Change the language')!.click();
+  await vi.waitFor(() => expect(lists()).toHaveLength(1));
+  button('To English. Change the language')!.click();
+  await vi.waitFor(() => expect(button('From Spanish. Change the language')!.getAttribute('aria-expanded')).toBe('false'));
+  await vi.waitFor(() => expect(lists(), 'only one of the two is open').toHaveLength(1));
+  expect(button('Spanish'), 'the message is in it').toBeUndefined();
+  button('German')!.click();
+  expect(asked.at(-1)).toEqual(['bubble_pick_to', { language: 'German' }]);
+});
+
 test('a second click on the language closes the list again', async () => {
   show(reading);
   const pick = button('From Spanish. Change the language')!;
@@ -88,13 +123,14 @@ test('a reply is asked for once, and says what it means', () => {
 
 test('it shows what it translates, and after a click all of it with a copy button', () => {
   const line = () => box().querySelector<HTMLButtonElement>('.original .words')!;
+  const words = () => line().querySelector('span')!.textContent;
   const written = { kind: 'written', from: 'English', to: 'Portuguese', original: reading.original, undo: { way: 'twice', keys: 'Ctrl' } };
   for (const bubble of [
     reading, { kind: 'same', original: reading.original, to: 'English' }, written,
     { kind: 'working', doing: 'theirs', original: reading.original }, { kind: 'working', doing: 'mine', original: reading.original },
   ]) {
     show(bubble);
-    expect(line().textContent).toBe('jaja ni de broma');
+    expect(words()).toBe('jaja ni de broma');
     expect(line().getAttribute('aria-expanded')).toBe('false');
     expect(button('Copy original')).toBeUndefined();
   }

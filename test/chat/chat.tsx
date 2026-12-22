@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createEditor, Node, type BaseEditor, type Descendant } from 'slate';
 import { Editable, Slate, withReact, type ReactEditor } from 'slate-react';
@@ -40,6 +40,12 @@ function App() {
   const editor = useMemo(() => (drafts[chat] ??= withReact(createEditor())), [chat]);
   const [value, setValue] = useState('');
   document.title = `Discord | @${chat}`;
+  const [selected, setSelected] = useState('');
+  useEffect(() => {
+    const look = () => setSelected(getSelection()!.toString());
+    document.addEventListener('selectionchange', look);
+    return () => document.removeEventListener('selectionchange', look);
+  }, []);
   // What the page would send: the editor's own state, not what is on screen.
   const state = editor.children.map((n) => Node.string(n)).join('\n');
 
@@ -91,6 +97,7 @@ function App() {
       <div role="combobox" aria-label="Search" aria-multiline="true" aria-expanded="false" contentEditable suppressContentEditableWarning>x</div>
       <output aria-label="Editor state" data-value={value}>{JSON.stringify(state)}</output>
       <output aria-label="Sent count">{`sent ${sent.length}`}</output>
+      <output aria-label="Selection">{`selected ${selected}`}</output>
     </>
   );
 }

@@ -9,10 +9,11 @@ type Reply =
   | { state: 'busy' }
   | { state: 'copied'; text: string; meaning: string }
   | ({ state: 'failed' } & Failure);
+type Source = 'message' | 'selection' | 'screen';
 export type Bubble =
   | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: string | null }
-  | { kind: 'read'; original: string; from: string | null; to: string; text: string; seen: boolean; canReply: boolean; reply: Reply | null }
-  | { kind: 'same'; original: string; to: string }
+  | { kind: 'read'; original: string; from: string | null; to: string; text: string; source: Source; canSelect: boolean; canReply: boolean; reply: Reply | null }
+  | { kind: 'same'; original: string; to: string; source: Source; canSelect: boolean }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
   | { kind: 'written'; from: string; to: string; original: string; undo: Gesture }
   | { kind: 'offer'; why: string; mine: boolean; text: string }
@@ -38,18 +39,22 @@ function draw(...content: Content[]) {
 /** The text that they opened. It stays open while its bubble changes. */
 let opened: string | null = null;
 
+/** Before the text that was translated. */
+const sources: Record<Source, string> = { message: 'Message: ', selection: 'Selected: ', screen: 'On screen: ' };
+
 /** One line of what was translated, to see whether that is right. A click shows all of it, and a way to copy it. */
-function original(text: string) {
+function original(text: string, source?: Source) {
   const open = opened === text;
   const toggle = () => {
     opened = open ? null : text;
-    const now = original(text);
+    const now = original(text, source);
     line.replaceWith(now);
     now.querySelector('button')!.focus();
     fit();
   };
   const line = h('div', { class: open ? 'original open' : 'original' },
-    h('button', { class: 'words', title: open ? 'Show one line' : 'Show all of it', 'aria-expanded': String(open), onclick: toggle }, h('span', {}, text), icon('down')),
+    h('button', { class: 'words', title: open ? 'Show one line' : 'Show all of it', 'aria-expanded': String(open), onclick: toggle },
+      source && h('b', {}, sources[source]), h('span', {}, text), icon('down')),
     open && copier('Copy original', 'bubble_copy_original'));
   return line;
 }
@@ -75,10 +80,10 @@ const title = (mark: Content, text: string) => h('div', { class: 'title' }, mark
 const action = (text: string, command: string) =>
   h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command) }, text));
 
-function languages(all: string[], few: number) {
+function languages(all: string[], few: number, command = 'bubble_pick') {
   const list = h('div', { class: 'languages' });
   const fill = (shown: string[]) =>
-    list.replaceChildren(...shown.map((l) => h('button', { onclick: () => invoke('bubble_pick', { language: l }) }, l)));
+    list.replaceChildren(...shown.map((l) => h('button', { onclick: () => invoke(command, { language: l }) }, l)));
   const showAll = () => {
     fill([...all].sort());
     list.classList.add('all');
@@ -95,7 +100,7 @@ function languages(all: string[], few: number) {
 let known: string[] = [];
 
 /** A button with a language. It opens the list of the others, and closes it again. */
-function picker(language: string, label: string, ...others: string[]) {
+function picker(language: string, label: string, others: string[] = [], command = 'bubble_pick') {
   let open = false;
   let list: HTMLElement | undefined;
   const pick = h('button', {
@@ -105,15 +110,37 @@ function picker(language: string, label: string, ...others: string[]) {
     'aria-expanded': 'false',
     onclick: async () => {
       open = !open;
+      if (open) box.querySelector<HTMLElement>('.pick[aria-expanded="true"]')?.click(); // the other one
       pick.setAttribute('aria-expanded', String(open));
       if (known.length < 10) known = await invoke<string[]>('languages');
       list?.remove();
-      list = languages(known.filter((l) => l !== language && !others.includes(l)), 999);
+      list = languages(known.filter((l) => l !== language && !others.includes(l)), 999, command);
       if (open) pick.closest('#bubble > div')?.append(list);
       fit();
     },
   }, language, icon('down'));
   return pick;
+}
+
+/** Says why a letter may be wrong: on hover, and after a click under the line that it is in. */
+function about(canSelect: boolean) {
+  const why = "This app didn't share the text, so WordTaxi read it from a picture of your screen. A letter may be wrong. For the exact text, "
+    + (canSelect ? 'select it first, then translate.' : 'add this app to “Works in” in the settings. Then you can select the text first.');
+  const button = h('button', {
+    class: 'tool',
+    title: why,
+    'aria-label': 'About text from your screen',
+    'aria-expanded': 'false',
+    onclick: () => {
+      const line = button.closest('.status')!;
+      const old = line.parentElement!.querySelector('.why');
+      button.setAttribute('aria-expanded', String(!old));
+      if (old) old.remove();
+      else line.after(h('p', { class: 'soft why' }, why));
+      fit();
+    },
+  }, icon('info'));
+  return button;
 }
 
 const working = { theirs: 'Translating this message…', mine: 'Translating your text…', undo: 'Putting your text back…' };
@@ -140,10 +167,11 @@ function show(bubble: Bubble) {
     case 'working':
       return draw(bubble.original && original(bubble.original), status('busy', working[bubble.doing]));
     case 'read':
-      return draw(original(bubble.original), h('p', { class: 'text' }, bubble.text),
-        status('', 'From', picker(bubble.from ?? 'Unknown', 'From', bubble.to),
-          bubble.seen && h('span', { title: 'A letter may be wrong. For the exact text, select it first.' }, 'read off screen'),
+      return draw(original(bubble.original, bubble.source), h('p', { class: 'text' }, bubble.text),
+        status('', 'From', picker(bubble.from ?? 'Unknown', 'From', [bubble.to]),
+          'to', picker(bubble.to, 'To', bubble.from ? [bubble.from] : [], 'bubble_pick_to'),
           h('span', { class: 'tools' },
+            bubble.source === 'screen' && about(bubble.canSelect),
             copier('Copy translation', 'bubble_copy'),
             bubble.canReply && tool(bubble.reply?.state === 'copied' ? 'Write another reply and copy it' : 'Write a reply and copy it', icon('reply'), (button) => {
               button.disabled = true;
@@ -151,7 +179,8 @@ function show(bubble: Bubble) {
             }, 'Reply'))),
         ...(bubble.reply ? replied(bubble.reply) : []));
     case 'same':
-      return draw(original(bubble.original), status('', 'This is already in', picker(bubble.to, 'This is already in')));
+      return draw(original(bubble.original, bubble.source),
+        status('', 'This is already in', picker(bubble.to, 'This is already in'), bubble.source === 'screen' && h('span', { class: 'tools' }, about(bubble.canSelect))));
     case 'ask':
       known = bubble.first;
       return draw(
@@ -161,7 +190,7 @@ function show(bubble: Bubble) {
     case 'written':
       return draw(
         original(bubble.original),
-        status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')));
+        status('', 'Now in', picker(bubble.to, 'Now in', [bubble.from]), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(

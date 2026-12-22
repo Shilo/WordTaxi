@@ -17,7 +17,7 @@ use windows::{
     },
     core::{Interface, w},
 };
-use wordtaxi::uia::{Blocked, Draft, DraftError, ReadError, Uia, title};
+use wordtaxi::uia::{Blocked, Draft, DraftError, ReadError, Source, Uia, title};
 
 struct Browser {
     uia: Uia,
@@ -151,6 +151,7 @@ fn reads_the_message_under_the_pointer() {
     let other = b.uia.words_at(b.spot("chat-messages-1-0", 200)).unwrap();
     assert_eq!((other.rect, other.words), (message, Some(last)));
     let spot = b.spot("chat-messages-1-0", 30);
+    assert!(b.uia.selected_at(spot, None).is_none());
     assert_eq!(b.uia.follow(&words, spot), Some(spot));
     let read = |id| b.message(id, 30);
     assert_eq!(
@@ -171,6 +172,91 @@ fn reads_the_message_under_the_pointer() {
         b.message("chat-messages-1-0", -20),
         Err(ReadError::NoMessage)
     );
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn reads_what_is_selected() {
+    let b = Browser::open("select");
+    let page = b.find(UIA_AutomationIdPropertyId, "RootWebArea").unwrap();
+    let pattern: IUIAutomationTextPattern =
+        unsafe { page.GetCurrentPatternAs(UIA_TextPatternId) }.unwrap();
+    let find = |words: &str| {
+        let all = unsafe { pattern.DocumentRange() }.unwrap();
+        let found = unsafe { all.FindText(&words.into(), false, false) }.expect(words);
+        // Edge finds it some letters too late.
+        for _ in 0..20 {
+            if unsafe { found.GetText(-1) }.unwrap() == words {
+                return found;
+            }
+            for end in [TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End] {
+                unsafe { found.MoveEndpointByUnit(end, TextUnit_Character, -1) }.unwrap();
+            }
+        }
+        panic!("{words} isn't there");
+    };
+    let selected = |id: &str| {
+        let spot = b.spot(id, 30);
+        let message = b.uia.message_at(spot).ok().map(|m| m.rect);
+        b.uia.selected_at(spot, message)
+    };
+    let (first, second) = ("chat-messages-1-0", "chat-messages-1-1");
+    assert!(selected(first).is_none());
+
+    unsafe { find("esa pelea").Select() }.unwrap();
+    let found = until("the selection", || selected(first));
+    assert_eq!(found.text, "esa pelea");
+    until("the page to agree", || {
+        b.find(UIA_NamePropertyId, "selected esa pelea")
+    });
+    assert_eq!(found.source, Source::Selection);
+    let message = b.uia.message_at(b.spot(first, 30)).unwrap();
+    assert_eq!(message.source, Source::Message);
+    assert!(found.rect.left > message.rect.left && found.rect.right < message.rect.right);
+    assert!(found.rect.top >= message.rect.top && found.rect.bottom <= message.rect.bottom);
+    // They point at another message now, so they mean that one.
+    assert!(selected(second).is_none());
+    // Or at no message.
+    let r = unsafe { page.CurrentBoundingRectangle() }.unwrap();
+    let corner = POINT {
+        x: r.right - 30,
+        y: r.bottom - 6,
+    };
+    assert!(b.uia.message_at(corner).is_err());
+    let beside = b.uia.selected_at(corner, None);
+    assert_eq!(beside.unwrap().text, "esa pelea");
+
+    // Over two messages, from the middle of one to the middle of the other.
+    let both = find("estuvo");
+    unsafe {
+        let end = find("mañana");
+        both.MoveEndpointByRange(
+            TextPatternRangeEndpoint_End,
+            &end,
+            TextPatternRangeEndpoint_End,
+        )
+        .unwrap();
+        both.Select().unwrap();
+    }
+    let found = until("both", || selected(second));
+    assert!(found.text.starts_with("estuvo brutal\n"), "{}", found.text);
+    assert!(found.text.ends_with("mañana"), "{}", found.text);
+    assert_eq!(selected(first).unwrap().text, found.text);
+
+    // What they typed themselves is no message, even if it is selected.
+    b.write("Mateo", "hello there");
+    let text_box = b.text_box("Mateo");
+    let typed: IUIAutomationTextPattern =
+        unsafe { text_box.GetCurrentPatternAs(UIA_TextPatternId) }.unwrap();
+    unsafe { typed.DocumentRange().unwrap().Select() }.unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let r = unsafe { text_box.CurrentBoundingRectangle() }.unwrap();
+    let inside = POINT {
+        x: r.left + 20,
+        y: (r.top + r.bottom) / 2,
+    };
+    assert!(b.uia.selected_at(inside, None).is_none());
+    assert!(selected(first).is_none());
 }
 
 #[test]

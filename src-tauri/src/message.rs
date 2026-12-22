@@ -46,8 +46,14 @@ pub fn discord_text(item: &Node) -> Option<String> {
 pub fn text(node: &Node) -> Option<String> {
     let mut written = Written::default();
     written.add(node);
-    let lines: Vec<_> = written
-        .text
+    tidy(&written.text)
+}
+
+/// Without extra spaces and empty lines, and without what stands for a picture. None if nothing is
+/// left.
+pub fn tidy(text: &str) -> Option<String> {
+    let text = text.replace('\u{fffc}', "").replace('\r', "\n");
+    let lines: Vec<_> = text
         .lines()
         .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|l| !l.is_empty())

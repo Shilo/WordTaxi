@@ -353,6 +353,12 @@ fn bubble_fit(number: u64, width: f64, height: f64, desktop: State<Desktop>) {
     });
 }
 
+/// The language to read messages in, from here on.
+#[tauri::command]
+fn bubble_pick_to(language: String, desktop: State<Desktop>) {
+    desktop.send(Event::PickTo(language));
+}
+
 #[tauri::command]
 fn bubble_pick(language: String, desktop: State<Desktop>) {
     desktop.send(Event::Pick(language));
@@ -555,6 +561,7 @@ pub fn run() {
             show_settings,
             bubble_fit,
             bubble_pick,
+            bubble_pick_to,
             bubble_copy,
             bubble_copy_original,
             bubble_reply,

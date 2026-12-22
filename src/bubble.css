@@ -8,7 +8,7 @@ html { background: transparent; overflow: hidden }
   top: 10px;
   width: max-content;
   max-width: 424px;
-  &:has(.undo) { max-width: 480px }
+  &:has(.undo, .tools) { max-width: 480px }
   padding: 10px 14px;
   border: 1px solid var(--edge);
   border-radius: 10px;
@@ -26,6 +26,7 @@ html { background: transparent; overflow: hidden }
 .words:hover { background: var(--hover) }
 .words:active { transform: none }
 .words span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
+.words b { font-weight: 600; white-space: pre }
 .words .icon { margin-top: 2px }
 .open .words { min-height: 50px }
 .open .words span { max-height: 140px; margin-right: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
@@ -36,6 +37,8 @@ html { background: transparent; overflow: hidden }
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
 .status img { width: 20px; height: 20px; flex: none }
+/* As wide as the bubble is anyway */
+.why { width: 0; min-width: 100% }
 .status.says { color: var(--ink); font-size: 15px }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
 .pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }

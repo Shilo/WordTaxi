@@ -10,11 +10,12 @@ use crate::{
     languages,
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
-    store::chat_key,
+    store::{Settings, chat_key},
     taxi::{self, Next, Rest, Taxi},
     translate::{self, Direction, Engine, Failure, Reply, Translation},
     uia::{
-        Blocked, Draft, DraftError, Found, ReadError, Uia, Words, bottom_of, is_over, same_rect,
+        Blocked, Draft, DraftError, Found, ReadError, Source, Uia, Words, bottom_of, is_over,
+        same_rect,
     },
     windows_list::{exe_of, is_discord, is_full_screen, is_terminal, process_of},
 };
@@ -52,6 +53,7 @@ pub enum Event {
     Replied(u64, Result<Reply, Failure>),
     /// The user picked a language in the bubble.
     Pick(String),
+    PickTo(String),
     Copy,
     /// What was translated, instead of the translation.
     CopyOriginal,
@@ -106,13 +108,19 @@ enum Bubble {
         from: Option<&'static str>,
         to: String,
         text: String,
-        /// Read off the screen, so a letter may be wrong.
-        seen: bool,
+        source: Source,
+        /// After reading off the screen: whether the app would give what the user selects.
+        can_select: bool,
         can_reply: bool,
         reply: Option<Answer>,
     },
     /// The message is already in the user's language.
-    Same { original: String, to: String },
+    Same {
+        original: String,
+        to: String,
+        source: Source,
+        can_select: bool,
+    },
     Ask {
         chat: String,
         /// The app doesn't say which chat is open, so the answer is for all of them.
@@ -767,6 +775,7 @@ impl Worker {
             Event::Replied(job, result) if job == self.job => self.show_reply(result),
             Event::Translated(..) | Event::Seen(..) | Event::Replied(..) => {}
             Event::Pick(language) => self.pick(&language),
+            Event::PickTo(language) => self.pick_to(&language),
             Event::Copy => {
                 let (text, done) = match &self.shown {
                     Some(Shown::Offer { text, .. }) => (text, true),
@@ -975,11 +984,16 @@ impl Worker {
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
             return;
         };
-        let found = if self.uia.shows_nothing(window) {
-            Err(ReadError::NoMessage)
-        } else {
-            self.uia.message_in(window, pointer)
-        };
+        let mut found = Err(ReadError::NoMessage);
+        if !self.uia.shows_nothing(window) {
+            found = self.uia.message_in(window, pointer);
+            let message = found.as_ref().ok().map(|f| f.rect);
+            if is_over(window, pointer)
+                && let Some(selected) = self.uia.selected_at(pointer, message)
+            {
+                found = Ok(selected);
+            }
+        }
         match found {
             Ok(found) => {
                 self.aim(found.rect, false);
@@ -1047,7 +1061,11 @@ impl Worker {
             bottom: point.y + 10,
         };
         let rect = seen.as_ref().map_or(here, |(_, rect)| *rect);
-        let off_screen = selected.is_none();
+        let source = if selected.is_some() {
+            Source::Selection
+        } else {
+            Source::Screen
+        };
         let Some(text) = selected.or(seen.map(|(text, _)| text)) else {
             self.hide();
             return self.missing(true, "nomessage", otherwise);
@@ -1060,7 +1078,7 @@ impl Worker {
         };
         self.aim(anchor, false);
         let found = Found {
-            off_screen,
+            source,
             text,
             rect,
             element: None,
@@ -1126,15 +1144,23 @@ impl Worker {
         let settings = self.app.settings();
         let to = settings.my_language.clone();
         let original = reading.found.text.clone();
+        let source = reading.found.source;
+        let can_select = self.is_listed();
         let bubble = if reading.same {
-            Bubble::Same { original, to }
+            Bubble::Same {
+                original,
+                to,
+                source,
+                can_select,
+            }
         } else {
             Bubble::Read {
                 original,
                 from: reading.from,
                 to,
                 text: reading.text.clone(),
-                seen: reading.found.off_screen,
+                source,
+                can_select,
                 can_reply: settings.engine.is_some_and(Engine::can_reply),
                 reply: reading.reply.clone(),
             }
@@ -1294,6 +1320,22 @@ impl Worker {
         };
         self.settle();
         self.show(Shown::Ask(write), bubble);
+    }
+
+    /// Reads messages in this language from here on, and the one in the bubble again.
+    fn pick_to(&mut self, language: &str) {
+        let known = languages::LANGUAGES.contains(&language);
+        if !known || !matches!(self.shown, Some(Shown::Read(_))) {
+            return;
+        }
+        let change = |s: &mut Settings| s.my_language = language.to_string();
+        if let Err(e) = self.app.update_settings(change) {
+            return self.note(e.code, e.detail);
+        }
+        let _ = self.handle.emit_to("settings", "changed", ());
+        if let Some(Shown::Read(reading)) = self.shown.take() {
+            self.ask_about(reading.found, reading.chat, Direction::Theirs);
+        }
     }
 
     /// The language a message is really in, the first language for a chat, or another one for a draft

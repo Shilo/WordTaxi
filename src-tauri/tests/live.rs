@@ -301,7 +301,7 @@ impl Screen {
     /// The message, which this app can read without looking at the screen.
     fn reading(&self) -> String {
         let words = self.bubble_says("the reading", 12, "Copy translation");
-        assert!(!words.contains("read off screen"), "{words}");
+        assert!(!words.contains("About text from your screen"), "{words}");
         words
     }
 
@@ -929,11 +929,11 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     s.first_sign();
     println!(
         "read: {} ({} ms)",
-        s.bubble_says("the reading", 12, "read off screen"),
+        s.bubble_says("the reading", 12, "About text from your screen"),
         start.elapsed().as_millis()
     );
     pause(1000);
-    s.bubble_says("the reading, still there", 1, "read off screen");
+    s.bubble_says("the reading, still there", 1, "About text from your screen");
 
     assert!(!lines().contains(&"sent".into()), "something was sent");
     let copied = || arboard::Clipboard::new().ok()?.get_text().ok();

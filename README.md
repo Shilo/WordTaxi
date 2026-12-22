@@ -20,13 +20,16 @@ On the first start you pick your language and what translates for you. After tha
 
 You press Enter yourself. The app never sends anything.
 
-The first line in the bubble is what was translated, the message or your own text, so you can check that it was the right thing. Click it to see all of it and to copy it.
+To have only a part of a message translated, or several at once, select the text first. Then point at it and double-tap Ctrl.
+
+The first line in the bubble is what was translated, so you can check that it was the right thing. For someone else's text it also says where it comes from: the whole **message**, what you **selected**, or a picture of what is **on screen**. Click it to see all of it and to copy it.
 
 With a message in the bubble, you can also:
 
 - **Copy** the translation.
 - Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.
 - **Correct the language** if it guessed wrong, by clicking on it. For short messages in the same chat, it goes by that from then on.
+- **Change the language you read in**, also by clicking on it. It changes in the settings too.
 
 The gear in the corner of every bubble opens the settings. The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
 
@@ -59,7 +62,7 @@ Add them under **Works in** in the settings. You can pick any app that is open o
 Where the text is hidden:
 
 - **Your clipboard** is used for a moment and then put back. The app copies your draft the normal way, so it shows up in the Windows clipboard history if you have that on.
-- **A message read off the screen** can have a wrong letter, and the bubble says so. For the exact text, select it first, then ask for the message.
+- **A message read from a picture of your screen** can have a wrong letter. The bubble then says **On screen**, and the ⓘ tells you more. For the exact text, select it first, then ask for the message.
 - **No taxi there,** because the app doesn't know where your text is.
 - **The languages it can read** are the ones Windows has text recognition for. You add more in the Windows settings, under Language.
 - **One language for the whole app,** because Gajim doesn't say which chat is open. You can change it on each message.
@@ -83,8 +86,8 @@ A Claude subscription can't be used, because [Anthropic doesn't allow it in othe
 
 ## What it does with your messages
 
-- It reads one message or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
-- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your chat apps is in front, or the sample chat is open. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel. For the moment in which it pastes into an app that hides its text, like Gajim, it watches for any key or click, and stops if there is one.
+- It reads one message, what you selected or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
+- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your apps is in front, or the sample chat is open. If you turned on all other apps, it does it in those too. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel. For the moment in which it pastes into an app that hides its text, like Gajim, it watches for any key or click, and stops if there is one.
 - To know where to put the taxi, it looks where a message or your text box is. It also reads the text box to see whether it is empty, forgets the text at once, and sends it nowhere.
 - Only that text goes to the service you picked. If there is no answer after three seconds, it goes there once more. There are no logs and no telemetry.
 - Keys and sign-ins are encrypted for your Windows user. Chat names are stored only as hashes.
