@@ -332,6 +332,21 @@ impl Uia {
             .map_or(true, |r| !same_rect(r, words.rect))
     }
 
+    /// Where this spot of a message is now, or None if the message is gone.
+    pub fn follow(&self, words: &Words, spot: POINT) -> Option<POINT> {
+        match unsafe { words.element.CurrentBoundingRectangle() } {
+            Ok(now) if now.bottom > now.top => Some(POINT {
+                x: spot.x + now.left - words.rect.left,
+                y: spot.y + now.top - words.rect.top,
+            }),
+            // The app may have made a new one in the same place.
+            _ => {
+                let now = self.words_at(spot)?;
+                same_rect(now.rect, words.rect).then_some(spot)
+            }
+        }
+    }
+
     fn found(
         &self,
         text: Option<String>,

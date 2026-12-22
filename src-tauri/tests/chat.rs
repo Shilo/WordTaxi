@@ -150,6 +150,8 @@ fn reads_the_message_under_the_pointer() {
     assert!(!b.uia.words_moved(&words));
     let other = b.uia.words_at(b.spot("chat-messages-1-0", 200)).unwrap();
     assert_eq!((other.rect, other.words), (message, Some(last)));
+    let spot = b.spot("chat-messages-1-0", 30);
+    assert_eq!(b.uia.follow(&words, spot), Some(spot));
     let read = |id| b.message(id, 30);
     assert_eq!(
         read("chat-messages-1-0").as_deref(),

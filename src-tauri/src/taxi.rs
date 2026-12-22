@@ -126,6 +126,8 @@ pub struct Rest {
     /// The user did something since the last look.
     used: bool,
     looked: bool,
+    /// How often there was nothing since then.
+    failed: u8,
 }
 
 #[derive(Debug, PartialEq)]
@@ -145,6 +147,7 @@ impl Rest {
             since: now,
             used: true,
             looked: false,
+            failed: 0,
         }
     }
 
@@ -154,6 +157,7 @@ impl Rest {
             self.input = input;
             self.used = true;
             self.looked = false;
+            self.failed = 0;
             self.since = now;
         }
         if lost && self.used {
@@ -171,6 +175,15 @@ impl Rest {
         self.looked = true;
         self.used = false;
         Next::Look
+    }
+
+    /// The app may just be drawing. It looks again, but not forever.
+    pub fn found_nothing(&mut self, now: Instant) {
+        if self.failed < 3 {
+            self.failed += 1;
+            self.looked = false;
+            self.since = now;
+        }
     }
 }
 
@@ -273,7 +286,15 @@ mod tests {
     }
 
     /// What happens at each look 50 ms apart, from when it is beside a message.
-    fn looks(mut input: impl FnMut(u32) -> u32, lost: impl Fn(u32) -> bool) -> Vec<(u32, Next)> {
+    fn looks(input: impl FnMut(u32) -> u32, lost: impl Fn(u32) -> bool) -> Vec<(u32, Next)> {
+        looks_for(input, lost, |_| true)
+    }
+
+    fn looks_for(
+        mut input: impl FnMut(u32) -> u32,
+        lost: impl Fn(u32) -> bool,
+        finds: impl Fn(u32) -> bool,
+    ) -> Vec<(u32, Next)> {
         let start = Instant::now();
         let mut rest = Rest::new(start);
         let at = |tick: u32| start + Duration::from_millis(50) * tick;
@@ -286,7 +307,12 @@ mod tests {
             match next {
                 Next::Stay => continue,
                 Next::Hide => there = false,
-                Next::Look => there = true,
+                Next::Look => {
+                    there = finds(tick);
+                    if !there {
+                        rest.found_nothing(at(6 + tick));
+                    }
+                }
             }
             all.push((tick, next));
         }
@@ -303,6 +329,25 @@ mod tests {
             all.len() > 3 && all.iter().all(|(_, n)| *n == Next::Look),
             "{all:?}"
         );
+    }
+
+    #[test]
+    fn it_looks_again_when_there_was_nothing() {
+        let ticks = |finds: fn(u32) -> bool, lost: fn(u32) -> bool| {
+            let all = looks_for(|_| 0, lost, finds).into_iter();
+            all.map(|(tick, _)| tick).collect::<Vec<_>>()
+        };
+        assert_eq!(ticks(|t| t > 11, |t| t == 5), [11, 17], "back at once");
+        assert_eq!(ticks(|_| false, |t| t == 5), [11, 17, 23, 29], "gone");
+        // Now and then there is nothing. It must not go on and off for long.
+        let mut goes = 0;
+        let mut there = true;
+        for tick in ticks(|t| t % 4 == 1, |_| true) {
+            let now = tick % 4 == 1;
+            goes += u32::from(there && !now);
+            there = now;
+        }
+        assert!(goes <= 4, "it blinked {goes} times");
     }
 
     #[test]

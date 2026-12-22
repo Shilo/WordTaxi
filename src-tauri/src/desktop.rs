@@ -926,9 +926,18 @@ impl Worker {
         let pointer = pointer();
         let on_taxi = self.taxi.place().is_some_and(|t| inside(t, pointer, 0));
         match self.target {
-            Some(Target::Message { at, .. }) if on_taxi => self.read_at(at, otherwise),
+            Some(Target::Message { .. }) if on_taxi => self.read_target(otherwise),
             _ => self.read_at(pointer, otherwise),
         }
+    }
+
+    /// The message that the taxi is beside, which may have moved a moment ago.
+    fn read_target(&mut self, otherwise: Otherwise) {
+        let spot = match &self.target {
+            Some(Target::Message { words, at, .. }) => self.uia.follow(words, *at),
+            _ => None,
+        };
+        self.read_at(spot.unwrap_or_else(pointer), otherwise);
     }
 
     fn read_at(&mut self, pointer: POINT, otherwise: Otherwise) {
@@ -1667,11 +1676,13 @@ impl Worker {
         let Some(window) = front.filter(|_| self.app.settings().taxi) else {
             return self.park();
         };
-        let pointer = pointer();
-        if let Some(place) = self.taxi.place()
-            && inside(place, pointer, 2)
+        let mut pointer = pointer();
+        let place = self.taxi.place();
+        let on_taxi = place.is_some_and(|t| inside(t, pointer, 2));
+        if let Some(Target::Message { at, .. }) = &self.target
+            && on_taxi
         {
-            return; // they are about to click it
+            pointer = *at; // they are about to click it, so it is still about the same spot
         }
         // Each of these is false right after choosing, or it would go on forever.
         let lost = match &self.target {
@@ -1686,6 +1697,7 @@ impl Worker {
         match self.rest.next(keys::last_input(), lost, Instant::now()) {
             Next::Stay => return,
             Next::Hide => return self.park(),
+            Next::Look if on_taxi && !lost => return,
             Next::Look => {}
         }
         self.target = self.next_target(window, pointer);
@@ -1705,6 +1717,7 @@ impl Worker {
         };
         if !matches!(shown, Some(Ok(()))) {
             self.park();
+            self.rest.found_nothing(Instant::now());
         }
     }
 
@@ -1740,13 +1753,13 @@ impl Worker {
     }
 
     fn taxi_clicked(&mut self) {
-        let target = self.target.take();
-        self.park();
-        match target {
-            Some(Target::Message { at, .. }) => self.read_at(at, Otherwise::SayWhy),
+        self.taxi.hide();
+        match self.target {
+            Some(Target::Message { .. }) => self.read_target(Otherwise::SayWhy),
             Some(Target::Draft(_)) => self.press_write(Otherwise::SayWhy),
             None => {}
         }
+        self.park();
     }
 }
 
