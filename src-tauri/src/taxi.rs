@@ -1,7 +1,10 @@
 //! The small taxi beside what the shortcut would translate. A click on it does the same.
 
 use crate::icon;
-use std::mem::size_of;
+use std::{
+    mem::size_of,
+    time::{Duration, Instant},
+};
 use windows::{
     Win32::{
         Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM},
@@ -115,6 +118,62 @@ impl Taxi {
     }
 }
 
+/// Decides when to look for the place of the taxi. A place that is lost while the user does nothing is
+/// replaced, not cleared first: otherwise the taxi would blink for as long as the app keeps changing.
+pub struct Rest {
+    input: u32,
+    since: Instant,
+    /// The user did something since the last look.
+    used: bool,
+    looked: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Next {
+    Stay,
+    Hide,
+    Look,
+}
+
+/// How long the user must rest first.
+const REST: Duration = Duration::from_millis(300);
+
+impl Rest {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            input: 0,
+            since: now,
+            used: true,
+            looked: false,
+        }
+    }
+
+    /// With the time of the last input, and whether the taxi is no longer where it belongs.
+    pub fn next(&mut self, input: u32, lost: bool, now: Instant) -> Next {
+        if self.input != input {
+            self.input = input;
+            self.used = true;
+            self.looked = false;
+            self.since = now;
+        }
+        if lost && self.used {
+            self.looked = false;
+            self.since = now;
+            return Next::Hide;
+        }
+        if lost && self.looked {
+            self.looked = false;
+            self.since = now;
+        }
+        if self.looked || now - self.since < REST {
+            return Next::Stay;
+        }
+        self.looked = true;
+        self.used = false;
+        Next::Look
+    }
+}
+
 extern "system" fn answer(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match message {
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
@@ -211,6 +270,56 @@ mod tests {
             assert_eq!(alpha(0, 0), 0, "{size}");
             assert!(alpha(size / 2, size * 2 / 3) > 250, "{size}");
         }
+    }
+
+    /// What happens at each look 50 ms apart, from when it is beside a message.
+    fn looks(mut input: impl FnMut(u32) -> u32, lost: impl Fn(u32) -> bool) -> Vec<(u32, Next)> {
+        let start = Instant::now();
+        let mut rest = Rest::new(start);
+        let at = |tick: u32| start + Duration::from_millis(50) * tick;
+        assert_eq!(rest.next(0, false, at(0)), Next::Stay);
+        assert_eq!(rest.next(0, false, at(6)), Next::Look);
+        let mut there = true;
+        let mut all = Vec::new();
+        for tick in 1..=40 {
+            let next = rest.next(input(tick), there && lost(tick), at(6 + tick));
+            match next {
+                Next::Stay => continue,
+                Next::Hide => there = false,
+                Next::Look => there = true,
+            }
+            all.push((tick, next));
+        }
+        all
+    }
+
+    #[test]
+    fn it_does_not_blink_while_the_user_rests() {
+        assert_eq!(looks(|_| 0, |_| false), []);
+        // The app moves or replaces the message once, or all the time.
+        assert_eq!(looks(|_| 0, |t| t == 5), [(11, Next::Look)]);
+        let all = looks(|_| 0, |_| true);
+        assert!(
+            all.len() > 3 && all.iter().all(|(_, n)| *n == Next::Look),
+            "{all:?}"
+        );
+    }
+
+    #[test]
+    fn it_goes_when_the_user_goes_on() {
+        let scrolled = |t: u32| (t >= 5).into();
+        assert_eq!(
+            looks(scrolled, |t| t == 5),
+            [(5, Next::Hide), (11, Next::Look)]
+        );
+        // The app is slow to scroll.
+        assert_eq!(
+            looks(scrolled, |t| t == 7),
+            [(7, Next::Hide), (13, Next::Look)]
+        );
+        // They only moved the mouse on the message.
+        assert_eq!(looks(scrolled, |_| false), [(11, Next::Look)]);
+        assert_eq!(looks(|t| t, |_| false), []);
     }
 
     #[test]

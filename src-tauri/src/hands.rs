@@ -6,6 +6,11 @@ use windows::Win32::Foundation::POINT;
 /// A mouse that moves less than this was only bumped.
 const NUDGE: i32 = 6;
 
+pub fn bumped(from: POINT, to: POINT) -> bool {
+    let near = |a: i32, b: i32| (a - b).abs() < NUDGE;
+    near(from.x, to.x) && near(from.y, to.y)
+}
+
 #[derive(Default)]
 pub struct Hands {
     typed: bool,
@@ -75,8 +80,7 @@ impl Hands {
 
     /// To call every now and then.
     pub fn look(&mut self, pointer: POINT) {
-        let far = |a: i32, b: i32| (a - b).abs() >= NUDGE;
-        if far(pointer.x, self.at.x) || far(pointer.y, self.at.y) {
+        if !bumped(self.at, pointer) {
             self.typed = false;
         }
     }

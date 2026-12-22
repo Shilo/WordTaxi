@@ -5,13 +5,13 @@ use crate::{
     App,
     clipboard::Borrowed,
     draft,
-    hands::Hands,
+    hands::{Hands, bumped},
     keys::{self, Press, Shortcut},
     languages,
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
     store::chat_key,
-    taxi::{self, Taxi},
+    taxi::{self, Next, Rest, Taxi},
     translate::{self, Direction, Engine, Failure, Reply, Translation},
     uia::{
         Blocked, Draft, DraftError, Found, ReadError, Uia, Words, bottom_of, is_over, same_rect,
@@ -318,8 +318,13 @@ struct Drawing {
 
 /// What the taxi is beside.
 enum Target {
-    /// The message at this spot.
-    Message(Words, POINT),
+    Message {
+        words: Words,
+        /// Where the pointer was.
+        at: POINT,
+        /// They had typed last, but there was nothing to translate in the text box.
+        typed: bool,
+    },
     Draft(Draft),
 }
 
@@ -351,8 +356,7 @@ struct Worker {
     later: Option<Later>,
     taxi: Taxi,
     target: Option<Target>,
-    /// The last input, when that was noticed, and whether the taxi has gone to its place since.
-    rest: (u32, Instant, bool),
+    rest: Rest,
     /// Counts translations, so that a late answer to an old question is ignored.
     job: u64,
     waiting: Option<Waiting>,
@@ -408,7 +412,7 @@ impl Worker {
             later: None,
             taxi: Taxi::new().map_err(|e| e.to_string())?,
             target: None,
-            rest: (0, Instant::now(), false),
+            rest: Rest::new(Instant::now()),
             job: 0,
             waiting: None,
             shown: None,
@@ -922,7 +926,7 @@ impl Worker {
         let pointer = pointer();
         let on_taxi = self.taxi.place().is_some_and(|t| inside(t, pointer, 0));
         match self.target {
-            Some(Target::Message(_, spot)) if on_taxi => self.read_at(spot, otherwise),
+            Some(Target::Message { at, .. }) if on_taxi => self.read_at(at, otherwise),
             _ => self.read_at(pointer, otherwise),
         }
     }
@@ -1658,30 +1662,26 @@ impl Worker {
         {
             return; // they are about to click it
         }
-        let left = match &self.target {
-            Some(Target::Message(words, _)) => {
-                self.hands.typed() || !inside(words.rect, pointer, 0) || self.uia.words_moved(words)
+        // Each of these is false right after choosing, or it would go on forever.
+        let lost = match &self.target {
+            Some(Target::Message { words, at, typed }) => {
+                // What belongs to a message can be outside of it, like the buttons above it.
+                let on_it = inside(words.rect, pointer, 0) || bumped(*at, pointer);
+                !on_it || self.hands.typed() && !typed || self.uia.words_moved(words)
             }
             Some(Target::Draft(draft)) => !same_rect(self.uia.place_of(draft), draft.rect),
             None => false,
         };
-        let input = keys::last_input();
-        if left {
-            self.park();
+        match self.rest.next(keys::last_input(), lost, Instant::now()) {
+            Next::Stay => return,
+            Next::Hide => return self.park(),
+            Next::Look => {}
         }
-        if left || self.rest.0 != input {
-            self.rest = (input, Instant::now(), false);
-        }
-        let (_, since, there) = self.rest;
-        if there || since.elapsed() < Duration::from_millis(300) {
-            return;
-        }
-        self.rest.2 = true;
         self.target = self.next_target(window, pointer);
         let mut place = RECT::default();
         let _ = unsafe { GetWindowRect(window, &mut place) };
         let shown = match &self.target {
-            Some(Target::Message(words, _)) => words.words.map(|w| {
+            Some(Target::Message { words, .. }) => words.words.map(|w| {
                 let scale = scale_of(w);
                 let at = |size| taxi::beside_words(w, place, size);
                 self.taxi.show(scale, at)
@@ -1705,14 +1705,23 @@ impl Worker {
     /// The same choice as in `act`, without reading what a message says.
     fn next_target(&self, window: HWND, pointer: POINT) -> Option<Target> {
         // Only where it is matters here, not what it says.
-        let place = |d: Draft| Target::Draft(d.with_text(String::new()));
+        let place = |d: Draft| {
+            let mut draft = d.with_text(String::new());
+            draft.rect = self.uia.place_of(&draft);
+            Target::Draft(draft)
+        };
+        let typed = self.hands.typed();
         let draft = || self.uia.draft(window).ok().map(place);
         let message = || {
             let free = is_over(window, pointer) && !self.points_at_reading(pointer);
             let words = free.then(|| self.uia.words_at(pointer))?;
-            Some(Target::Message(words?, pointer))
+            Some(Target::Message {
+                words: words?,
+                at: pointer,
+                typed,
+            })
         };
-        if self.hands.typed() {
+        if typed {
             draft().or_else(message)
         } else {
             message().or_else(draft)
@@ -1723,7 +1732,7 @@ impl Worker {
         let target = self.target.take();
         self.park();
         match target {
-            Some(Target::Message(_, point)) => self.read_at(point, Otherwise::SayWhy),
+            Some(Target::Message { at, .. }) => self.read_at(at, Otherwise::SayWhy),
             Some(Target::Draft(_)) => self.press_write(Otherwise::SayWhy),
             None => {}
         }
