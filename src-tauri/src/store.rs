@@ -132,7 +132,12 @@ impl Files {
 
 /// Brings the folder of an earlier app ID along. Never replaces what the new ID already has.
 pub fn adopt(old: &Path, new: &Path) -> Result<()> {
-    if new.exists() || !old.exists() {
+    if !old.exists() {
+        return Ok(());
+    }
+    // Only goes if it is empty. Tauri makes an empty one even when a test uses its own folder.
+    let _ = fs::remove_dir(new);
+    if new.exists() {
         return Ok(());
     }
     fs::rename(old, new).map_err(|e| {
@@ -252,6 +257,7 @@ mod tests {
             ..Settings::default()
         };
         old.save_settings(&mine).unwrap();
+        fs::create_dir(&new.folder).unwrap();
         adopt(&old.folder, &new.folder).unwrap();
         assert_eq!(new.settings().unwrap(), mine);
         assert!(!old.folder.exists());
