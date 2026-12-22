@@ -12,7 +12,7 @@ use std::{
     process::Command,
     sync::{
         OnceLock,
-        atomic::{AtomicBool, Ordering::SeqCst},
+        atomic::{AtomicBool, AtomicU32, Ordering::SeqCst},
         mpsc,
     },
     time::{Duration, Instant},
@@ -27,7 +27,7 @@ use windows::{
         },
         UI::{Accessibility::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
-    core::{BSTR, HSTRING, Owned, PCWSTR, w},
+    core::{BSTR, Owned, PCWSTR, w},
 };
 use wordtaxi::{
     clipboard::Borrowed,
@@ -41,6 +41,8 @@ use wordtaxi::{
 };
 
 static TOUCHED: AtomicBool = AtomicBool::new(false);
+/// The app this test started. The user's own copy may run beside it.
+static APP: AtomicU32 = AtomicU32::new(0);
 
 /// How long nobody must have used the computer. Someone who starts it on purpose can ask for less.
 fn idle_seconds() -> u32 {
@@ -92,6 +94,17 @@ fn until<T>(what: &str, seconds: u64, mut get: impl FnMut() -> Option<T>) -> T {
     }
 }
 
+/// A window of the app this test started.
+fn of_app(class: PCWSTR, name: PCWSTR) -> Option<HWND> {
+    let mut window = HWND::default();
+    loop {
+        window = unsafe { FindWindowExW(None, Some(window), class, name) }.ok()?;
+        if process_of(window) == APP.load(SeqCst) {
+            return Some(window);
+        }
+    }
+}
+
 /// What is on the screen, for when something doesn't happen.
 fn scene() -> String {
     unsafe {
@@ -100,7 +113,7 @@ fn scene() -> String {
         let under = title(GetAncestor(WindowFromPoint(pointer), GA_ROOT));
         let front = title(GetForegroundWindow());
         let mut text = format!("in front: {front:?}, pointer {pointer:?} over {under:?}");
-        let Ok(bubble) = FindWindowW(None, w!("WordTaxi bubble")) else {
+        let Some(bubble) = of_app(PCWSTR::null(), w!("WordTaxi bubble")) else {
             return text + ", no bubble window";
         };
         let _ = GetWindowRect(bubble, &mut place);
@@ -224,8 +237,7 @@ impl Screen {
     }
 
     fn bubble(&self) -> Option<HWND> {
-        let name = HSTRING::from("WordTaxi bubble");
-        let window = unsafe { FindWindowW(None, &name) }.ok()?;
+        let window = of_app(PCWSTR::null(), w!("WordTaxi bubble"))?;
         unsafe { IsWindowVisible(window) }
             .as_bool()
             .then_some(window)
@@ -385,7 +397,7 @@ fn load_while(process: u32, mut act: impl FnMut()) -> f64 {
 /// Where the taxi is, once it is there.
 fn taxi() -> RECT {
     until("the taxi", 5, || unsafe {
-        let window = FindWindowW(w!("WordTaxi taxi"), None).ok()?;
+        let window = of_app(w!("WordTaxi taxi"), PCWSTR::null())?;
         let mut place = RECT::default();
         IsWindowVisible(window).as_bool().then_some(())?;
         GetWindowRect(window, &mut place).ok()?;
@@ -481,6 +493,7 @@ fn start_app(exe: &str, chat: &str, change: impl FnOnce(&mut Settings)) -> (Job,
         .env("WEBVIEW2_USER_DATA_FOLDER", folder)
         .spawn()
         .unwrap();
+    APP.store(app.id(), SeqCst);
     (Job::with(HANDLE(app.as_raw_handle())).unwrap(), app.id())
 }
 
@@ -668,15 +681,6 @@ fn a_hold_and_the_taxi_work_too() {
     let (s, _edge) = open_browser();
 
     // Its page asks Windows for the keys too, and only the last one that asked gets them.
-    let of_app = |class: PCWSTR, name: PCWSTR| {
-        let mut window = HWND::default();
-        loop {
-            window = unsafe { FindWindowExW(None, Some(window), class, name) }.ok()?;
-            if process_of(window) == process {
-                return Some(window);
-            }
-        }
-    };
     let tray = until("the tray icon", 5, || {
         of_app(w!("tray_icon_app"), PCWSTR::null())
     });
