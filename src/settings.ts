@@ -265,7 +265,8 @@ function mode(both: boolean, text: string) {
     h('span', {}, text));
 }
 
-const appName = (exe: string) => exe[0].toUpperCase() + exe.slice(1);
+const appNames: Record<string, string> = { 'whatsapp.root': 'WhatsApp', 'ms-teams': 'Teams', msedge: 'Edge' };
+const appName = (exe: string) => appNames[exe] ?? exe[0].toUpperCase() + exe.slice(1);
 
 function apps() {
   const { apps } = view.settings;
@@ -282,7 +283,7 @@ function apps() {
       ...apps.map((a) => h('span', { class: 'chip' }, appName(a),
         h('button', { 'aria-label': `Remove ${appName(a)}`, onclick: () => save({ apps: apps.filter((x) => x !== a) }) }, '×'))),
       add),
-    h('small', {}, 'Made for Discord. Other apps may not let me read their text.'));
+    h('small', {}, 'Works best in Discord. If an app hides its text from Windows, as Gajim does, I use your clipboard for a moment.'));
 }
 
 function draw() {

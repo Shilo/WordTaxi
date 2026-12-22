@@ -40,6 +40,27 @@ pub fn is_discord(exe: &str) -> bool {
     matches!(exe, "discord" | "discordptb" | "discordcanary")
 }
 
+/// Ctrl+C there ends the running program instead of copying.
+pub fn is_terminal(exe: &str) -> bool {
+    matches!(
+        exe,
+        "windowsterminal"
+            | "openconsole"
+            | "conhost"
+            | "cmd"
+            | "powershell"
+            | "pwsh"
+            | "wsl"
+            | "mintty"
+            | "putty"
+            | "kitty"
+            | "alacritty"
+            | "wezterm-gui"
+            | "tabby"
+            | "hyper"
+    )
+}
+
 pub fn process_of(window: HWND) -> u32 {
     let mut process = 0;
     unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };

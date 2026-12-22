@@ -5,9 +5,9 @@ import { failureText, fixedInSettings, offers } from './text';
 
 export type Bubble =
   | { kind: 'working' }
-  | { kind: 'read'; from: string | null; to: string; text: string }
+  | { kind: 'read'; from: string | null; to: string; text: string; seen: boolean }
   | { kind: 'same'; to: string }
-  | { kind: 'ask'; chat: string; first: string[] }
+  | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
   | { kind: 'written'; from: string; to: string; original: string; shortcut: string }
   | { kind: 'offer'; why: string; to: string; text: string }
   | { kind: 'note'; code: string; detail: string };
@@ -58,7 +58,10 @@ function show(bubble: Bubble) {
       return draw(line('Translating…'));
     case 'read':
       return draw(
-        line(bubble.from ? `${bubble.from} to ${bubble.to}` : `Into ${bubble.to}`),
+        line(
+          bubble.from ? `${bubble.from} to ${bubble.to}` : `Into ${bubble.to}`,
+          bubble.seen && h('span', { class: 'end' }, 'Read off the screen'),
+        ),
         h('p', {}, bubble.text),
       );
     case 'same':
@@ -67,7 +70,9 @@ function show(bubble: Bubble) {
       known = bubble.first;
       return draw(
         line(h('b', {}, `Which language for ${bubble.chat}?`), close()),
-        line("You're asked once per chat."),
+        line(bubble.wholeApp
+          ? `${bubble.chat} doesn't say which chat is open, so this is for all of them. You can change it each time.`
+          : "You're asked once per chat."),
         languages(bubble.first, 5),
       );
     case 'written': {

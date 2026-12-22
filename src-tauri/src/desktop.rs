@@ -2,13 +2,15 @@
 //! decides what the bubble shows.
 
 use crate::{
-    App, draft,
-    keys::{self, Shortcut},
-    languages,
+    App,
+    clipboard::Borrowed,
+    draft,
+    keys::{self, Press, Shortcut},
+    languages, screen,
     store::chat_key,
     translate::{self, Direction, Failure, Translation},
     uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, same_rect},
-    windows_list::{exe_of, process_of},
+    windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use serde::Serialize;
 use std::{
@@ -53,13 +55,19 @@ pub enum Event {
 
 /// What the bubble shows.
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 enum Bubble {
     Working,
     Read {
         from: Option<&'static str>,
         to: String,
         text: String,
+        /// Read off the screen, so a letter may be wrong.
+        seen: bool,
     },
     /// The message is already in the user's language.
     Same {
@@ -67,6 +75,8 @@ enum Bubble {
     },
     Ask {
         chat: String,
+        /// The app doesn't say which chat is open, so the answer is for all of them.
+        whole_app: bool,
         first: Vec<String>,
     },
     Written {
@@ -199,6 +209,8 @@ struct Worker {
     /// What the page needs for the bubble, before the screen's scale.
     size: (f64, f64),
     checked: Instant,
+    /// The last input, and where the pointer was then. See `touched`.
+    input: (u32, POINT),
 }
 
 impl Worker {
@@ -240,6 +252,7 @@ impl Worker {
             above: false,
             size: (0.0, 0.0),
             checked: Instant::now(),
+            input: Default::default(),
         })
     }
 
@@ -432,7 +445,11 @@ impl Worker {
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
             return;
         };
-        let found = match self.uia.message_in(window, pointer) {
+        let mut found = self.uia.message_in(window, pointer);
+        if matches!(found, Err(ReadError::NoMessage)) {
+            found = self.read_picture(window, pointer);
+        }
+        let found = match found {
             Ok(found) => found,
             Err(ReadError::NoMessage) => return self.note("nomessage", String::new()),
             Err(ReadError::NoText) => return self.note("notext", String::new()),
@@ -447,8 +464,48 @@ impl Worker {
         self.ask(Task::Read { found, chat }, text, to, Direction::Theirs);
     }
 
+    /// For apps that don't show Windows their text: what the user has selected, or else the message
+    /// that is on the screen there.
+    fn read_picture(&mut self, window: HWND, point: POINT) -> Result<Found, ReadError> {
+        let exe = self.front.as_ref().map_or("", |f| &f.exe);
+        if is_discord(exe) {
+            return Err(ReadError::NoMessage); // it does show its text, so there is no message here
+        }
+        let seen = screen::message_at(window, point);
+        let mut selected = None;
+        if !is_terminal(exe)
+            && self.uia.shows_nothing(window)
+            && let Some((shortcut, _)) = self.shortcuts
+            && keys::wait_released(shortcut, Duration::from_secs(2))
+            && unsafe { GetForegroundWindow() } == window
+            && let Some(mut clipboard) = Borrowed::new()
+        {
+            let limit = Duration::from_millis(150);
+            selected = clipboard
+                .copied(limit, || keys::press_keys(Press::CopySelected))
+                .map(|raw| draft::visible(&raw))
+                .filter(|text| !text.trim().is_empty());
+        }
+        self.settle();
+        let here = RECT {
+            left: point.x - 40,
+            top: point.y - 10,
+            right: point.x + 40,
+            bottom: point.y + 10,
+        };
+        let rect = seen.as_ref().map_or(here, |(_, rect)| *rect);
+        let off_screen = selected.is_none();
+        let text = selected.or(seen.map(|(text, _)| text));
+        Ok(Found {
+            off_screen,
+            text: text.ok_or(ReadError::NoMessage)?,
+            rect,
+            element: None,
+        })
+    }
+
     fn show_reading(&mut self, found: Found, chat: &str, translation: Translation) {
-        if self.uia.moved(&found) {
+        if self.uia.moved(&found) || (found.element.is_none() && self.touched()) {
             return self.hide(); // scrolled away: a bubble would point at another message
         }
         let to = self.app.settings().my_language.clone();
@@ -463,6 +520,7 @@ impl Worker {
                 from: translation.from,
                 to,
                 text: translation.text,
+                seen: found.off_screen,
             }
         };
         self.show(Shown::Read(found), bubble);
@@ -487,9 +545,20 @@ impl Worker {
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
             return;
         };
-        let now = match self.uia.draft(window) {
+        let mut now = self.uia.draft(window);
+        if matches!(now, Err(DraftError::Hidden))
+            && let Some((_, shortcut)) = self.shortcuts
+            && keys::wait_released(shortcut, Duration::from_secs(2))
+        {
+            now = self.uia.hidden_draft(window, keys::press_keys);
+        }
+        let now = match now {
             Ok(draft) => draft,
-            Err(DraftError::NoTextBox) => return self.note("notextbox", String::new()),
+            Err(DraftError::NoTextBox | DraftError::Hidden) => {
+                return self.note("notextbox", String::new());
+            }
+            Err(DraftError::NothingCopied) => return self.note("nothingcopied", String::new()),
+            Err(DraftError::Clipboard) => return self.note("clipboard", String::new()),
             Err(DraftError::Empty) => return self.note("nodraft", String::new()),
             Err(DraftError::Composing) => return self.note("composing", String::new()),
         };
@@ -540,7 +609,16 @@ impl Worker {
             }
         }
         let chat = write.draft.chat.clone();
-        self.show(Shown::Ask(write), Bubble::Ask { chat, first });
+        let app = self.front.as_ref().map_or("", |f| &f.exe);
+        // "whatsapp.root" calls itself WhatsApp.
+        let whole_app = app.split('.').next() == Some(&chat.to_lowercase());
+        let bubble = Bubble::Ask {
+            chat,
+            whole_app,
+            first,
+        };
+        self.settle();
+        self.show(Shown::Ask(write), bubble);
     }
 
     /// The first language for a chat, or another one for a draft that is already translated.
@@ -608,6 +686,7 @@ impl Worker {
             ..write
         };
         self.undo = Some(written.clone());
+        self.settle();
         self.show(Shown::Written(written), bubble);
     }
 
@@ -621,21 +700,33 @@ impl Worker {
         let Some((_, shortcut)) = self.shortcuts else {
             return Err(Blocked::Changed);
         };
-        if new.contains('\n') && !draft.in_discord() {
-            return Err(Blocked::Lines);
-        }
         if !keys::wait_released(shortcut, Duration::from_secs(2)) {
             return Err(Blocked::Changed);
         }
-        self.uia
-            .replace(draft, new, || self.uia.has_focus(draft), keys::type_text)
+        let in_place = || self.uia.has_focus(draft);
+        if draft.is_hidden() {
+            return self
+                .uia
+                .replace_hidden(draft, new, in_place, keys::press_keys);
+        }
+        // Elsewhere a typed line break may send, and a typed emoji may get lost. Pasted ones don't.
+        let mut clipboard = None;
+        if new.contains(|c| c == '\n' || c > '\u{ffff}') && !draft.in_discord() {
+            clipboard = Some(Borrowed::new().ok_or(Blocked::Clipboard)?);
+        }
+        let type_text = |text: &str| match &mut clipboard {
+            Some(clipboard) => clipboard.put(text) && keys::press_keys(Press::Paste),
+            None => keys::type_text(text),
+        };
+        self.uia.replace(draft, new, in_place, type_text)
     }
 
     fn offer(&mut self, why: Blocked, draft: Draft, to: String, text: String) {
         let why = match why {
             Blocked::Changed => "changed",
             Blocked::Rich => "rich",
-            Blocked::Lines => "lines",
+            Blocked::Clipboard => "clipboard",
+            Blocked::Fixed => "fixed",
             Blocked::Lost => "lost",
             Blocked::Unsure => "unsure",
         };
@@ -753,10 +844,17 @@ impl Worker {
         {
             self.undo = None;
         }
+        let touched = self.touched();
         let over = match &self.shown {
-            Some(Shown::Read(found)) => self.pointer_left(found.rect) || self.uia.moved(found),
+            Some(Shown::Read(found)) => {
+                self.pointer_left(found.rect)
+                    || self.uia.moved(found)
+                    || (found.element.is_none() && touched)
+            }
             // Sent, edited or another chat: there is nothing left to put back.
-            Some(Shown::Written(write) | Shown::Ask(write)) => !self.uia.same_text(&write.draft),
+            Some(Shown::Written(write) | Shown::Ask(write)) => {
+                !self.uia.same_text(&write.draft) || (write.draft.is_hidden() && touched)
+            }
             Some(Shown::Note(since)) => since.elapsed() > Duration::from_secs(5),
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             Some(Shown::Working) | None => false,
@@ -768,6 +866,27 @@ impl Worker {
         } else if visible && self.shown_draft().is_some_and(moved) {
             self.place();
         }
+    }
+
+    /// Forgets what the user did until now.
+    fn settle(&mut self) {
+        let mut pointer = POINT::default();
+        let _ = unsafe { GetCursorPos(&mut pointer) };
+        self.input = (keys::last_input(), pointer);
+    }
+
+    /// Whether the user pressed a key, clicked or scrolled outside the bubble since the last look.
+    /// The only sign that something changed in an app that doesn't show Windows its text. It learns
+    /// that there was input, not which.
+    fn touched(&mut self) -> bool {
+        let (before, was) = self.input;
+        self.settle();
+        let (now, pointer) = self.input;
+        let mut bubble = RECT::default();
+        let _ = unsafe { GetWindowRect(self.window, &mut bubble) };
+        let moved = (was.x, was.y) != (pointer.x, pointer.y);
+        // Alt or Ctrl alone may be the start of our own shortcut.
+        now != before && !moved && !inside(bubble, pointer, 0) && !keys::holding()
     }
 
     fn pointer_left(&self, message: RECT) -> bool {

@@ -9,7 +9,9 @@ const failures: Record<string, string> = {
   // The two shortcuts
   nomessage: 'Point at a message, then press the shortcut again.',
   notext: 'That message has no text.',
-  notextbox: "I can't read this text box.",
+  notextbox: 'Click in the box where you type your message first.',
+  nothingcopied: "I couldn't get any text here. Click in your message, then press the shortcut again.",
+  clipboard: "Your clipboard is busy, or holds something I couldn't put back. Copy something else, then try again.",
   nodraft: 'Type your message first.',
   composing: 'Finish the word you are typing first.',
   long: 'This is too long to translate.',
@@ -66,6 +68,7 @@ export const offers: Record<string, string> = {
   changed: 'Something changed while I was translating, so I left your text alone.',
   rich: 'It has a mention, emoji or code that typing would break, so I left your text alone.',
   lost: 'The translation changed a link or lost an emoji, so I left your text alone.',
-  lines: "It has a line break, and this app might send on it, so I left your text alone.",
+  clipboard: "I'd need your clipboard for this, but it's busy or holds something I couldn't put back.",
+  fixed: "This app didn't take the translation, so your text is still there.",
   unsure: "Check the text box before you send: it doesn't show what I typed. This is your own text:",
 };

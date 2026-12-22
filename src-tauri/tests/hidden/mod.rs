@@ -1,22 +1,33 @@
 //! Runs a program on a desktop nobody sees, so a test shows nothing and leaves the keyboard, the
 //! mouse and the focus alone.
 
+#![allow(dead_code)] // no test needs all of it
+
 use std::time::{Duration, Instant};
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM},
+        Foundation::{HWND, LPARAM, WPARAM},
         System::{
             Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
             StationsAndDesktops::*,
+            SystemInformation::GetTickCount,
             Threading::{
-                CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
+                AttachThreadInput, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentThreadId,
+                PROCESS_INFORMATION, STARTUPINFOW,
             },
         },
-        UI::Accessibility::*,
+        UI::{
+            Accessibility::*,
+            Input::KeyboardAndMouse::*,
+            WindowsAndMessaging::{GetWindowThreadProcessId, PostMessageW, WM_KEYDOWN, WM_KEYUP},
+        },
     },
     core::{BOOL, BSTR, HSTRING, PWSTR},
 };
-use wordtaxi::job::Job;
+use wordtaxi::{
+    job::Job,
+    keys::{Press, last_input},
+};
 
 pub struct Hidden {
     desktop: HDESK,
@@ -114,6 +125,19 @@ pub struct Reader {
 }
 
 impl Reader {
+    /// The first text that starts like this.
+    pub fn starting(&self, start: &str) -> String {
+        unsafe {
+            let every = self.automation.RawViewCondition().unwrap();
+            let all = self.root.FindAll(TreeScope_Subtree, &every).unwrap();
+            (0..all.Length().unwrap())
+                .filter_map(|i| all.GetElement(i).ok()?.CurrentName().ok())
+                .map(|name| name.to_string())
+                .find(|name| name.starts_with(start))
+                .unwrap_or_default()
+        }
+    }
+
     pub fn new(window: HWND) -> Self {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -136,4 +160,53 @@ impl Reader {
             self.root.FindFirst(TreeScope_Subtree, &condition).ok()
         }
     }
+}
+
+/// The clipboard is the user's own, also on a hidden desktop. Waits until nobody has used the
+/// computer for some seconds.
+pub fn wait_until_idle() {
+    let start = Instant::now();
+    while unsafe { GetTickCount() }.wrapping_sub(last_input()) < 5000 {
+        let patience = Duration::from_secs(25 * 60);
+        assert!(start.elapsed() < patience, "someone is using the computer");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Lets `post` hold Ctrl for this window.
+pub fn share_keyboard(window: HWND) {
+    unsafe {
+        let thread = GetWindowThreadProcessId(window, None);
+        assert!(AttachThreadInput(GetCurrentThreadId(), thread, true).as_bool());
+    }
+}
+
+/// Key presses need the visible desktop, so these go straight to the window.
+pub fn post(window: HWND, what: Press) -> bool {
+    let (ctrl, keys) = what.keys();
+    post_keys(window, ctrl, keys);
+    true
+}
+
+pub fn post_keys(window: HWND, ctrl: bool, keys: &[VIRTUAL_KEY]) {
+    let hold = |down: bool| {
+        let mut state = [0u8; 256];
+        for key in [VK_CONTROL, VK_LCONTROL] {
+            state[usize::from(key.0)] = if down { 0x80 } else { 0 };
+        }
+        unsafe { SetKeyboardState(&state) }.unwrap();
+    };
+    let send = |message, key: VIRTUAL_KEY, up: isize| unsafe {
+        let place = (MapVirtualKeyW(key.0.into(), MAPVK_VK_TO_VSC) as isize) << 16;
+        let arrow = if key == VK_RIGHT { 1 << 24 } else { 0 };
+        let bits = LPARAM(1 | place | arrow | up);
+        PostMessageW(Some(window), message, WPARAM(key.0.into()), bits).unwrap();
+    };
+    hold(ctrl);
+    for key in keys {
+        send(WM_KEYDOWN, *key, 0);
+        send(WM_KEYUP, *key, 0xC000_0000);
+    }
+    std::thread::sleep(Duration::from_millis(60)); // it looks at Ctrl when it gets the key
+    hold(false);
 }
