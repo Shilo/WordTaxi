@@ -1,8 +1,8 @@
 //! The finished app with real key presses, in a real browser window and in a GTK window like Gajim's
 //! on the visible desktop.
 //!
-//! It takes over the keyboard and mouse for about a minute, so it only starts when nobody has touched
-//! the computer for a while, and stops at the first real key, click or mouse move.
+//! It takes over the keyboard and mouse for about two minutes, so it only starts when nobody has
+//! touched the computer for a while, and stops at the first real key, click or mouse move.
 //! Needs Edge, `npm run build:chat`, `npx tauri build --no-bundle`, a folder with the local model in
 //! WORDTAXI_FOLDER, and GTK_PYTHON as in gtk.rs.
 //! Run with `cargo test --test live -- --ignored --nocapture --test-threads=1`.
@@ -19,14 +19,15 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+        Foundation::{FILETIME, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         System::{
             Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
             SystemInformation::GetTickCount,
+            Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
         },
         UI::{Accessibility::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
-    core::{BSTR, HSTRING, PCWSTR, w},
+    core::{BSTR, HSTRING, Owned, PCWSTR, w},
 };
 use wordtaxi::{
     clipboard::Borrowed,
@@ -216,6 +217,14 @@ impl Screen {
             .then_some(window)
     }
 
+    fn no_bubble_for(&self, seconds: u64, why: &str) {
+        let end = Instant::now() + Duration::from_secs(seconds);
+        until(why, seconds + 2, || {
+            assert!(self.bubble().is_none(), "a bubble, but {why}");
+            (Instant::now() > end).then_some(())
+        });
+    }
+
     /// Everything written in the bubble, once it is there.
     fn bubble_says(&self, what: &str, seconds: u64, part: &str) -> String {
         until(what, seconds, || unsafe {
@@ -274,18 +283,45 @@ fn click(place: RECT) {
     point_at(place);
     pause(60);
     for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
-        let input = INPUT {
-            r#type: INPUT_MOUSE,
-            Anonymous: INPUT_0 {
-                mi: MOUSEINPUT {
-                    dwFlags: flags,
-                    ..Default::default()
-                },
-            },
-        };
-        unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
+        mouse(flags, 0, 0);
         std::thread::sleep(Duration::from_millis(30));
     }
+}
+
+/// `by` is how far to move sideways, and `turn` how far to turn the wheel.
+fn mouse(flags: MOUSE_EVENT_FLAGS, by: i32, turn: i32) {
+    let mi = MOUSEINPUT {
+        dx: by,
+        mouseData: turn.cast_unsigned(),
+        dwFlags: flags,
+        ..Default::default()
+    };
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi },
+    };
+    assert!(
+        !TOUCHED.load(SeqCst),
+        "stopped: someone is using the computer"
+    );
+    unsafe { SendInput(&[input], size_of::<INPUT>() as i32) };
+}
+
+/// How much of one processor core a program uses in the meantime, in percent.
+fn load_while(process: u32, mut act: impl FnMut()) -> f64 {
+    let used = || unsafe {
+        let access = PROCESS_QUERY_LIMITED_INFORMATION;
+        let handle = Owned::new(OpenProcess(access, false, process).unwrap());
+        let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+        GetProcessTimes(*handle, &mut made, &mut ended, &mut kernel, &mut user).unwrap();
+        let ticks = |t: FILETIME| u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime);
+        ticks(kernel) + ticks(user)
+    };
+    let (start, before) = (Instant::now(), used());
+    while start.elapsed() < Duration::from_secs(4) {
+        act();
+    }
+    (used() - before) as f64 / 1e5 / start.elapsed().as_secs_f64() // a tick is 100 ns
 }
 
 /// Where the taxi is, once it is there.
@@ -465,6 +501,19 @@ fn both_shortcuts_work_with_real_keys() {
     s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
+    // The pointer is still on the message. A turn of the wheel makes the shortcut about that again,
+    // and once the reading is closed, it is about the draft.
+    for turn in [-120, 120] {
+        mouse(MOUSEEVENTF_WHEEL, 0, turn);
+        pause(400);
+    }
+    s.double_tap();
+    let reading = s.bubble_says("the reading", 12, "From ");
+    println!("after the wheel: {reading}");
+    s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
+    s.double_tap();
+    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+
     // Change the language with the mouse. The bubble must not end up with the focus.
     s.double_tap();
     s.bubble_says("the bubble", 12, "to undo");
@@ -511,11 +560,7 @@ fn both_shortcuts_work_with_real_keys() {
     s.write("where are you now");
     s.double_tap();
     let _ = unsafe { SetForegroundWindow(taskbar) };
-    let end = Instant::now() + Duration::from_secs(4);
-    until("no bubble elsewhere", 6, || {
-        assert!(s.bubble().is_none(), "a bubble over another window");
-        (Instant::now() > end).then_some(())
-    });
+    s.no_bubble_for(4, "another window is in front");
     let _ = unsafe { SetForegroundWindow(s.chat) };
     s.in_front();
     println!("left and back: {}", s.bubble_says("the offer", 3, "Copy"));
@@ -609,6 +654,24 @@ fn a_hold_and_the_taxi_work_too() {
     s.bubble_says("the reading, still there", 1, "From ");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
 
+    // Held for Ctrl+C after all: a reading that is there goes away, and one on its way never comes.
+    let copy_after = |wait: &dyn Fn()| {
+        press(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0));
+        wait();
+        s.keys(&[VK_C], 20);
+        press(VK_CONTROL, 0, KEYEVENTF_KEYUP);
+        until("the reading taken back", 1, || {
+            s.bubble().is_none().then_some(())
+        });
+    };
+    s.message("chat-Sam");
+    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.message("chat-messages-1-0");
+    copy_after(&|| drop(s.bubble_says("the reading", 12, "From ")));
+    copy_after(&|| pause(600)); // it counts after 500
+    s.no_bubble_for(4, "the hold was for Ctrl+C");
+    s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
+
     // The taxi beside a message.
     s.message("chat-Sam");
     until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
@@ -637,6 +700,19 @@ fn a_hold_and_the_taxi_work_too() {
     s.bubble_says("the bubble", 3, "to undo");
     s.in_front();
     until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
+
+    // Every move of the mouse wakes the app. That must not cost much.
+    s.message("chat-messages-1-0");
+    let still = load_while(process, || pause(100));
+    let mut moves = 0;
+    let moving = load_while(process, || {
+        let there = moves / 50 % 2 == 0;
+        mouse(MOUSEEVENTF_MOVE, if there { 2 } else { -2 }, 0);
+        moves += 1;
+        std::thread::sleep(Duration::from_millis(1));
+    });
+    let each = moves / 4;
+    println!("load: {still:.1}% at rest, {moving:.1}% of a core with {each} mouse moves a second");
 }
 
 /// The same in a window that shows Windows nothing but a picture.
@@ -656,6 +732,7 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     let _app = start_app("python3", "Gajim", |_| ());
     let here = env!("CARGO_MANIFEST_DIR");
     let log = std::env::temp_dir().join(format!("wordtaxi-live-{}.log", std::process::id()));
+    println!("what is in its text box: {}", log.display()); // stays there after a failure
     let gtk = Command::new(std::env::var_os("GTK_PYTHON").expect("GTK_PYTHON"))
         .arg(format!("{here}/../test/gtk/chat.py"))
         .arg(&log)
