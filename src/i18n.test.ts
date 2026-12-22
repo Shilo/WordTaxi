@@ -16,4 +16,5 @@ test('every language has its own name', () => {
   expect(new Set(names).size).toBe(languages.length);
   expect(names.filter((name) => Object.values(tags).includes(name)), 'only its code').toEqual([]);
   expect(languageName('Portuguese'), 'messages come in any').toBe('Portuguese');
+  expect(languageName('Cantonese', true)).toBe('廣東話');
 });

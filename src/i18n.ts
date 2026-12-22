@@ -37,13 +37,19 @@ export function fill(key: WhisperKey, nodes: Record<string, Node>): (Node | stri
   return parts.map((part, i) => (i % 2 ? nodes[part] : part.trim())).filter((part) => part !== '');
 }
 
+/** Edge itself has nothing in Cantonese, but it has Hong Kong's Chinese. */
+const inEdge = (id: string) => (id === 'yue' ? 'zh-HK' : id);
+const here = () => inEdge(whisper.getLocale());
 /** What a language is called in the language of these windows, or in itself. */
-export const languageName = (language: string, own = false) => localeName(tags[language] ?? language, own ? undefined : whisper.getLocale());
-export const inOrder = (names: string[]) => names.sort(intl('Collator', undefined, whisper.getLocale()).compare);
-export const listed = (names: string[], type: 'conjunction' | 'unit' = 'conjunction') => intl('ListFormat', { type }, whisper.getLocale()).format(names);
+export function languageName(language: string, own = false) {
+  const id = tags[language] ?? language;
+  return localeName(id, own ? inEdge(id) : here());
+}
+export const inOrder = (names: string[]) => names.sort(intl('Collator', undefined, here()).compare);
+export const listed = (names: string[], type: 'conjunction' | 'unit' = 'conjunction') => intl('ListFormat', { type }, here()).format(names);
 /** Kept together, because "1.4 GB" would turn around in a sentence from right to left. */
 export const measure = (value: number, unit: 'second' | 'gigabyte') =>
-  `\u2068${formatNumber(value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }, whisper.getLocale())}\u2069`;
+  `\u2068${formatNumber(value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }, here())}\u2069`;
 /** One sentence after the other. Chinese and Japanese have no space between them. */
 export const together = (...sentences: string[]) =>
   sentences.filter(Boolean).reduce((all, next) => all + (all.endsWith('。') ? '' : ' ') + next, '').trim();

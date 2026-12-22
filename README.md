@@ -40,13 +40,15 @@ With a message in the bubble, you can also:
 - **Copy** the translation.
 - Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.
 - **Correct the language** if it guessed wrong, by clicking on it. For short messages in the same chat, it goes by that from then on.
-- **Change the language you read in**, also by clicking on it. It changes in the settings too.
+- **Change the language you read in**, also by clicking on it. This also changes **Your language** in the settings.
 
 The gear in the corner of every bubble opens the settings. The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
 
 The first time you reply in a chat, it asks which language to use, and remembers it.
 
 A small taxi sits beside what the next double-tap will translate: the message you point at, or your own text. You can also click it. You can turn it off in the settings.
+
+**Your language** in the settings is what messages are translated into, and what WordTaxi itself speaks. It speaks all 40 languages that it translates into. **Automatic** follows the language of Windows.
 
 WordTaxi stays in the background, with its icon beside the clock. If you want it there after every restart, turn on **Start with Windows** in the settings.
 
@@ -135,9 +137,14 @@ Two more, for apps that hide their text:
 - `cargo test --test screen -- --ignored` reads messages from two pictures. Needs text recognition for English and Japanese.
 - `cargo test --test gtk -- --ignored` swaps a draft in the kind of text box Gajim has. Needs `GTK_PYTHON`, a Python with GTK 4 and GtkSourceView.
 
+## Languages of the app
+
+Every text is in `src/locales/en.json`. After changing one, update the other languages as [src/locales/TRANSLATING.md](src/locales/TRANSLATING.md) says. `npm run check` fails if one is missing or out of date. The translations were written by an AI model and not yet checked by people who speak the languages, so corrections are welcome.
+
 ## Credits
 
 - [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) by Tencent (Apache-2.0) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), downloaded when you pick **This PC**.
+- [Whisper i18n](https://github.com/Shilo/whisper-i18n) (MIT) shows the app in the user's language.
 - [QuickTranslate](https://github.com/sleax-dev/quicktranslate) (MIT) showed that Discord can be read this way.
 
 How the design was chosen: [docs/research](docs/research/README.md). How it looks and sounds: [docs/brand.md](docs/brand.md#the-apps-look).

@@ -61,8 +61,8 @@ details p { overflow-wrap: anywhere; user-select: text }
 .shortcut .head { align-items: center }
 .shortcut .news { margin-top: 0 }
 .shortcut .services { justify-self: start }
-.shortcut .services label { flex: none }
-.shortcut .services span { padding-inline: 14px; white-space: nowrap }
+.shortcut .services label { flex: 0 1 auto }
+.shortcut .services span { height: 100%; padding-inline: 14px; text-align: center }
 .change { display: flex; align-items: center; gap: 8px; min-height: 36px }
 .change .icon { width: 14px; height: 14px; color: var(--soft) }
 .asks { font-size: 13px; line-height: 18px; font-weight: 600 }
@@ -91,7 +91,7 @@ details p { overflow-wrap: anywhere; user-select: text }
 .app { display: inline-flex; align-items: center; min-height: 34px; padding-inline-start: 12px; border-radius: 6px; background: var(--hover) }
 .bare { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none }
 .bare:hover { background: var(--line) }
-.row .line + .soft { margin-top: 6px }
+.row :is(.line, select) + .soft { margin-top: 6px }
 
 /* The translators */
 section > h2 { margin-bottom: 8px }
@@ -132,4 +132,5 @@ dialog .line { margin-top: 16px }
   .row { grid-template-columns: 1fr }
   .row > h2, .row .apart > div, .modes { padding-top: 0 }
   .choice .head { flex-wrap: wrap }
+  .shortcut .services span { padding-inline: 8px; overflow-wrap: anywhere; hyphens: auto }
 }

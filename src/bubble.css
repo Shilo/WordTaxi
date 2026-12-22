@@ -40,6 +40,8 @@ html { background: transparent; overflow: hidden }
 /* As wide as the bubble is anyway */
 .why { width: 0; min-width: 100% }
 .status.says { color: var(--ink); font-size: 15px }
+/* Only a sentence, which stays beside the taxi however long it is */
+.status.says:not(:has(b)) { flex-wrap: nowrap; align-items: flex-start }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; padding-inline-start: 10px; white-space: nowrap }
 .pick { display: inline-flex; align-items: center; gap: 4px; padding-block: 2px; padding-inline: 9px 6px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
 .pick:hover, .tool:hover, .languages button:hover { background: var(--hover) }
