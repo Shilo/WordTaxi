@@ -98,8 +98,6 @@ textarea{display:block;width:100%;height:58px;resize:none;border:1px solid var(-
 
 <div class="set" id="set">
   <h2>In settings</h2>
-  <label><input type="radio" name="how" value="tap" checked><span>Double-tap <select id="which" aria-label="Key to double-tap"><option>Ctrl</option><option>Shift</option><option>Alt</option></select></span></label>
-  <label><input type="radio" name="how" value="two"><span>Two shortcuts of your own<small>Alt W and Alt T until you change them</small></span></label>
   <label><input type="checkbox" id="taxi" checked><span>Show the taxi</span></label>
 </div>
 
@@ -288,12 +286,10 @@ $('samples').onclick=e=>{
 function pick(m){
   mode=m;done=0;target=null;lastX=lastY=-99;restAt=null;undo=null;box.value='';clearTimeout(rest);stop('write');closeRead();say('');
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
-  $('set').hidden=m==='today';$('taxi').closest('label').hidden=m!=='tap';steps();pad();facts();place();
+  $('set').hidden=m!=='tap';steps();pad();facts();place();
 }
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)pick(b.dataset.mode)};
-$('which').onchange=e=>{key=e.target.value;$('set').querySelector('[value=tap]').checked=true;pick(mode)};
 $('taxi').onchange=()=>{place();note()};
-$('set').onchange=e=>{if(e.target.value==='two'){$('set').querySelector('[value=tap]').checked=true;pick('today')}};
 let wide=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;closeRead();place()}});
 drawLog();pick('tap');

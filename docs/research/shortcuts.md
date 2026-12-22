@@ -12,7 +12,33 @@ Proposal, 22 December 2026, changed after a review the same day. Not built. Try 
 
 A small taxi sits on whatever the next double-tap will act on: the message you point at, or your text. Clicking the taxi does the same as the double-tap, so nobody has to know the shortcut.
 
-Settings offer another key to double-tap, or two shortcuts of your own.
+## Settings
+
+Try it in [shortcut-settings-mockup.html](shortcut-settings-mockup.html). The user asked for a separate setting for each direction. Two Claude Opus 5.6 threads worked on it without seeing each other's idea, and came to the same design.
+
+| | How | Key |
+| --- | --- | --- |
+| **Read a message** | Double-tap, Hold or Press once | Ctrl |
+| **Translate what you typed** | Double-tap, Hold or Press once | Ctrl |
+
+- **One row for each job, always in view.** Pick the way with one click. Click the key and press another one.
+- **Both start as double-tap Ctrl.** While they are the same, a line under them says what decides: the mouse or the keyboard, whichever came last. Different shortcuts never have to guess.
+- **"Try it here"** has a sample message and reply, so people see what their shortcut does before they go back to the chat. It must use the real detector in Rust, or it proves nothing.
+- **Nothing changes until the new key fits.** Esc cancels. "Reset" brings back double-tap Ctrl.
+
+Which keys fit:
+
+| Keys | Double-tap | Hold | Press once |
+| --- | --- | --- | --- |
+| Ctrl or Shift alone | yes | yes | no, it is part of other shortcuts |
+| Ctrl or Alt with a letter or number | yes | yes | yes |
+| An F key, except F12 | yes | yes | yes |
+
+- **Refused:** Ctrl+A, C, V, X and Z (needed in the chat, and WordTaxi uses some of them in Gajim), Ctrl+Alt with a letter (types special letters), Alt alone (opens menus), the Windows key, F12 (kept by Windows), and keys that type.
+- **One clash:** the same keys can't be pressed once for one job and double-tapped or held for the other, because the first press already acts. WordTaxi says so and offers a button that solves it. It never changes the other row by itself.
+- **Later:** mouse side buttons, because the chat would also go back a page.
+- **Left out:** timing sliders, left and right Ctrl as two keys, longer sequences, shortcuts per app, presets.
+- **Considered:** one button per job that records whatever you do, as in [Superwhisper](https://superwhisper.com/docs/get-started/settings-shortcuts). It is less to read, but nobody sees that Hold exists. [VoiceInk](https://tryvoiceink.com/docs/shortcuts) lists the ways, as here.
 
 ## Why Alt+W and Alt+T don't work well
 
@@ -45,6 +71,7 @@ One wrong guess is left: you typed last, a new message slides under a resting po
 | Windows shortcuts can't be "Ctrl twice", so WordTaxi must watch key presses | Only while an app you switched on is in front. Look only for the double-tap, store nothing, and say so in the README |
 | An antivirus may distrust an app that watches keys | Use raw input, which [Microsoft recommends](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc) over a keyboard hook. PowerToys does this |
 | Ctrl+C, then Ctrl+V, looks like two taps | Any other key or click cancels it, as in [PowerToys](https://raw.githubusercontent.com/microsoft/PowerToys/main/src/modules/MouseUtils/FindMyMouse/FindMyMouse.cpp). So does the wheel, because Ctrl+wheel zooms. A long press doesn't count |
+| Someone doesn't want WordTaxi to watch keys | Combinations and F keys work through Windows' own shortcuts, in all three ways. Only Ctrl or Shift alone needs watching |
 | Another program uses double Ctrl too: Find My Mouse, [Listary](https://discussion.listary.com/t/how-to-disable-ctrl-ctrl/3282) | Another key in settings. Windows can't tell us about this clash |
 | Push-to-talk on Ctrl | The same setting. Games aren't affected, because it only works in apps you switched on |
 | The taxi gets in the way | It appears after the pointer rests 0.3 s. NN/g advises [0.3 to 0.5 s](https://www.nngroup.com/articles/timing-exposing-content) before showing content on hover. It can be switched off |
@@ -70,14 +97,15 @@ One wrong guess is left: you typed last, a new message slides under a resting po
 
 ## Building it
 
-1. The double-tap, the three rules, the settings, and the taxi on your own text.
+1. The three ways, the rules, the settings, and the taxi on your own text.
 2. The taxi on messages.
 
 Notes from the review:
 
 - Tauri's window library already [registers for raw input](https://docs.rs/crate/tao/0.38.0/source/src/platform_impl/windows/raw_input.rs), and Windows allows [one window per device class in a program](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerrawinputdevices): the last to ask. So register after Tauri starts, with a hidden window on the desktop thread, and test it with the settings window opened and closed.
 - That thread can wait 1 to 2 seconds for a chat app. Measure taps by the time in the message, not by when it is handled, and drop taps made while typing a translation.
-- Act when the second tap is let go, and keep waiting until all keys are up before typing.
+- Act when the second tap is let go. For a hold, start after 0.5 s and type only after the key is up. Today WordTaxi gives up after 2 s of waiting for that, which is too soon for a hold.
+- Keep waiting until all keys are up before typing.
 - Mark WordTaxi's own key presses and ignore only those, so key remappers and remote desktops still work.
 - `desktop.rs`, `uia.rs` and `keys.rs` are also being changed for Gajim. Start after that is merged.
 
