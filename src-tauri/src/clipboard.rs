@@ -27,7 +27,7 @@ const LARGEST: usize = 256 * 1024 * 1024;
 /// Dropping it puts back what was on the clipboard, unless someone copied something else since.
 pub struct Borrowed {
     kept: Vec<(u32, Vec<u8>)>,
-    /// Whose content is on the clipboard now: the chat app's or ours. Anyone else's stays.
+    /// The chat app, if what it copied is on the clipboard now, or else 0.
     owner: u32,
     number: u32,
 }
@@ -64,7 +64,7 @@ impl Borrowed {
         drop(open);
         Some(Self {
             kept,
-            owner: owner(),
+            owner: 0,
             number: number(),
         })
     }
@@ -79,16 +79,10 @@ impl Borrowed {
         while start.elapsed() < limit {
             // It empties the clipboard first and fills it a moment later.
             if number() != before
-                && let Some(bytes) = Open::new().and_then(|_open| bytes_of(TEXT))
+                && let Some(text) = text_there()
             {
                 self.settle();
-                let (pairs, _) = bytes.as_chunks();
-                let units: Vec<u16> = pairs
-                    .iter()
-                    .map(|pair| u16::from_le_bytes(*pair))
-                    .take_while(|u| *u != 0)
-                    .collect();
-                return Some(String::from_utf16_lossy(&units));
+                return Some(text);
             }
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -96,13 +90,18 @@ impl Borrowed {
         None
     }
 
-    /// Puts text there for the chat app to paste, as soon as that has `noticed` it.
+    /// Puts text there for the chat app to paste, as soon as that has `noticed` it. Not if someone else
+    /// copied something: that is the user's, and would be lost.
     pub fn put(&mut self, text: &str) -> bool {
         let text = text.replace('\n', "\r\n");
         let units = text.encode_utf16().chain([0]);
-        let done = fill(&[(TEXT, units.flat_map(u16::to_le_bytes).collect())]);
+        let content = [(TEXT, units.flat_map(u16::to_le_bytes).collect())];
+        if !fill(&content, || self.is_ours()) {
+            return false;
+        }
         self.settle();
-        done
+        // Another program may have been waiting for its turn.
+        text_there().is_some_and(|there| there == text) && self.is_unchanged()
     }
 
     /// Waits until the chat app knows what was put there. False if `goes_on` says no before that, or if
@@ -123,6 +122,12 @@ impl Borrowed {
         number() == self.number
     }
 
+    /// The chat app may still be adding to what it copied, which counts as a change but is no one
+    /// else's. Ours has no owner, and neither has what some other programs put there.
+    fn is_ours(&self) -> bool {
+        self.is_unchanged() || (self.owner != 0 && owner() == self.owner)
+    }
+
     fn settle(&mut self) {
         self.owner = owner();
         self.number = number();
@@ -131,11 +136,7 @@ impl Borrowed {
 
 impl Drop for Borrowed {
     fn drop(&mut self) {
-        // Ours has no owner, and neither has what some other programs put there. The chat app may
-        // still be adding to what it copied, which counts as a change but is no one else's.
-        if self.is_unchanged() || (self.owner != 0 && owner() == self.owner) {
-            fill(&self.kept);
-        }
+        fill(&self.kept, || self.is_ours());
     }
 }
 
@@ -209,6 +210,14 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
     (formats.is_empty() || !kept.is_empty()).then_some(kept)
 }
 
+fn text_there() -> Option<String> {
+    let bytes = Open::new().and_then(|_open| bytes_of(TEXT))?;
+    let (pairs, _) = bytes.as_chunks();
+    let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
+    let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
+    Some(String::from_utf16_lossy(&units))
+}
+
 /// One kind of content of the open clipboard. The program that copied may only make it now.
 fn bytes_of(format: u32) -> Option<Vec<u8>> {
     unsafe {
@@ -223,12 +232,13 @@ fn bytes_of(format: u32) -> Option<Vec<u8>> {
     }
 }
 
-/// Replaces the clipboard's content, and asks clipboard histories not to list it.
-fn fill(content: &[(u32, Vec<u8>)]) -> bool {
+/// Replaces the clipboard's content, and asks clipboard histories not to list it. `may` is asked when
+/// no one else can change it any more.
+fn fill(content: &[(u32, Vec<u8>)], may: impl FnOnce() -> bool) -> bool {
     let Some(_open) = Open::new() else {
         return false;
     };
-    if unsafe { EmptyClipboard() }.is_err() {
+    if !may() || unsafe { EmptyClipboard() }.is_err() {
         return false;
     }
     *CHANGED.lock().unwrap() = Some(Instant::now());

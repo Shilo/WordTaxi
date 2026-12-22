@@ -3,7 +3,7 @@
 use crate::{
     clipboard::Borrowed,
     draft,
-    keys::{self, Press},
+    keys::Press,
     message,
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
@@ -576,8 +576,8 @@ impl Uia {
     /// again. Writing the value directly would change what is shown, but the chat app would still send
     /// the old text.
     ///
-    /// `in_place` says whether the keyboard still goes to the draft's box. It is asked right before
-    /// selecting, which would pull the focus back, and once more right before typing. `ready` gets the
+    /// `in_place` says whether the keyboard still goes to the draft's box. It is asked before
+    /// anything is touched, because selecting would pull the focus back, and right before typing. `ready` gets the
     /// text that `type_text` will, which is nothing if what is selected has to go. What takes time
     /// belongs there, because nothing is sure any more after a wait.
     pub fn replace(
@@ -594,6 +594,9 @@ impl Uia {
         if !self.same_text(draft) || composing(element) {
             return Err(Blocked::Changed);
         }
+        if draft::visible(new) == draft.text {
+            return Ok(());
+        }
         let pattern: IUIAutomationTextPattern =
             unsafe { element.GetCurrentPatternAs(UIA_TextPatternId) }
                 .map_err(|_| Blocked::Changed)?;
@@ -605,6 +608,9 @@ impl Uia {
         let retypes = !goes.is_empty() && kept < new.len();
         if !draft::is_plain(&draft.text) || (retypes && self.has_objects(element)) {
             return Err(Blocked::Rich);
+        }
+        if !in_place() {
+            return Err(Blocked::Changed);
         }
         if !ready(&new[kept..]) {
             return Err(Blocked::Clipboard);
@@ -625,9 +631,10 @@ impl Uia {
                 std::thread::sleep(Duration::from_millis(200));
             }
         }
-        // The box as a whole too: they may have typed something behind the cursor.
-        let same = || selected() && self.same_text(draft) && !composing(element);
-        let blocked = if !same() || !in_place() {
+        // The box as a whole too: they may have typed something behind the cursor. The selection last,
+        // because that is what a click changes without leaving any other trace.
+        let same = || self.same_text(draft) && !composing(element) && in_place() && selected();
+        let blocked = if !same() {
             Blocked::Changed
         } else if !type_text(&new[kept..]) {
             Blocked::Unsure
@@ -659,6 +666,9 @@ impl Uia {
 
     /// The same for a hidden draft: copies it to see that it is unchanged, pastes over it or at its
     /// end, and copies again to see that it worked. A paste never sends, even with line breaks.
+    ///
+    /// Nothing shows what a key or a click does in there, so `in_place` must say no after any of them.
+    /// `press` must not press anything in another window.
     pub fn replace_hidden(
         &self,
         draft: &Draft,
@@ -670,7 +680,6 @@ impl Uia {
             return Err(Blocked::Rich);
         }
         let mut clipboard = Borrowed::new().ok_or(Blocked::Clipboard)?;
-        let held = keys::pressed();
         if !self.same_chat(draft) || !in_place() {
             return Err(Blocked::Changed);
         }
@@ -683,6 +692,9 @@ impl Uia {
         if draft::visible(&now) != draft.text || !in_place() {
             return Err(Blocked::Changed);
         }
+        if draft::visible(new) == draft.text {
+            return Ok(());
+        }
         // Only what is missing at the end, if the rest can stay. With more blank lines there than
         // that has, it can't be added without taking them away.
         let added = if draft::kept(&draft.text, new) == draft.text.len() {
@@ -693,9 +705,7 @@ impl Uia {
         if !clipboard.put(added.unwrap_or(new)) {
             return Err(Blocked::Clipboard);
         }
-        // The box can't be looked at again, so any key or click in the meantime counts as a change.
-        let undisturbed = || in_place() && keys::pressed().iter().all(|k| held.contains(k));
-        if !clipboard.noticed(undisturbed) || !self.same_chat(draft) {
+        if !clipboard.noticed(&in_place) || !self.same_chat(draft) {
             return Err(if clipboard.is_unchanged() {
                 Blocked::Changed
             } else {
@@ -717,9 +727,8 @@ impl Uia {
             // The app takes the text off the clipboard a moment later. Copying before that would take
             // it away.
             std::thread::sleep(Duration::from_millis(150));
-            // The user left, and the keys would go to another window.
+            // The user went on, and the keys would get in their way.
             if !in_place() {
-                selected = false;
                 return true;
             }
             now = copy(&mut clipboard, look).map(|now| draft::visible(&now));

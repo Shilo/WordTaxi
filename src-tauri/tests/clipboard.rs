@@ -117,6 +117,23 @@ fn gives_back_what_was_there() {
     drop(borrowed);
     has(TEXT, &units("newer"));
 
+    // Or before anything was put there, also right after what the chat app copied. It would be lost.
+    let mut borrowed = Borrowed::new().unwrap();
+    copy(&[(TEXT, &units("newest"))]);
+    assert!(!borrowed.put("hola"));
+    drop(borrowed);
+    has(TEXT, &units("newest"));
+    let mut borrowed = Borrowed::new().unwrap();
+    let copied = borrowed.copied(limit, || {
+        copy(&[(TEXT, &units("draft"))]);
+        true
+    });
+    assert_eq!(copied.as_deref(), Some("draft"));
+    copy(&[(TEXT, &units("last"))]);
+    assert!(!borrowed.put("hola"));
+    drop(borrowed);
+    has(TEXT, &units("last"));
+
     // Files that only exist inside another program can't be kept, so they are left alone.
     let files = unsafe { RegisterClipboardFormatW(w!("FileContents")) };
     copy(&[(files, b"x")]);

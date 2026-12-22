@@ -508,7 +508,9 @@ impl Worker {
     fn heard(&mut self, input: Input, time: u32) {
         let pointer = pointer();
         let ours = match input {
-            Input::Clicked => self.shown.is_some() && inside(self.bubble(), pointer, 0),
+            Input::Clicked | Input::Scrolled => {
+                self.shown.is_some() && inside(self.bubble(), pointer, 0)
+            }
             Input::Key { .. } => self.is_own(time),
         };
         let Some(presses) = &mut self.presses else {
@@ -516,7 +518,7 @@ impl Worker {
         };
         let mut asked = None;
         match input {
-            Input::Clicked => {
+            Input::Clicked | Input::Scrolled => {
                 presses.clicked();
                 if ours {
                     self.hands.skip(keys::last_input(), pointer);
@@ -1156,6 +1158,9 @@ impl Worker {
             draft = self.uia.hidden_draft(window, |what| press_in(window, what));
             self.settle();
         }
+        if unsafe { GetForegroundWindow() } != window {
+            return self.stop_reading(); // what was copied may be from somewhere else
+        }
         self.use_draft(draft, otherwise);
     }
 
@@ -1341,8 +1346,24 @@ impl Worker {
         }
         let in_place = || self.uia.has_focus(draft);
         if draft.is_hidden() {
-            let press = |what| in_place() && keys::press_keys(what);
-            return self.uia.replace_hidden(draft, new, in_place, press);
+            let held = keys::pressed();
+            if held.iter().any(|k| presses::edits(*k)) {
+                return Err(Blocked::Changed);
+            }
+            let wanted = self.watcher.wants_keyboard();
+            self.watcher.keyboard(true);
+            if !self.watcher.listen() {
+                self.watcher.keyboard(wanted);
+                return Err(Blocked::Changed);
+            }
+            let quiet = || self.watcher.is_quiet(&held);
+            // Letting go of the selection is safe, and necessary, even when they are typing.
+            let may = |what| what == Press::Unselect || quiet();
+            let press = |what| in_place() && may(what) && keys::press_keys(what);
+            let untouched = || in_place() && quiet();
+            let result = self.uia.replace_hidden(draft, new, untouched, press);
+            self.watcher.keyboard(wanted);
+            return result;
         }
         // Elsewhere a typed line break may send, and a typed emoji may get lost. Pasted ones don't.
         let mut clipboard = None;

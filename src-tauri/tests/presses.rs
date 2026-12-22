@@ -106,7 +106,20 @@ fn windows_tells_about_ctrl_but_not_about_our_own_keys() {
     };
     send(&[still]);
     let clicks: Vec<_> = heard().into_iter().map(|(i, _)| i).collect();
-    assert_eq!(clicks, [Input::Clicked]);
+    assert_eq!(clicks, [Input::Scrolled]);
+
+    // While text is being pasted. Any key counts then, except these.
+    assert!(watcher.listen());
+    tap(VK_CONTROL);
+    assert!(watcher.is_quiet(&[]));
+    tap(NO_KEY);
+    assert!(watcher.is_quiet(&[NO_KEY]), "held since before");
+    tap(NO_KEY);
+    assert!(!watcher.is_quiet(&[]));
+    assert!(!watcher.is_quiet(&[]), "it stays that way");
+    tap(NO_KEY);
+    assert!(watcher.listen());
+    assert!(watcher.is_quiet(&[]), "that was before");
 
     watcher.keyboard(false);
     watcher.mouse(false);

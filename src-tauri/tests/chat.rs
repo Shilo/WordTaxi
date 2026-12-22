@@ -148,6 +148,8 @@ fn reads_the_message_under_the_pointer() {
     );
     assert!(last.top >= message.top && last.bottom <= message.bottom);
     assert!(!b.uia.words_moved(&words));
+    let other = b.uia.words_at(b.spot("chat-messages-1-0", 200)).unwrap();
+    assert_eq!((other.rect, other.words), (message, Some(last)));
     let read = |id| b.message(id, 30);
     assert_eq!(
         read("chat-messages-1-0").as_deref(),
@@ -261,6 +263,11 @@ fn types_nothing_when_something_changed() {
 
     // The user kept typing.
     let old = b.write("Mateo", "hello");
+    assert_eq!(
+        b.uia.replace(&old, "hello", || true, |_| true, never),
+        Ok(()),
+        "nothing to change"
+    );
     let longer = b.write("Mateo", " there");
     assert_eq!(
         b.uia.replace(&old, "hola", || true, |_| true, never),

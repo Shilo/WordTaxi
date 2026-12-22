@@ -2,7 +2,7 @@
 
 use crate::keys::{MINE, MODIFIERS, Shortcut};
 use serde::{Deserialize, Serialize};
-use std::ops::RangeInclusive;
+use std::{cell::Cell, ops::RangeInclusive};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM},
@@ -14,10 +14,10 @@ use windows::{
                 RegisterRawInputDevices,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DestroyWindow, HWND_MESSAGE, RI_KEY_BREAK, RI_MOUSE_BUTTON_1_DOWN,
-                RI_MOUSE_BUTTON_2_DOWN, RI_MOUSE_BUTTON_3_DOWN, RI_MOUSE_BUTTON_4_DOWN,
-                RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_HWHEEL, RI_MOUSE_WHEEL, WINDOW_EX_STYLE,
-                WINDOW_STYLE,
+                CreateWindowExW, DestroyWindow, DispatchMessageW, HWND_MESSAGE, MSG, PM_REMOVE,
+                PeekMessageW, RI_KEY_BREAK, RI_MOUSE_BUTTON_1_DOWN, RI_MOUSE_BUTTON_2_DOWN,
+                RI_MOUSE_BUTTON_3_DOWN, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN,
+                RI_MOUSE_HWHEEL, RI_MOUSE_WHEEL, WINDOW_EX_STYLE, WINDOW_STYLE, WM_INPUT,
             },
         },
     },
@@ -147,6 +147,41 @@ impl Progress {
     }
 }
 
+fn is_in(key: VIRTUAL_KEY, ranges: &[RangeInclusive<VIRTUAL_KEY>]) -> bool {
+    let mut ranges = ranges.iter();
+    ranges.any(|range| (range.start().0..=range.end().0).contains(&key.0))
+}
+
+fn types(key: VIRTUAL_KEY) -> bool {
+    let keys = [
+        VK_BACK..=VK_BACK,
+        VK_RETURN..=VK_RETURN,
+        VK_SPACE..=VK_SPACE,
+        VK_DELETE..=VK_DELETE,
+        VK_0..=VK_Z,
+        VK_NUMPAD0..=VK_DIVIDE,
+        VK_OEM_1..=VK_OEM_102,
+        VK_PROCESSKEY..=VK_PACKET,
+    ];
+    is_in(key, &keys)
+}
+
+fn erases_or_moves(key: VIRTUAL_KEY) -> bool {
+    // From the space bar over Page Up and Home to the arrows.
+    let keys = [
+        VK_BACK..=VK_TAB,
+        VK_RETURN..=VK_RETURN,
+        VK_SPACE..=VK_DOWN,
+        VK_DELETE..=VK_DELETE,
+    ];
+    is_in(key, &keys)
+}
+
+/// Whether this key or button, held in a text box, goes on changing the text or what is selected.
+pub fn edits(key: VIRTUAL_KEY) -> bool {
+    key == VK_LBUTTON || types(key) || erases_or_moves(key)
+}
+
 /// Goes by the time at which Windows got each key, so it doesn't matter if this thread is late.
 pub struct Presses {
     read: Trigger,
@@ -224,7 +259,7 @@ impl Presses {
                 return None; // it repeats while it is held
             }
             let busy = |&(k, since): &(VIRTUAL_KEY, u32)| {
-                MODIFIERS.contains(&k) || time.wrapping_sub(since) < RESTING
+                MODIFIERS.contains(&k) || erases_or_moves(k) || time.wrapping_sub(since) < RESTING
             };
             if self.is_mine(key) && !self.held.iter().any(busy) && !old {
                 self.alone.start(keys, time, self.gap);
@@ -263,18 +298,7 @@ impl Presses {
         if shortcut {
             return key == VK_V && with(VK_CONTROL);
         }
-        let keys = [
-            VK_BACK..=VK_BACK,
-            VK_RETURN..=VK_RETURN,
-            VK_SPACE..=VK_SPACE,
-            VK_DELETE..=VK_DELETE,
-            VK_0..=VK_Z,
-            VK_NUMPAD0..=VK_DIVIDE,
-            VK_OEM_1..=VK_OEM_102,
-            VK_PROCESSKEY..=VK_PACKET,
-        ];
-        keys.iter()
-            .any(|range| (range.start().0..=range.end().0).contains(&key.0))
+        types(key)
     }
 
     /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
@@ -356,8 +380,13 @@ impl Presses {
 /// What Windows tells about the keyboard or the mouse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
-    Key { key: VIRTUAL_KEY, down: bool },
+    Key {
+        key: VIRTUAL_KEY,
+        down: bool,
+    },
     Clicked,
+    /// They turned the wheel.
+    Scrolled,
 }
 
 /// Asks Windows for the keys, also when they go to another app. Windows gives them to one window in
@@ -367,6 +396,8 @@ pub struct Watcher {
     /// Whether Windows agreed, if they are asked for.
     keyboard: Option<bool>,
     mouse: Option<bool>,
+    /// They used one of the two since `listen`.
+    used: Cell<bool>,
 }
 
 const KEYBOARD: u16 = 6;
@@ -395,6 +426,7 @@ impl Watcher {
             window,
             keyboard: None,
             mouse: None,
+            used: Cell::new(false),
         })
     }
 
@@ -414,6 +446,40 @@ impl Watcher {
             let done = self.register(MOUSE, on);
             self.mouse = on.then_some(done);
         }
+    }
+
+    /// Whether the keys are asked for, also if Windows refused.
+    pub fn wants_keyboard(&self) -> bool {
+        self.keyboard.is_some()
+    }
+
+    /// From here on, `is_quiet` knows what the user does, for while this thread takes no messages.
+    /// What they did until now is forgotten. False if Windows tells nothing about it.
+    pub fn listen(&mut self) -> bool {
+        self.renew();
+        self.is_quiet(&[]);
+        self.used.set(false);
+        self.keyboard == Some(true) && self.mouse == Some(true)
+    }
+
+    /// Whether they pressed no key and clicked nowhere since `listen`. Ctrl and the like do nothing
+    /// alone, and `held` are keys that they were already holding.
+    pub fn is_quiet(&self, held: &[VIRTUAL_KEY]) -> bool {
+        let mut message = MSG::default();
+        let window = Some(self.window);
+        while unsafe { PeekMessageW(&mut message, window, WM_INPUT, WM_INPUT, PM_REMOVE) }.as_bool()
+        {
+            let counts = match input(message.lParam) {
+                Some(Input::Key { key, down }) => {
+                    down && !MODIFIERS.contains(&key) && !held.contains(&key)
+                }
+                Some(Input::Clicked) => true,
+                Some(Input::Scrolled) | None => false,
+            };
+            unsafe { DispatchMessageW(&message) }; // Windows frees it there
+            self.used.set(self.used.get() || counts);
+        }
+        !self.used.get()
     }
 
     /// Asks again for what Windows refused or gave to another window of this program. Without this, no
@@ -487,17 +553,22 @@ pub fn input(message: LPARAM) -> Option<Input> {
             down: u32::from(key.Flags) & RI_KEY_BREAK == 0,
         });
     }
+    if raw.header.dwType != RIM_TYPEMOUSE.0 {
+        return None;
+    }
+    let flags = u32::from(unsafe { raw.data.mouse.Anonymous.Anonymous.usButtonFlags });
     let buttons = RI_MOUSE_BUTTON_1_DOWN
         | RI_MOUSE_BUTTON_2_DOWN
         | RI_MOUSE_BUTTON_3_DOWN
         | RI_MOUSE_BUTTON_4_DOWN
-        | RI_MOUSE_BUTTON_5_DOWN
-        | RI_MOUSE_WHEEL
-        | RI_MOUSE_HWHEEL;
-    let used = |flags: u16| u32::from(flags) & buttons != 0;
-    let clicked = raw.header.dwType == RIM_TYPEMOUSE.0
-        && used(unsafe { raw.data.mouse.Anonymous.Anonymous.usButtonFlags });
-    clicked.then_some(Input::Clicked)
+        | RI_MOUSE_BUTTON_5_DOWN;
+    if flags & buttons != 0 {
+        Some(Input::Clicked)
+    } else if flags & (RI_MOUSE_WHEEL | RI_MOUSE_HWHEEL) != 0 {
+        Some(Input::Scrolled)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -577,6 +648,8 @@ mod tests {
         for (key, held, expected) in [
             (talk, RESTING, BOTH),
             (talk, 300, None),
+            (VK_BACK, RESTING, None),
+            (VK_LEFT, RESTING, None),
             (VK_SHIFT, RESTING, None),
         ] {
             let mut p = twice_ctrl();

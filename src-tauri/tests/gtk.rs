@@ -18,7 +18,6 @@ use windows::Win32::{
     UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_F2},
 };
 use wordtaxi::{
-    clipboard::Borrowed,
     draft,
     keys::Press,
     uia::{Blocked, Draft, DraftError, Uia, title},
@@ -117,8 +116,9 @@ fn swaps_a_draft_that_windows_cannot_see() {
         chat.uia.shows_nothing(chat.window),
         "Windows can see into it"
     );
-    let mut clipboard = Borrowed::new().unwrap();
-    assert!(clipboard.put("what the user had copied"));
+    let copied = "what the user had copied";
+    let copy = |text: &str| arboard::Clipboard::new().unwrap().set_text(text).unwrap();
+    copy(copied);
 
     assert_eq!(chat.draft().err(), Some(DraftError::NothingCopied));
 
@@ -153,6 +153,20 @@ fn swaps_a_draft_that_windows_cannot_see() {
         .uia
         .replace_hidden(&mine, "hola", left, |p| chat.press(p));
     assert_eq!(result, Err(Blocked::Changed));
+    assert_eq!(chat.holds(), own);
+
+    // Nothing to change, so it presses no key that would.
+    let pressed = Cell::new(Vec::new());
+    let result = chat.uia.replace_hidden(
+        &mine,
+        own,
+        || true,
+        |what| {
+            pressed.set([pressed.take(), vec![what]].concat());
+            chat.press(what)
+        },
+    );
+    assert_eq!((result, pressed.take()), (Ok(()), vec![Press::CopyAll]));
     assert_eq!(chat.holds(), own);
 
     // Below it. While it waits until GTK knows of the clipboard, the user leaves, or another program
@@ -194,7 +208,7 @@ fn swaps_a_draft_that_windows_cannot_see() {
     }
     let left = arboard::Clipboard::new().unwrap().get_text().unwrap();
     assert_eq!(left, "secret");
-    assert!(clipboard.put("what the user had copied"));
+    copy(copied);
 
     // Blank lines at the end are the user's too. One of them is the line break it needs anyway.
     for (blank, expected, holds) in [
@@ -267,8 +281,7 @@ fn swaps_a_draft_that_windows_cannot_see() {
     assert!(!chat.lines().contains(&"sent".into()), "something was sent");
     // All of it left the clipboard as it was.
     let now = arboard::Clipboard::new().unwrap().get_text().unwrap();
-    assert_eq!(now, "what the user had copied");
-    drop(clipboard);
+    assert_eq!(now, copied);
     let _ = std::fs::remove_file(&chat.log);
     let _ = std::fs::remove_file(&chat.keys);
 }
