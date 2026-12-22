@@ -129,4 +129,4 @@ The colors live in `src/base.css`. The font is the one Windows 11 uses, so all l
 
 Use this paragraph for the README, the GitHub About text, `package.json` and link previews (`og:description`). The first sentence is the catchphrase.
 
-> Takes your words to any language. A Windows translator for Discord and other chat apps: double-tap Ctrl to read a message in your language or turn what you typed into theirs, with a free model on your PC, ChatGPT or an API key.
+> Takes your words to any language. Double-tap Ctrl in Discord and other Windows chat apps to read messages in your language and reply in theirs.

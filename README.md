@@ -7,7 +7,7 @@
   </a>
 </h1>
 
-**Takes your words to any language.** A Windows translator for Discord and other chat apps: double-tap Ctrl to read a message in your language or turn what you typed into theirs, with a free model on your PC, ChatGPT or an API key.
+**Takes your words to any language.** Double-tap Ctrl in Discord and other Windows chat apps to read messages in your language and reply in theirs.
 
 **[Download for Windows](https://github.com/Shilo/WordTaxi/releases/latest)** · [Use it](#use-it) · [Shortcuts](#your-own-shortcuts) · [Other apps](#other-apps) · [Privacy](#what-it-does-with-your-messages) · [Brand assets](docs/brand.md)
 
