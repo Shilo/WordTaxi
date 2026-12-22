@@ -1,6 +1,6 @@
 //! Tells a double-tap, a hold and a single press apart, and gets the keys from Windows.
 
-use crate::keys::{MINE, Shortcut};
+use crate::keys::{MINE, MODIFIERS, Shortcut};
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 use windows::{
@@ -30,6 +30,9 @@ const HOLD: u32 = 500;
 const BOUNCE: u32 = 40;
 /// Keys on Japanese keyboards that switch between two states. Windows counts one of the two as down.
 const SWITCHES: RangeInclusive<u16> = 0xF0..=0xF6;
+/// A letter that is held longer than this is not being typed: they hold it to talk in a voice chat, or
+/// Windows missed that it was let go.
+const RESTING: u32 = 2000;
 /// By then Windows knows that a key is down, which it can tell us about a moment earlier.
 const KNOWN: u32 = 200;
 
@@ -219,7 +222,10 @@ impl Presses {
             if self.is_held(key) {
                 return None; // it repeats while it is held
             }
-            if self.is_mine(key) && self.held.is_empty() && !old {
+            let busy = |&(k, since): &(VIRTUAL_KEY, u32)| {
+                MODIFIERS.contains(&k) || time.wrapping_sub(since) < RESTING
+            };
+            if self.is_mine(key) && !self.held.iter().any(busy) && !old {
                 self.alone.start(keys, time, self.gap);
             } else {
                 self.end_alone();
@@ -513,6 +519,22 @@ mod tests {
             "a third tap is a new first one"
         );
         assert_eq!(p.tap(VK_CONTROL, 1600, 80), BOTH);
+    }
+
+    #[test]
+    fn a_key_held_to_talk_does_not_stop_them() {
+        let talk = VIRTUAL_KEY(u16::from(b'V'));
+        for (key, held, expected) in [
+            (talk, RESTING, BOTH),
+            (talk, 300, None),
+            (VK_SHIFT, RESTING, None),
+        ] {
+            let mut p = twice_ctrl();
+            p.key(key, true, 1000);
+            p.tap(VK_CONTROL, 1000 + held, 80);
+            let second = p.tap(VK_CONTROL, 1200 + held, 80);
+            assert_eq!(second, expected, "{key:?} held for {held} ms");
+        }
     }
 
     #[test]

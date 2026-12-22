@@ -24,14 +24,11 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect},
-    System::{
-        SystemInformation::GetTickCount,
-        Threading::{GetCurrentThreadId, INFINITE},
-    },
+    System::{SystemInformation::GetTickCount, Threading::GetCurrentThreadId},
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook},
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
@@ -312,6 +309,12 @@ enum What {
     Undo(Draft),
 }
 
+struct Drawing {
+    bubble: Bubble,
+    since: Instant,
+    tries: u32,
+}
+
 /// What the taxi is beside.
 enum Target {
     /// The message at this spot.
@@ -359,6 +362,8 @@ struct Worker {
     number: u64,
     anchor: RECT,
     above: bool,
+    /// What the page was told to draw, until it has.
+    drawing: Option<Drawing>,
     /// What the page needs for the bubble, before the screen's scale.
     size: (f64, f64),
     looked: Instant,
@@ -411,6 +416,7 @@ impl Worker {
             number: 0,
             anchor: RECT::default(),
             above: false,
+            drawing: None,
             size: (0.0, 0.0),
             looked: Instant::now(),
             checked: Instant::now(),
@@ -456,9 +462,7 @@ impl Worker {
             let pause = if self.later.is_some() { 15 } else { 50 };
             if self.looked.elapsed() >= Duration::from_millis(pause) {
                 self.looked = Instant::now();
-                if self.presses.is_some() {
-                    self.look_at_front(); // in case Windows didn't tell
-                }
+                self.look_at_front(); // in case Windows didn't tell
                 self.go_on();
                 self.watch();
                 self.guide();
@@ -477,7 +481,9 @@ impl Worker {
         }
         let busy = self.waiting.is_some() || self.shown.is_some() || self.presses.is_some();
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
-        let usual = if busy { 100 } else { INFINITE };
+        // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
+        // front, and Windows may have told too early, or couldn't say which app it is.
+        let usual = if busy { 100 } else { 500 };
         held.map_or(usual, |wait| wait.min(usual))
     }
 
@@ -593,7 +599,9 @@ impl Worker {
             // They have typed since they asked about a message, so now it is about that.
             let typed = self.hands.typed();
             let over = typed && self.is_reading();
-            if (self.later.is_some() || self.waiting.is_some()) && !over {
+            // Without a bubble, it is a draft in another window that is still being translated.
+            let busy = self.shown.is_some() && (self.later.is_some() || self.waiting.is_some());
+            if busy && !over {
                 return; // tapped again because it takes a while
             }
             if !typed && self.points_at_reading(pointer()) {
@@ -778,6 +786,7 @@ impl Worker {
                 height,
             } => {
                 if number == self.number && self.shown.is_some() {
+                    self.drawing = None;
                     self.size = (width, height);
                     self.place();
                 }
@@ -803,6 +812,9 @@ impl Worker {
             return; // a click on the bubble: the user is still in the chat app
         }
         let new = !self.is_front(window);
+        if !new && self.presses.is_some() {
+            return;
+        }
         if new {
             self.leave();
         }
@@ -1430,6 +1442,15 @@ impl Worker {
 
     /// The page draws it, then answers with `Fit`, and only then it appears.
     fn draw(&mut self, bubble: Bubble) {
+        self.drawing = Some(Drawing {
+            bubble: bubble.clone(),
+            since: Instant::now(),
+            tries: 1,
+        });
+        self.send(bubble);
+    }
+
+    fn send(&mut self, bubble: Bubble) {
         self.number += 1;
         let _ = self.handle.emit_to(
             "bubble",
@@ -1441,7 +1462,29 @@ impl Worker {
         );
     }
 
+    /// The page can stop answering, for example when its process has crashed. Then nothing would show
+    /// until the app is started again.
+    fn draw_again(&mut self) {
+        let Some(drawing) = &mut self.drawing else {
+            return;
+        };
+        if drawing.since.elapsed() < Duration::from_secs(1) || drawing.tries > 5 {
+            return;
+        }
+        drawing.since = Instant::now();
+        drawing.tries += 1;
+        if drawing.tries == 3
+            && let Some(page) = self.handle.get_webview_window("bubble")
+        {
+            let _ = page.reload();
+            return;
+        }
+        let bubble = drawing.bubble.clone();
+        self.send(bubble);
+    }
+
     fn hide(&mut self) {
+        self.drawing = None;
         if self.shown.take().is_some() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         }
@@ -1501,6 +1544,7 @@ impl Worker {
             return;
         }
         self.checked = Instant::now();
+        self.draw_again();
         // Sent or edited: the user's own text no longer belongs to what is in the box.
         if self
             .undo
