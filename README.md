@@ -7,7 +7,7 @@
   </a>
 </h1>
 
-**Takes your words to any language.** Double-tap Ctrl in Discord and other Windows chat apps to read messages in your language and reply in theirs.
+**Takes your words to any language.** Read messages in your language and reply in theirs, right in the chat.
 
 **[Download for Windows](https://github.com/Shilo/WordTaxi/releases/latest)** · [Use it](#use-it) · [Shortcuts](#your-own-shortcuts) · [Other apps](#other-apps) · [Privacy](#what-it-does-with-your-messages) · [Brand assets](docs/brand.md)
 

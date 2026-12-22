@@ -2,7 +2,7 @@
   "name": "wordtaxi",
   "version": "0.2.0",
   "private": true,
-  "description": "Takes your words to any language. Double-tap Ctrl in Discord and other Windows chat apps to read messages in your language and reply in theirs.",
+  "description": "Takes your words to any language. Read messages in your language and reply in theirs, right in the chat.",
   "license": "MIT",
   "type": "module",
   "scripts": {
