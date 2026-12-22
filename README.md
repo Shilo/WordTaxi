@@ -35,6 +35,8 @@ To have only a part of a message translated, or several at once, select the text
 
 The first line in the bubble is what was translated, so you can check that it was the right thing. For someone else's text it also says where it comes from: the whole **message**, what you **selected**, or a picture of what is **on screen**. Click it to see all of it and to copy it.
 
+The translation looks like the message: with its line breaks, **bold**, *italics*, headings, lists, quotes and code. Long texts get a wider bubble, and scroll if they don't fit on the screen.
+
 With a message in the bubble, you can also:
 
 - **Copy** the translation.
@@ -75,7 +77,7 @@ Add them under **Works in** in the settings. You can pick any app that is open o
 Where the text is hidden:
 
 - **Your clipboard** is used for a moment and then put back. The app copies your draft the normal way, so it shows up in the Windows clipboard history if you have that on.
-- **A message read from a picture of your screen** can have a wrong letter. The bubble then says **On screen**, and the ⓘ tells you more. For the exact text, select it first, then ask for the message.
+- **A message read from a picture of your screen** can have a wrong letter, and shows no bold or italics. The bubble then says **On screen**, and the ⓘ tells you more. For the exact text, select it first, then ask for the message.
 - **No taxi there,** because the app doesn't know where your text is.
 - **The languages it can read** are the ones Windows has text recognition for. You add more in the Windows settings, under Language.
 - **One language for the whole app,** because Gajim doesn't say which chat is open. You can change it on each message.
@@ -89,7 +91,7 @@ Where the text is hidden:
 
 | | Cost | Your messages go to |
 | --- | --- | --- |
-| **This PC** | Free, 1.4 GB download, 2 GB of memory. Weaker with slang | Nobody |
+| **This PC** | Free, 1.4 GB download, 2.3 GB of memory. Weaker with slang | Nobody |
 | **ChatGPT** Plus or Pro plan | Counts toward your plan's usage | OpenAI |
 | **API key** for DeepSeek, Claude or OpenCode | You pay for what you use | That service |
 

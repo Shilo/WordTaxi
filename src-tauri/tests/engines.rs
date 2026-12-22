@@ -3,6 +3,7 @@
 use std::{sync::Arc, time::Instant};
 use wordtaxi::{
     App,
+    marked::{Kind, Mark, Marked, Run},
     translate::{self, Direction, Engine, signin::Servers},
 };
 
@@ -78,4 +79,93 @@ async fn the_local_model_translates_both_ways() {
         );
         assert_ne!(found.text.plain(), text);
     }
+}
+
+/// Shows how well the marks and lines of a message come through. Also in WORDTAXI_FOLDER.
+#[tokio::test]
+#[ignore = "needs the model"]
+async fn the_local_model_keeps_the_look() {
+    let folder = std::env::var_os("WORDTAXI_FOLDER").expect("WORDTAXI_FOLDER");
+    let app = app(folder.into(), Engine::Local);
+    let things = [
+        "pan", "queso", "tomates", "vino", "arroz", "flores", "pescado",
+    ];
+    let days = ["El lunes", "El martes", "El viernes", "Ayer", "Anoche"];
+    let line = |i: usize| {
+        let (day, thing) = (days[i % 5], things[i % 7]);
+        format!("{day} compré {thing} para {i} personas y luego volví andando a casa.\n")
+    };
+    let long: String = (2..47).map(line).collect();
+    for (kinds, text) in [
+        ("text", "hola **amigo**, eso es *muy* importante"),
+        (
+            "h1 text text text",
+            "Reglas del **torneo**\n• llegad a las **nueve**\n• traed vuestro *propio* mando\n  ◦ con cable, si puede ser",
+        ),
+        (
+            "text quote quote text",
+            "Ana dijo:\n¿Y si llueve?\nEntonces jugamos en casa\nyo digo que sí",
+        ),
+        (
+            "text code code text",
+            "prueba esto:\nprintln!(\"hola\");\n\ny luego usa `/ayuda`",
+        ),
+        ("small", "mensaje automático, no contestéis"),
+        ("text", "~~odio~~ amo este juego, __de verdad__"),
+        ("text", "**今日は休みです。**明日また来てください。"),
+        ("text", long.trim_end()),
+    ] {
+        let marked = marked(kinds, text);
+        let start = Instant::now();
+        let found = translate::translate(&app, &marked, "English", Direction::Theirs)
+            .await
+            .unwrap();
+        let (old, new) = (marked.markdown(), found.text.markdown());
+        let seconds = start.elapsed().as_secs_f32();
+        println!("{seconds:.1} s\n{old:.700}\n->\n{new:.700}\n");
+        assert_eq!(new.lines().count(), old.lines().count());
+    }
+}
+
+/// Lines of these kinds, with some marks in Markdown.
+fn marked(kinds: &str, text: &str) -> Marked {
+    let mut all: Marked = text.into();
+    let kinds = kinds.split(' ').chain(std::iter::repeat("text"));
+    for (line, kind) in all.lines.iter_mut().zip(kinds) {
+        line.kind = match kind {
+            "h1" => Kind::H1,
+            "quote" => Kind::Quote,
+            "small" => Kind::Small,
+            "code" => Kind::Code,
+            _ => Kind::Text,
+        };
+        let signs = [
+            ("**", Mark::Bold),
+            ("__", Mark::Underline),
+            ("~~", Mark::Strike),
+            ("`", Mark::Code),
+            ("*", Mark::Italic),
+        ];
+        let text = line.runs.remove(0).text;
+        let sign = signs.iter().filter(|_| line.kind != Kind::Code);
+        let mut rest = text.as_str();
+        let signs: Vec<_> = sign.collect();
+        while let Some((at, sign, mark)) = signs
+            .iter()
+            .filter_map(|(sign, mark)| Some((rest.find(sign)?, *sign, *mark)))
+            .min_by_key(|(at, ..)| *at)
+        {
+            let after = &rest[at + sign.len()..];
+            let (inside, after) = after.split_once(sign).unwrap();
+            line.runs.push(Run::new(&rest[..at]));
+            line.runs.push(Run {
+                marks: vec![mark],
+                ..Run::new(inside)
+            });
+            rest = after;
+        }
+        line.runs.push(Run::new(rest));
+        line.runs.retain(|r| !r.text.is_empty());
+    }
+    all
 }
