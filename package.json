@@ -2,7 +2,7 @@
   "name": "wordtaxi",
   "version": "0.2.0",
   "private": true,
-  "description": "Read and write any language in your chat apps with a double-tap of Ctrl.",
+  "description": "Takes your words to any language. Read messages in your language and reply in theirs, right in the chat.",
   "license": "MIT",
   "type": "module",
   "scripts": {

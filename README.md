@@ -1,6 +1,17 @@
-# <img src="src-tauri/icons/icon.svg" width="40" alt=""> WordTaxi
+<h1 align="center">
+  <a href="https://github.com/Shilo/WordTaxi/releases/latest">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="public/brand/stacked.svg">
+      <img src="public/brand/stacked-light.svg" width="224" alt="WordTaxi">
+    </picture>
+  </a>
+</h1>
 
-Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and open source. A prototype, made for Discord first. It also works in [other apps](#other-apps).
+**Takes your words to any language.** Read messages in your language and reply in theirs, right in the chat.
+
+**[Download for Windows](https://github.com/Shilo/WordTaxi/releases/latest)** · [Use it](#use-it) · [Shortcuts](#your-own-shortcuts) · [Other apps](#other-apps) · [Privacy](#what-it-does-with-your-messages) · [Brand assets](docs/brand.md)
+
+Free and open source. A prototype, made for Discord first. It also works in [other apps](#other-apps).
 
 | You do | It does |
 | --- | --- |
@@ -129,4 +140,8 @@ Two more, for apps that hide their text:
 - [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) by Tencent (Apache-2.0) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), downloaded when you pick **This PC**.
 - [QuickTranslate](https://github.com/sleax-dev/quicktranslate) (MIT) showed that Discord can be read this way.
 
-MIT license. How the design was chosen: [docs/research](docs/research/README.md). How it looks and sounds: [docs/brand.md](docs/brand.md).
+How the design was chosen: [docs/research](docs/research/README.md). How it looks and sounds: [docs/brand.md](docs/brand.md#the-apps-look).
+
+## License
+
+[MIT](LICENSE) · [Terms & privacy](https://github.com/Shilo/Shilo/blob/main/TERMS.md)

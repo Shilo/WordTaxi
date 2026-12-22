@@ -42,6 +42,7 @@ input[type=radio], input[type=checkbox] { width: 17px; height: 17px; margin: 0; 
   white-space: nowrap;
 }
 .link:hover { text-decoration-color: currentColor }
+footer { color: var(--soft); font-size: 13px; line-height: 18px }
 
 .news { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin-top: 8px }
 .news > div { flex: 1 }
