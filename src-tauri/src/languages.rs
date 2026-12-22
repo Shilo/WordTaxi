@@ -94,30 +94,47 @@ fn english(name: &[u16], length: i32) -> Option<String> {
     Some(String::from_utf16_lossy(&name[..end]))
 }
 
-/// A guess from the text alone, for engines that don't name the language. `to` is what it was
-/// translated into. The list is there if it isn't sure: all that it can be, or nothing if there is no
-/// way to tell.
+/// A guess for engines that don't name the language. `to` is what it was translated into. The list is
+/// there if it isn't sure: all that it can be, or nothing if there is no way to tell.
 pub fn guess(
     text: &str,
     translation: &str,
     to: &str,
 ) -> (Option<&'static str>, Option<Vec<&'static str>>) {
-    let sure = sure(text);
     let mut ranked = ranked(text);
-    let maybe_to = ranked.is_empty() || ranked.contains(&to);
-    if same_words(text, translation) && (sure.is_some() || maybe_to) {
-        return (sure, None); // "ok" can be anything, and needs no translation
-    }
     let first = ranked.first().copied();
-    // It was translated, so it was hardly in that language.
-    ranked.retain(|l| *l != to);
-    let is_chinese = |l: Option<&str>| l.is_some_and(|l| l.starts_with("Chinese"));
-    match sure {
+    let is_chinese = |l: &str| l.starts_with("Chinese");
+    let best = best(text).map(|best| match first {
         // Only Windows tells the two kinds of Chinese apart.
-        Some(_) if is_chinese(sure) && is_chinese(first) => (first.filter(|l| *l != to), None),
-        Some(_) => (sure.filter(|l| *l != to), None),
-        None => (ranked.first().copied(), Some(ranked)),
+        Some(first) if is_chinese(best.language) && is_chinese(first) => Best {
+            language: first,
+            ..best
+        },
+        _ => best,
+    });
+
+    // The engine also rewords what is in `to` already, but then most of the words stay.
+    let is_best = best.as_ref().is_some_and(|b| b.language == to);
+    let is_sure = best.as_ref().is_some_and(|b| b.is_sure);
+    let is_possible = is_best || ranked.contains(&to) || (first.is_none() && !is_sure);
+    let enough = if is_best { 0.5 } else { 0.7 };
+    if is_best && first.is_none_or(|l| l == to)
+        || is_possible && words_kept(text, translation) >= enough
+    {
+        return (find(to), None);
     }
+
+    ranked.retain(|l| *l != to);
+    let best = best.filter(|b| b.language != to);
+    if let Some(best) = best.as_ref().filter(|b| b.is_sure) {
+        return (Some(best.language), None);
+    }
+    let best = best
+        .filter(|b| ranked.contains(&b.language) || (first.is_none() && b.confidence >= 0.1))
+        .map(|b| b.language)
+        .or(ranked.first().copied())
+        .or(first.filter(|l| *l == to));
+    (best, Some(ranked))
 }
 
 /// Where the text leaves a doubt, the language that is usual in the chat is a better guess, if it can
@@ -140,14 +157,38 @@ pub fn same_words(one: &str, other: &str) -> bool {
     words(one) == words(other)
 }
 
-/// None for most short messages.
-fn sure(text: &str) -> Option<&'static str> {
+/// How much of the text is still there in the translation, from 0 to 1.
+fn words_kept(text: &str, translation: &str) -> f64 {
+    let words = |text: &str| -> Vec<String> {
+        let text = text.to_lowercase().replace(['\'', '’'], "");
+        let words = text.split(|c: char| !c.is_alphanumeric());
+        words.filter(|w| !w.is_empty()).map(String::from).collect()
+    };
+    let (all, mut there) = (words(text), words(translation));
+    let kept = all.iter().filter(|word| {
+        let place = there.iter().position(|w| w == *word);
+        place.map(|i| there.swap_remove(i)).is_some()
+    });
+    kept.count() as f64 / all.len().max(1) as f64
+}
+
+struct Best {
+    language: &'static str,
+    confidence: f64,
+    /// Not for most short messages.
+    is_sure: bool,
+}
+
+/// What the letters and their order look like most.
+fn best(text: &str) -> Option<Best> {
     let on_the_list = |l: &Lang| find(l.eng_name()).is_some();
     let all = Lang::all().iter().copied().filter(on_the_list).collect();
     let info = Detector::with_allowlist(all).detect(text)?;
-    info.is_reliable()
-        .then(|| find(info.lang().eng_name()))
-        .flatten()
+    Some(Best {
+        language: find(info.lang().eng_name())?,
+        confidence: info.confidence(),
+        is_sure: info.is_reliable(),
+    })
 }
 
 /// What Windows takes it for, most likely first. For a few words that can be a similar language, or
@@ -279,16 +320,70 @@ mod tests {
     #[test]
     fn what_needed_no_translation_is_not_guessed() {
         let guess = |text, translation| guess(text, translation, "English");
-        assert_eq!(guess("ok", "OK!"), (None, None));
-        assert_eq!(guess("", ""), (None, None));
-        assert_eq!(guess("😂😂", "😂😂"), (None, None));
+        assert_eq!(guess("ok", "OK!"), (Some("English"), None));
+        assert_eq!(guess("", "").0, None);
+        assert_eq!(guess("😂😂", "😂😂").0, None);
         let english = "see you tomorrow at the station, I will bring the tickets";
         assert_eq!(guess(english, english), (Some("English"), None));
-        assert_eq!(guess(english, "See you there"), (None, None));
+        assert_eq!(guess(english, "See you there"), (Some("English"), None));
         // Not everything that comes back as it was is English.
         let (from, others) = guess("tack så mycket", "Tack så mycket");
         assert!(from.is_some() && others.unwrap().contains(&"Swedish"));
-        let (from, others) = guess("good nite m8", "Good night, mate");
-        assert!(from != Some("English") && !others.unwrap().contains(&"English"));
+    }
+
+    /// As the local model did with these. It rewords about four of ten messages that need no
+    /// translation.
+    #[test]
+    fn what_was_only_reworded_was_in_that_language() {
+        for (text, new, to) in [
+            (
+                "cool thing is Windows has translations for free",
+                "Cool thing: Windows has translations for free.",
+                "English",
+            ),
+            (
+                "The rooms in this hotel are pretty basic.",
+                "The rooms at this hotel are pretty basic.",
+                "English",
+            ),
+            (
+                "i just came by to say i'm sorry",
+                "I just stopped by to say I'm sorry.",
+                "English",
+            ),
+            ("hello there", "Hello there!", "English"),
+            (
+                "ich glaube das reicht jetzt langsam",
+                "Ich glaube, das reicht jetzt.",
+                "German",
+            ),
+        ] {
+            assert_eq!(guess(text, new, to).0, find(to), "{text}");
+        }
+        // Similar languages share words too.
+        for (text, new, to, from) in [
+            (
+                "hvorfor tog det så lang tid?",
+                "Varför tog det så lång tid?",
+                "Swedish",
+                "Danish",
+            ),
+            (
+                "nunca ouvi você reclamar de nada",
+                "Nunca te he oído quejarte de nada.",
+                "Spanish",
+                "Portuguese",
+            ),
+        ] {
+            assert_eq!(guess(text, new, to).0, Some(from), "{text}");
+        }
+    }
+
+    #[test]
+    fn counts_the_words_that_stay() {
+        assert_eq!(words_kept("I'm so tired", "im SO tired!"), 1.0);
+        assert_eq!(words_kept("no no no yes", "no, yes"), 0.5);
+        assert_eq!(words_kept("hola", "hello"), 0.0);
+        assert_eq!(words_kept("", "hello"), 0.0);
     }
 }
