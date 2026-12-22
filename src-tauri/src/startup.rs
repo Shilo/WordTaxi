@@ -6,12 +6,10 @@
 use std::{ffi::OsString, fs, os::windows::ffi::OsStringExt, path::Path, path::PathBuf, time};
 use windows::{
     Win32::{
-        Foundation::{
-            ERROR_FILE_NOT_FOUND, ERROR_FILENAME_EXCED_RANGE, ERROR_SUCCESS, WIN32_ERROR,
-        },
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_FILENAME_EXCED_RANGE, WIN32_ERROR},
         System::Registry::{
-            HKEY_CURRENT_USER, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY, RRF_RT_REG_SZ,
-            RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+            HKEY_CURRENT_USER, REG_ROUTINE_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY,
+            RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
         },
     },
     core::{HSTRING, PCWSTR, Result, w},
@@ -59,31 +57,40 @@ impl Startup {
         // The same file can be written in more than one way.
         let file = |path: PathBuf| fs::canonicalize(path).ok();
         let here = std::env::current_exe().ok().and_then(file);
-        here.is_some() && self.program().and_then(file) == here && !self.is_disabled()
+        let program = self.command().ok().flatten().and_then(|c| program(&c));
+        here.is_some()
+            && program.and_then(file) == here
+            && self.is_disabled().is_ok_and(|disabled| !disabled)
     }
 
     /// If this fails, it is as off or on as it was.
     pub fn set(&self, on: bool) -> Result<()> {
         if on {
+            let disabled = self.is_disabled()?;
             self.write()?;
-            // The user may have disabled it elsewhere, and now they say otherwise.
-            delete(&self.approved)
+            // The user has disabled it elsewhere, and now they say otherwise.
+            if disabled {
+                delete(&self.approved)?;
+            }
         } else {
             delete(&self.run)?;
             let _ = delete(&self.approved); // means nothing without the entry
-            Ok(())
         }
+        Ok(())
     }
 
     /// For a user who has turned it on: brings the entry back if the installer of this version has
     /// removed it, or if the app has moved. If the user has removed or disabled it elsewhere, it
     /// stays like that. Says whether they still want it.
     pub fn restore(&self, new_version: bool) -> Result<bool> {
-        let lost = match read(&self.run, RRF_RT_REG_SZ) {
+        let lost = match self.command()? {
             None if new_version => true,
             None => return Ok(false),
             // An entry that the app didn't write like this is the user's own.
-            Some(_) => self.program().is_some_and(|p| !p.exists()),
+            Some(command) => match program(&command) {
+                Some(program) => !program.try_exists()?,
+                None => false,
+            },
         };
         if lost {
             self.write()?;
@@ -114,30 +121,38 @@ impl Startup {
         .ok()
     }
 
-    /// The program in the entry.
-    fn program(&self) -> Option<PathBuf> {
+    /// What Windows runs.
+    fn command(&self) -> Result<Option<Vec<u16>>> {
         let bytes = read(&self.run, RRF_RT_REG_SZ)?;
-        let (units, _) = bytes.as_chunks();
-        let units: Vec<u16> = units.iter().map(|u| u16::from_le_bytes(*u)).collect();
-        let quote = u16::from(b'"');
-        let inside = units
-            .strip_prefix(&[quote])?
-            .split(|u| *u == quote)
-            .next()?;
-        Some(OsString::from_wide(inside).into())
+        let units = |b: Vec<u8>| {
+            b.as_chunks()
+                .0
+                .iter()
+                .map(|u| u16::from_le_bytes(*u))
+                .collect()
+        };
+        Ok(bytes.map(units))
     }
 
     /// An odd number means disabled. Nothing there means that nobody ever changed it.
-    fn is_disabled(&self) -> bool {
-        let state = read(&self.approved, RRF_RT_REG_BINARY);
-        state.is_some_and(|s| s.first().is_some_and(|b| b % 2 == 1))
+    fn is_disabled(&self) -> Result<bool> {
+        let state = read(&self.approved, RRF_RT_REG_BINARY)?;
+        Ok(state.is_some_and(|s| s.first().is_some_and(|b| b % 2 == 1)))
     }
 }
 
-fn read(
-    key: &HSTRING,
-    kind: windows::Win32::System::Registry::REG_ROUTINE_FLAGS,
-) -> Option<Vec<u8>> {
+/// The program in a command that the app wrote.
+fn program(command: &[u16]) -> Option<PathBuf> {
+    let quote = u16::from(b'"');
+    let inside = command
+        .strip_prefix(&[quote])?
+        .split(|u| *u == quote)
+        .next()?;
+    Some(OsString::from_wide(inside).into())
+}
+
+/// Nothing if there is no such value. Not being allowed to read it is an error.
+fn read(key: &HSTRING, kind: REG_ROUTINE_FLAGS) -> Result<Option<Vec<u8>>> {
     let get = |data: Option<*mut core::ffi::c_void>, size: &mut u32| unsafe {
         let mut found = REG_VALUE_TYPE::default();
         RegGetValueW(
@@ -151,13 +166,14 @@ fn read(
         )
     };
     let mut size = 0;
-    if get(None, &mut size) != ERROR_SUCCESS {
-        return None;
+    match get(None, &mut size) {
+        ERROR_FILE_NOT_FOUND => return Ok(None),
+        result => result.ok()?,
     }
     let mut bytes = vec![0; size as usize];
-    let result = get(Some(bytes.as_mut_ptr().cast()), &mut size);
+    get(Some(bytes.as_mut_ptr().cast()), &mut size).ok()?;
     bytes.truncate(size as usize);
-    (result == ERROR_SUCCESS).then_some(bytes)
+    Ok(Some(bytes))
 }
 
 fn delete(key: &HSTRING) -> Result<()> {
@@ -221,21 +237,17 @@ mod tests {
         startup.set(false).unwrap(); // nothing there yet
         startup.set(true).unwrap();
         assert!(startup.is_on());
-        let bytes = read(&startup.run, RRF_RT_REG_SZ).unwrap();
-        let units: Vec<u16> = bytes
-            .chunks(2)
-            .map(|b| u16::from_le_bytes([b[0], b[1]]))
-            .collect();
+        let command = startup.command().unwrap().unwrap();
         let here = std::env::current_exe().unwrap();
         assert_eq!(
-            String::from_utf16(&units).unwrap(),
+            String::from_utf16(&command).unwrap(),
             format!("\"{}\" --startup\0", here.display())
         );
         startup.set(true).unwrap();
         assert!(startup.is_on());
         startup.set(false).unwrap();
         assert!(!startup.is_on());
-        assert_eq!(startup.program(), None);
+        assert_eq!(startup.command().unwrap(), None);
     }
 
     #[test]
@@ -253,6 +265,15 @@ mod tests {
         }
         startup.set(true).unwrap();
         assert!(startup.is_on());
+
+        // While it is enabled, there is nothing to change there that could go wrong.
+        entries.approve(2);
+        startup.set(true).unwrap();
+        assert!(
+            read(&startup.approved, RRF_RT_REG_BINARY)
+                .unwrap()
+                .is_some()
+        );
     }
 
     #[test]
@@ -275,10 +296,17 @@ mod tests {
         let other = std::env::var("ComSpec").unwrap();
         for command in [format!("\"{other}\" --startup"), other] {
             entries.command(&command);
-            let before = read(&startup.run, RRF_RT_REG_SZ);
+            let before = startup.command().unwrap();
             assert!(startup.restore(true).unwrap());
             assert!(!startup.is_on());
-            assert_eq!(read(&startup.run, RRF_RT_REG_SZ), before);
+            assert_eq!(startup.command().unwrap(), before);
+        }
+
+        // One that can't be read says nothing about what the user wants.
+        entries.put(&startup.run, REG_BINARY, &[1, 2, 3]);
+        for new_version in [false, true] {
+            startup.restore(new_version).unwrap_err();
+            startup.command().unwrap_err();
         }
 
         // Disabled in the Task Manager and then removed by the installer: still disabled.
