@@ -58,9 +58,14 @@ function original(text: string, source?: Source) {
   return line;
 }
 
-/** The line with the taxi. The small drawing is pixel for pixel, so it is only for screens at 100%. */
+const openSettings = () => invoke('show_settings');
+/** The line with the taxi, which also opens the settings. The small drawing is pixel for pixel, so it
+ * is only for screens at 100%. */
 const status = (look: string, ...content: Content[]) =>
-  h('div', { class: `status ${look}` }, h('img', { src: taxi, srcset: `${smallTaxi} 1x, ${taxi} 1.25x`, alt: '' }), ...content);
+  h('div', { class: `status ${look}` },
+    h('button', { class: 'taxi', title: t('bubble.settings'), 'aria-label': t('bubble.settings'), onclick: openSettings },
+      h('img', { src: taxi, srcset: `${smallTaxi} 1x, ${taxi} 1.25x`, alt: '' })),
+    ...content);
 const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => unknown, word?: string) => {
   const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
   return button;
@@ -73,7 +78,7 @@ const copier = (name: string, command: string) => tool(name, icon('copy'), (butt
 /** In every bubble, always in the same place. */
 const corner = () =>
   h('div', { class: 'corner' },
-    tool(t('bubble.settings'), icon('gear'), () => invoke('show_settings')),
+    tool(t('bubble.settings'), icon('gear'), openSettings),
     tool(t('bubble.close'), icon('close'), () => invoke('bubble_close')));
 const title = (mark: Content, text: string) => h('div', { class: 'title' }, mark, h('b', {}, text));
 const action = (text: string, command: string) =>

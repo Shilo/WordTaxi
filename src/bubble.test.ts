@@ -199,6 +199,25 @@ test('every bubble has the settings and close in the same corner', () => {
   }
 });
 
+test('the taxi opens the settings too, wherever it is', () => {
+  for (const bubble of [
+    { kind: 'working', doing: 'theirs', original: null }, reading, { ...reading, reply: { state: 'busy' } },
+    { kind: 'same', original: 'ok', to: 'English' }, { kind: 'ask', chat: 'Ana', wholeApp: false, first: ['German'] },
+    { kind: 'written', from: 'English', to: 'German', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } },
+    { kind: 'note', code: 'nothing', detail: '', fix: false },
+  ]) {
+    show(bubble);
+    const taxis = [...box().querySelectorAll('img')];
+    expect(taxis.length, bubble.kind).toBeGreaterThan(0);
+    for (const taxi of taxis) {
+      asked.length = 0;
+      taxi.click();
+      expect(commands(), bubble.kind).toEqual(['show_settings']);
+      expect(taxi.closest('button')!.title).toBe('Settings');
+    }
+  }
+});
+
 test('the model on this PC offers no reply', () => {
   show({ ...reading, canReply: false });
   expect(button('Write a reply and copy it')).toBeUndefined();

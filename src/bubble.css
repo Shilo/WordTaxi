@@ -36,7 +36,11 @@ html { background: transparent; overflow: hidden }
 
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
-.status img { width: 20px; height: 20px; flex: none }
+.taxi { position: relative; z-index: 0; flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: none }
+.taxi img { display: block; width: 100%; height: 100% }
+/* As big to press as the other small buttons, without taking more room */
+.taxi::before { content: ''; position: absolute; z-index: -1; inset: -4px; border-radius: 6px }
+.taxi:hover::before { background: var(--hover) }
 /* As wide as the bubble is anyway */
 .why { width: 0; min-width: 100% }
 .status.says { color: var(--ink); font-size: 15px }
