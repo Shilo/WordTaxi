@@ -16,6 +16,9 @@ use windows::{
             },
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
         },
+        UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+        },
     },
     core::{PCWSTR, w},
 };
@@ -30,27 +33,54 @@ pub struct Borrowed {
     /// The chat app, if what it copied is on the clipboard now, or else 0.
     owner: u32,
     number: u32,
+    /// What was put there, if another program had the clipboard before that could be seen.
+    unseen: Option<String>,
 }
 
 /// The clipboard, open. Only one program can have it open at a time.
-struct Open;
+struct Open {
+    /// Without one, Windows lets any other program open the clipboard at the same time. It is gone
+    /// right after, and what was put there then has no owner.
+    window: HWND,
+}
 
 impl Open {
     fn new() -> Option<Self> {
+        let window = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("WordTaxi clipboard"),
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                Some(HWND_MESSAGE),
+                None,
+                None,
+                None,
+            )
+        }
+        .ok()?;
         let start = Instant::now();
-        while unsafe { OpenClipboard(None) }.is_err() {
+        while unsafe { OpenClipboard(Some(window)) }.is_err() {
             if start.elapsed() > Duration::from_millis(300) {
+                let _ = unsafe { DestroyWindow(window) };
                 return None;
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        Some(Self)
+        Some(Self { window })
     }
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
-        let _ = unsafe { CloseClipboard() };
+        unsafe {
+            let _ = CloseClipboard();
+            let _ = DestroyWindow(self.window);
+        }
     }
 }
 
@@ -59,14 +89,22 @@ impl Borrowed {
     pub fn new() -> Option<Self> {
         // The chat app may not know yet that the last one was given back.
         std::thread::sleep(until_noticed());
-        let open = Open::new()?;
-        let kept = everything()?;
-        drop(open);
-        Some(Self {
-            kept,
-            owner: 0,
-            number: number(),
-        })
+        // Some programs only make what they copied when it is read, which counts as a change.
+        for _ in 0..3 {
+            let open = Open::new()?;
+            let kept = everything()?;
+            let seen = number();
+            drop(open);
+            if number() == seen {
+                return Some(Self {
+                    kept,
+                    owner: 0,
+                    number: seen,
+                    unseen: None,
+                });
+            }
+        }
+        None
     }
 
     /// The text that the app with this window copies when `press` tells it to. None if it copies none
@@ -107,14 +145,14 @@ impl Borrowed {
         let text = text.replace('\n', "\r\n");
         let units = text.encode_utf16().chain([0]);
         let content = [(TEXT, units.flat_map(u16::to_le_bytes).collect())];
-        if !fill(&content, || self.is_ours()) {
+        if !fill(&content, || self.may_replace()) {
             return false;
         }
+        self.unseen = Some(text.clone());
         let Some(there) = There::new() else {
-            self.number = number();
-            self.owner = 0;
             return false;
         };
+        self.unseen = None;
         // Another program may have been waiting for its turn.
         if there.text.is_none_or(|t| t != text) {
             return false;
@@ -147,11 +185,16 @@ impl Borrowed {
     pub fn is_ours(&self) -> bool {
         self.is_unchanged() || (self.owner != 0 && owner() == self.owner)
     }
+
+    /// The same for the open clipboard.
+    fn may_replace(&self) -> bool {
+        self.is_ours() || (self.unseen.is_some() && self.unseen == text_there())
+    }
 }
 
 impl Drop for Borrowed {
     fn drop(&mut self) {
-        fill(&self.kept, || self.is_ours());
+        fill(&self.kept, || self.may_replace());
     }
 }
 
@@ -235,18 +278,22 @@ struct There {
 impl There {
     fn new() -> Option<Self> {
         let _open = Open::new()?;
-        let text = bytes_of(TEXT).map(|bytes| {
-            let (pairs, _) = bytes.as_chunks();
-            let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
-            let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
-            String::from_utf16_lossy(&units)
-        });
+        let text = text_there();
         Some(Self {
             owner: owner(),
             number: number(),
             text,
         })
     }
+}
+
+/// On the open clipboard.
+fn text_there() -> Option<String> {
+    let bytes = bytes_of(TEXT)?;
+    let (pairs, _) = bytes.as_chunks();
+    let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
+    let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
+    Some(String::from_utf16_lossy(&units))
 }
 
 /// Whether the program with this window may have copied it. Some programs don't say that they did.

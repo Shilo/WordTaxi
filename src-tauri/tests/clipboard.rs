@@ -10,6 +10,7 @@ use windows::{
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
             StationsAndDesktops::{CreateWindowStationW, SetProcessWindowStation},
         },
+        UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE},
     },
     core::{PCWSTR, w},
 };
@@ -21,6 +22,14 @@ const PICTURE: u32 = 8;
 fn copy(content: &[(u32, &[u8])]) {
     unsafe {
         OpenClipboard(None).unwrap();
+        fill(content);
+        CloseClipboard().unwrap();
+    }
+}
+
+/// The open clipboard.
+fn fill(content: &[(u32, &[u8])]) {
+    unsafe {
         EmptyClipboard().unwrap();
         for (format, bytes) in content {
             let memory = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).unwrap();
@@ -28,7 +37,6 @@ fn copy(content: &[(u32, &[u8])]) {
             let _ = GlobalUnlock(memory);
             SetClipboardData(*format, Some(HANDLE(memory.0))).unwrap();
         }
-        CloseClipboard().unwrap();
     }
 }
 
@@ -134,6 +142,57 @@ fn gives_back_what_was_there() {
     assert!(!borrowed.put("hola"));
     drop(borrowed);
     has(TEXT, &units("last"));
+
+    // Another program has the clipboard right after something was put there, for longer than anyone
+    // waits. What it copies stays, and if it copies nothing, the user's comes back.
+    // Without text among it, Windows doesn't count one more change at the end, which would give it away.
+    let newer = (html, &b"<b>newer still</b>"[..]);
+    for newer in [Some(newer), None] {
+        let mut held = false;
+        for _ in 0..20 {
+            copy(&[(TEXT, &mine)]);
+            let mut borrowed = Borrowed::new().unwrap();
+            let before = unsafe { GetClipboardSequenceNumber() };
+            let (ready, go) = std::sync::mpsc::channel();
+            let other = std::thread::spawn(move || unsafe {
+                let none = WINDOW_STYLE(0);
+                let own = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    None,
+                    none,
+                    0,
+                    0,
+                    0,
+                    0,
+                    Some(HWND_MESSAGE),
+                    None,
+                    None,
+                    None,
+                )
+                .unwrap();
+                ready.send(()).unwrap();
+                while GetClipboardSequenceNumber() == before || OpenClipboard(Some(own)).is_err() {
+                    std::hint::spin_loop();
+                }
+                if let Some(content) = newer {
+                    fill(&[content]);
+                }
+                std::thread::sleep(Duration::from_millis(400));
+                CloseClipboard().unwrap();
+            });
+            go.recv().unwrap();
+            held = !borrowed.put("hola");
+            other.join().unwrap();
+            drop(borrowed);
+            let (format, bytes) = newer.unwrap_or((TEXT, &mine));
+            has(format, bytes);
+            if held {
+                break;
+            }
+        }
+        assert!(held, "it was never in the way");
+    }
 
     // Files that only exist inside another program can't be kept, so they are left alone.
     let files = unsafe { RegisterClipboardFormatW(w!("FileContents")) };
