@@ -365,6 +365,34 @@ test('two quick changes are both kept', async () => {
   expect(asked.at(-1)![1].new).toMatchObject({ myLanguage: 'Hebrew', keepBoth: true });
 });
 
+test('an app can be added without opening it', async () => {
+  const installed = [{ exe: 'chrome', name: 'Google Chrome' }, { exe: 'discord', name: 'Discord' }, { exe: 'gajim', name: 'Gajim' }];
+  await open(view({}, { engine: 'local' }), {
+    all_apps: () => ({ open: ['chrome', 'discord', 'my-chat'], installed }),
+    save: ({ new: s }) => view({}, s),
+  });
+  at('add-app').click();
+  await settle();
+  const groups = [...at('app').querySelectorAll('optgroup')].map((g) => [g.label, ...[...g.children].map((o) => o.textContent)]);
+  expect(groups).toEqual([['Open now', 'Google Chrome', 'My-chat'], ['Not open', 'Gajim']]);
+  at('app').value = 'gajim';
+  at('app').dispatchEvent(new Event('change'));
+  await settle();
+  expect(saved().at(-1).apps).toEqual(['discord', 'gajim']);
+  expect(text()).toContain('Ready in Discord and Gajim');
+});
+
+test('all other apps are off until you turn them on', async () => {
+  await open(view({}, { engine: 'local', apps: [], everywhere: false }), { save: ({ new: s }) => view({}, s) });
+  expect(at('everywhere').checked).toBe(false);
+  expect(text()).toContain('Add an app below to start');
+  pick('everywhere');
+  await settle();
+  expect(saved().at(-1)).toMatchObject({ everywhere: true, apps: [] });
+  expect(text()).toContain('Ready in every app');
+  expect(text()).toContain("every app that isn't full screen");
+});
+
 test('it starts with Windows only if you say so, and shows what Windows does', async () => {
   let on = false;
   await openHome({}, {

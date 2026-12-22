@@ -16,7 +16,7 @@ use crate::{
     uia::{
         Blocked, Draft, DraftError, Found, ReadError, Uia, Words, bottom_of, is_over, same_rect,
     },
-    windows_list::{exe_of, is_discord, is_terminal, process_of},
+    windows_list::{exe_of, is_discord, is_full_screen, is_terminal, process_of},
 };
 use serde::Serialize;
 use std::{
@@ -210,6 +210,8 @@ pub fn is_taken(keys: Keys) -> bool {
 struct Front {
     window: HWND,
     exe: String,
+    /// The user added this app. If not, they turned on all others, and it can be any program.
+    listed: bool,
 }
 
 /// A translation on its way.
@@ -690,6 +692,9 @@ impl Worker {
     fn act(&mut self, asked: Asked) {
         // With a message in the bubble, a shortcut where there is no other one closes it.
         let closing = matches!(self.shown, Some(Shown::Read(_)));
+        if let Some(front) = self.front.as_ref().filter(|f| !f.listed) {
+            self.uia.wake(front.window);
+        }
         match asked {
             Asked {
                 read: true,
@@ -820,7 +825,9 @@ impl Worker {
             return; // a click on the bubble: the user is still in the chat app
         }
         let new = !self.is_front(window);
-        if !new && self.presses.is_some() {
+        let settings = self.app.settings();
+        let listed = |exe: &str| settings.covers(exe);
+        if !new && self.presses.is_some() && (self.is_listed() || !is_full_screen(window)) {
             return;
         }
         if new {
@@ -834,18 +841,29 @@ impl Worker {
             return;
         }
         let exe = exe_of(process);
-        if !self.app.settings().covers(&exe) {
+        let listed = listed(&exe);
+        let other = settings.everywhere
+            && !exe.is_empty()
+            && process != std::process::id()
+            && !is_full_screen(window);
+        if !listed && !other {
             self.release();
             self.front = None;
             return;
         }
         self.take_shortcuts();
-        self.front = Some(Front { window, exe });
+        self.front = Some(Front {
+            window,
+            exe,
+            listed,
+        });
         if new {
             self.park();
             self.hands_are_in(window);
             self.settle();
-            self.uia.wake(window);
+            if listed {
+                self.uia.wake(window); // others only when asked, because it takes them some work
+            }
             if let Some(Shown::Offer { draft, .. }) = &self.shown
                 && draft.window == window
             {
@@ -861,6 +879,10 @@ impl Worker {
             self.hands = Hands::default();
             self.settle();
         }
+    }
+
+    fn is_listed(&self) -> bool {
+        self.front.as_ref().is_some_and(|f| f.listed)
     }
 
     fn is_front(&self, window: HWND) -> bool {
@@ -993,7 +1015,8 @@ impl Worker {
     /// Whether the text of this window can only be had by copying it.
     fn can_copy_from(&self, window: HWND) -> bool {
         let exe = self.front.as_ref().map_or("", |f| &f.exe);
-        !is_terminal(exe) && self.uia.shows_nothing(window)
+        // In any other program, nobody knows what Ctrl+C does.
+        self.is_listed() && !is_terminal(exe) && self.uia.shows_nothing(window)
     }
 
     /// What the user has selected there, or else the message that was on the screen.
@@ -1162,6 +1185,14 @@ impl Worker {
         let draft = self.uia.draft(window);
         if !matches!(draft, Err(DraftError::Hidden)) {
             return self.use_draft(draft, otherwise);
+        }
+        if !self.is_listed() {
+            // The keys that would copy and paste there can do anything in a program that isn't a chat.
+            return if self.hands.typed() {
+                self.note("notlisted", String::new())
+            } else {
+                self.missing(false, "notlisted", otherwise)
+            };
         }
         self.aim(bottom_of(window), true);
         self.show_working(Doing::Mine);
@@ -1675,7 +1706,8 @@ impl Worker {
         // While one message is in the bubble, they may want the next one.
         let shown = !matches!(self.shown, Some(Shown::Read(_)) | None);
         let busy = shown || self.waiting.is_some() || self.later.is_some();
-        let front = self.front.as_ref().filter(|_| !busy).map(|f| f.window);
+        let front = self.front.as_ref().filter(|f| f.listed && !busy);
+        let front = front.map(|f| f.window);
         let Some(window) = front.filter(|_| self.app.settings().taxi) else {
             return self.park();
         };

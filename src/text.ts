@@ -12,6 +12,7 @@ const failures: Record<string, string> = {
   nomessage: 'Point at a message, then try again.',
   notext: 'This message has no text.',
   notextbox: 'Click in the box where you type your message first.',
+  notlisted: 'This app hides what you type. Add it to “Works in” in the settings first.',
   nothingcopied: 'Click in the message you are typing, then try again.',
   clipboard: "WordTaxi can't use your clipboard right now. Copy something else, then try again.",
   nodraft: 'Type your message first.',
@@ -65,7 +66,7 @@ const failures: Record<string, string> = {
 const explained = new Set(['credit', 'model', 'blocked', 'disk', 'save', 'other', 'copy']);
 
 /** Nothing went wrong: the user only has to do something first. */
-export const isHint = (code: string) => ['nothing', 'nomessage', 'notext', 'notextbox', 'nothingcopied', 'nodraft', 'composing', 'long'].includes(code);
+export const isHint = (code: string) => ['nothing', 'nomessage', 'notext', 'notextbox', 'notlisted', 'nothingcopied', 'nodraft', 'composing', 'long'].includes(code);
 
 /** What happened and what to do about it. */
 export function plainText(code: string): [string, string] {

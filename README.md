@@ -49,7 +49,7 @@ If another program also uses a double-tap of Ctrl, like Find My Mouse in PowerTo
 
 ## Other apps
 
-Add them under **Works in** in the settings. The app has to be open for that.
+Add them under **Works in** in the settings. You can pick any app that is open or installed.
 
 | | Examples | How it works there |
 | --- | --- | --- |
@@ -63,6 +63,11 @@ Where the text is hidden:
 - **No taxi there,** because the app doesn't know where your text is.
 - **The languages it can read** are the ones Windows has text recognition for. You add more in the Windows settings, under Language.
 - **One language for the whole app,** because Gajim doesn't say which chat is open. You can change it on each message.
+
+**All other apps:** you can also turn on the shortcuts everywhere. It is off at first, because WordTaxi then watches for your shortcuts in every app. There it does only what is safe in a program it doesn't know:
+
+- No taxi, and nothing while the app is full screen, like a game.
+- In an app that hides its text, it can only read the picture on your screen. It never copies or pastes there. For that, add the app to the list.
 
 ## Translate with
 

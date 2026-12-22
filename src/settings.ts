@@ -17,6 +17,8 @@ interface Settings {
   engine: Engine | null;
   models: Partial<Record<Engine, string>>;
   apps: string[];
+  /** The shortcuts work in all other apps too. */
+  everywhere: boolean;
 }
 interface View {
   settings: Settings;
@@ -170,11 +172,14 @@ const link = (id: string, text: string, onclick: () => void) =>
 const web = (name: string, text: string) =>
   h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, text, icon('out'));
 
-function select(id: string, options: [string, string][], value: string, pick: (value: string) => void, label: string, left?: () => void) {
+type Option = [value: string, name: string];
+
+function select(id: string, options: (Option | { group: string; options: Option[] })[], value: string, pick: (value: string) => void, label: string, left?: () => void) {
+  const option = ([v, name]: Option) => h('option', { value: v }, name);
   const list = h(
     'select',
     { id, 'aria-label': label, disabled: busy !== null, onchange: () => pick(list.value), onblur: () => drawing || left?.() },
-    ...options.map(([v, name]) => h('option', { value: v }, name)),
+    ...options.map((o) => 'group' in o ? h('optgroup', { label: o.group }, ...o.options.map(option)) : option(o)),
   );
   list.value = value;
   return list;
@@ -664,35 +669,42 @@ const appNames: Record<string, string> = { 'whatsapp.root': 'WhatsApp', 'ms-team
 const appName = (exe: string) => appNames[exe] ?? exe[0].toUpperCase() + exe.slice(1);
 
 /** The programs to add to the list, once the user asks for them. */
-let openApps: string[] | null = null;
+let toAdd: { group: string; options: Option[] }[] | null = null;
 
 function apps() {
-  const { apps } = view.settings;
-  const set = (new_: string[]) => { openApps = null; void save('apps', { apps: new_ }); };
+  const { apps, everywhere } = view.settings;
+  const set = (new_: string[]) => { toAdd = null; void save('apps', { apps: new_ }); };
   const add = async () => {
-    const open = (await invoke<string[]>('open_apps')).filter((a) => !apps.includes(a));
-    openApps = open.length ? open : null;
-    message = open.length ? null : { at: 'apps', what: 'No other app is open.', todo: 'Start it, then press Add an app again.', bad: true };
+    const { open, installed } = await invoke<{ open: string[]; installed: { exe: string; name: string }[] }>('all_apps');
+    const others = installed.filter((a) => !apps.includes(a.exe) && !open.includes(a.exe));
+    toAdd = [
+      { group: 'Open now', options: open.filter((a) => !apps.includes(a)).map((a): Option => [a, installed.find((i) => i.exe === a)?.name ?? appName(a)]) },
+      { group: 'Not open', options: others.map((a): Option => [a.exe, a.name]) },
+    ].filter((g) => g.options.length);
     draw();
     document.getElementById('app')?.focus();
   };
+  const all = h('input', { id: 'everywhere', type: 'checkbox', checked: everywhere, disabled: busy !== null,
+    onchange: () => save('apps', { everywhere: all.checked }) });
   return h('div', {},
     h('div', { class: 'line' },
       ...apps.map((a) => h('span', { class: 'app' }, appName(a),
         button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', `Remove ${appName(a)}`))),
-      openApps
-        ? select('app', [['', 'Pick an open app'], ...openApps.map((a): [string, string] => [a, appName(a)])], '',
-          (exe) => exe && set([...apps, exe]), 'Open apps', () => { openApps = null; later(); })
+      toAdd
+        ? select('app', [['', 'Pick an app'], ...toAdd], '',
+          (exe) => exe && set([...apps, exe]), 'Apps', () => { toAdd = null; later(); })
         : button('add-app', 'Add an app', add)),
     h('p', { class: 'soft' }, 'Works best in Discord. In apps that hide their text from Windows, like Gajim, WordTaxi uses your clipboard for a moment.'),
+    h('div', { class: 'modes' }, h('label', {}, all, 'In all other apps too, but only the shortcuts')),
+    everywhere && h('p', { class: 'soft' }, "WordTaxi then watches for your shortcuts in every app that isn't full screen. There is no taxi there. To translate what you type in an app that hides its text, add it above."),
     ...news('apps'));
 }
 
 function home() {
-  const { engine, apps: works, keepBoth } = view.settings;
+  const { engine, apps: works, everywhere, keepBoth } = view.settings;
   const problem = view.problem;
   const model = modelOf(engine!)?.name;
-  const where = works.length > 2 ? `your ${works.length} apps` : works.map(appName).join(' and ');
+  const where = everywhere ? 'every app' : works.length > 2 ? `your ${works.length} apps` : works.map(appName).join(' and ');
   const about = engine === 'local' ? 'Free and private' : [engine === 'chatgpt' ? view.account : 'API key', model].filter(Boolean).join(', ');
   const mode = (both: boolean, text: string) => h('label', {},
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
@@ -702,13 +714,13 @@ function home() {
     onchange: () => startWithWindows(startup.checked) });
   const row = (name: string, ...content: Content[]) => h('div', { class: 'row' }, h('h2', {}, name), h('div', {}, ...content));
   const status = problem ? "Can't translate right now"
-    : !works.length ? 'Add an app below to start'
+    : !works.length && !everywhere ? 'Add an app below to start'
       : view.taken.length ? "A shortcut doesn't work" : '';
   return [
     h('header', {}, h('img', { src: taxi, alt: '' }),
       h('div', {}, h('h1', { tabindex: -1 }, 'WordTaxi'), h('p', { class: status ? 'state bad' : 'state' }, status || `Ready in ${where}`))),
     problem && trouble(problem),
-    h('section', { class: problem || !works.length ? 'shortcuts off' : 'shortcuts', 'aria-label': 'Shortcuts' },
+    h('section', { class: problem || !(works.length || everywhere) ? 'shortcuts off' : 'shortcuts', 'aria-label': 'Shortcuts' },
       shortcut('read'), shortcut('write')),
     underShortcuts(),
     trying && tryIt(),

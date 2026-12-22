@@ -42,6 +42,8 @@ pub struct Settings {
     pub models: HashMap<Engine, String>,
     /// Programs where the shortcuts work, by file name. "discord" also covers its test versions.
     pub apps: Vec<String>,
+    /// The shortcuts work in all others too. Only what is safe in any program does there.
+    pub everywhere: bool,
     /// The language of each chat. Chat names are hashed, so this file doesn't list who you talk to.
     pub chats: HashMap<String, String>,
 }
@@ -58,6 +60,7 @@ impl Default for Settings {
             engine: None,
             models: HashMap::new(),
             apps: vec!["discord".into()],
+            everywhere: false,
             chats: HashMap::new(),
         }
     }
