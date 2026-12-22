@@ -678,7 +678,12 @@ function apps() {
   const { apps, everywhere } = view.settings;
   const set = (new_: string[]) => { toAdd = null; void save('apps', { apps: new_ }); };
   const add = async () => {
-    const { open, installed } = await invoke<{ open: string[]; installed: { exe: string; name: string }[] }>('all_apps');
+    // Windows may be slow to say what is installed. The open ones are enough then.
+    const slow = new Promise<never[]>((resolve) => setTimeout(resolve, 3000, []));
+    const [open, installed] = await Promise.all([
+      invoke<string[]>('open_apps'),
+      Promise.race([invoke<{ exe: string; name: string }[]>('installed_apps').catch(() => []), slow]),
+    ]);
     const others = installed.filter((a) => !apps.includes(a.exe) && !open.includes(a.exe));
     toAdd = [
       { group: 'Open now', options: open.filter((a) => !apps.includes(a)).map((a): Option => [a, installed.find((i) => i.exe === a)?.name ?? appName(a)]) },

@@ -313,19 +313,14 @@ fn stop_install(app: Shared) {
     app.local.cancel();
 }
 
-#[derive(Serialize)]
-struct Apps {
-    open: Vec<String>,
-    installed: Vec<windows_list::Program>,
+#[tauri::command]
+fn open_apps() -> Vec<String> {
+    windows_list::open_apps()
 }
 
-/// The programs to pick from.
 #[tauri::command(async)]
-fn all_apps() -> Apps {
-    Apps {
-        open: windows_list::open_apps(),
-        installed: windows_list::installed_apps(),
-    }
+fn installed_apps() -> Vec<windows_list::Program> {
+    windows_list::installed_apps()
 }
 
 /// Only these pages, so the window can't open anything else.
@@ -557,7 +552,8 @@ pub fn run() {
             install_local,
             local_progress,
             stop_install,
-            all_apps,
+            open_apps,
+            installed_apps,
             open_page,
             show_settings,
             bubble_fit,

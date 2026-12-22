@@ -157,14 +157,25 @@ pub fn same_words(one: &str, other: &str) -> bool {
     words(one) == words(other)
 }
 
-/// How much of the text is still there in the translation, from 0 to 1.
+/// How much of the text is still there in the translation, from 0 to 1. Without names and numbers,
+/// because those stay in any language.
 fn words_kept(text: &str, translation: &str) -> f64 {
     let words = |text: &str| -> Vec<String> {
-        let text = text.to_lowercase().replace(['\'', '’'], "");
+        let text = text.replace(['\'', '’'], "");
         let words = text.split(|c: char| !c.is_alphanumeric());
         words.filter(|w| !w.is_empty()).map(String::from).collect()
     };
-    let (all, mut there) = (words(text), words(translation));
+    let lower =
+        |all: Vec<String>| -> Vec<String> { all.iter().map(|w| w.to_lowercase()).collect() };
+    let has_small = text.contains(char::is_lowercase);
+    let mut all = words(text);
+    let mut place = 0;
+    all.retain(|word| {
+        place += 1;
+        let is_name = has_small && place > 1 && word.starts_with(char::is_uppercase);
+        !is_name && !word.contains(char::is_numeric)
+    });
+    let (all, mut there) = (lower(all), lower(words(translation)));
     let kept = all.iter().filter(|word| {
         let place = there.iter().position(|w| w == *word);
         place.map(|i| there.swap_remove(i)).is_some()
@@ -385,5 +396,9 @@ mod tests {
         assert_eq!(words_kept("no no no yes", "no, yes"), 0.5);
         assert_eq!(words_kept("hola", "hello"), 0.0);
         assert_eq!(words_kept("", "hello"), 0.0);
+        // Names and numbers are the same in any language.
+        let (text, new) = ("Gracias Pedro y Ana 12", "Thanks Pedro and Ana 12");
+        assert_eq!(words_kept(text, new), 0.0);
+        assert_eq!(words_kept("OK THAT IS FINE", "OK, that is fine"), 1.0);
     }
 }

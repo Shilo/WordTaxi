@@ -216,14 +216,19 @@ fn reads_what_is_selected() {
     assert!(found.rect.top >= message.rect.top && found.rect.bottom <= message.rect.bottom);
     // They point at another message now, so they mean that one.
     assert!(selected(second).is_none());
-    // Or at no message.
+    // Or at no message, and then it only counts if it is right there.
     let r = unsafe { page.CurrentBoundingRectangle() }.unwrap();
     let corner = POINT {
         x: r.right - 30,
         y: r.bottom - 6,
     };
     assert!(b.uia.message_at(corner).is_err());
-    let beside = b.uia.selected_at(corner, None);
+    assert!(b.uia.selected_at(corner, None).is_none());
+    let beside = POINT {
+        x: found.rect.right + 15,
+        y: found.rect.bottom,
+    };
+    let beside = b.uia.selected_at(beside, None);
     assert_eq!(beside.unwrap().text, "esa pelea");
 
     // Over two messages, from the middle of one to the middle of the other.

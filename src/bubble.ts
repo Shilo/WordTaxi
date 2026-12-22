@@ -97,6 +97,7 @@ function languages(all: string[], few: number, command = 'bubble_pick') {
   return list;
 }
 
+/** All languages, once somebody opened a list of them. */
 let known: string[] = [];
 
 /** A button with a language. It opens the list of the others, and closes it again. */
@@ -112,7 +113,7 @@ function picker(language: string, label: string, others: string[] = [], command 
       open = !open;
       if (open) box.querySelector<HTMLElement>('.pick[aria-expanded="true"]')?.click(); // the other one
       pick.setAttribute('aria-expanded', String(open));
-      if (known.length < 10) known = await invoke<string[]>('languages');
+      if (!known.length) known = await invoke<string[]>('languages');
       list?.remove();
       list = languages(known.filter((l) => l !== language && !others.includes(l)), 999, command);
       if (open) pick.closest('#bubble > div')?.append(list);
@@ -182,7 +183,6 @@ function show(bubble: Bubble) {
       return draw(original(bubble.original, bubble.source),
         status('', 'This is already in', picker(bubble.to, 'This is already in'), bubble.source === 'screen' && h('span', { class: 'tools' }, about(bubble.canSelect))));
     case 'ask':
-      known = bubble.first;
       return draw(
         title(false, `Which language for ${apart(bubble.chat)}?`),
         languages(bubble.first, 5),

@@ -137,6 +137,9 @@ pub fn same_rect(a: RECT, b: RECT) -> bool {
     (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
 }
 
+/// How far the pointer may be from selected text: they let go of the button a little beside it.
+const NEAR: i32 = 24;
+
 fn overlap(a: RECT, b: RECT) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
@@ -382,8 +385,9 @@ impl Uia {
         })
     }
 
-    /// What the user has selected in the window at this spot. Not if they point at a `message` that it
-    /// isn't in, because then they mean that one, and not in a text box, because that is their own.
+    /// What the user has selected at this spot. Not if they point at a `message` that it isn't in,
+    /// because then they mean that one, and not in a text box, because that is their own. Without a
+    /// message it has to be right there: a selection elsewhere may be old and private.
     pub fn selected_at(&self, point: POINT, message: Option<RECT>) -> Option<Found> {
         let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
         // The whole page knows it, or in simpler apps the text itself.
@@ -391,9 +395,15 @@ impl Uia {
         for _ in 0..40 {
             let now = element?;
             if let Some((text, rects, around)) = self.selected_in(&now) {
-                let is_there = |m: RECT| rects.iter().any(|r| overlap(*r, m));
+                let near = RECT {
+                    left: point.x - NEAR,
+                    top: point.y - NEAR,
+                    right: point.x + NEAR,
+                    bottom: point.y + NEAR,
+                };
+                let place = message.unwrap_or(near);
                 let (first, rest) = rects.split_first()?;
-                let ok = message.is_none_or(is_there) && !self.is_typed(around);
+                let ok = rects.iter().any(|r| overlap(*r, place)) && !self.is_typed(around);
                 return ok.then(|| Found {
                     text,
                     rect: rest.iter().fold(*first, |all, r| RECT {

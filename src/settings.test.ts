@@ -376,7 +376,8 @@ test('two quick changes are both kept', async () => {
 test('an app can be added without opening it', async () => {
   const installed = [{ exe: 'chrome', name: 'Google Chrome' }, { exe: 'discord', name: 'Discord' }, { exe: 'gajim', name: 'Gajim' }];
   await open(view({}, { engine: 'local' }), {
-    all_apps: () => ({ open: ['chrome', 'discord', 'my-chat'], installed }),
+    open_apps: () => ['chrome', 'discord', 'my-chat'],
+    installed_apps: () => installed,
     save: ({ new: s }) => view({}, s),
   });
   at('add-app').click();

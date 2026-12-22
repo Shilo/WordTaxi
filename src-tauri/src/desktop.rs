@@ -834,8 +834,6 @@ impl Worker {
             return; // a click on the bubble: the user is still in the chat app
         }
         let new = !self.is_front(window);
-        let settings = self.app.settings();
-        let listed = |exe: &str| settings.covers(exe);
         if !new && self.presses.is_some() && (self.is_listed() || !is_full_screen(window)) {
             return;
         }
@@ -850,12 +848,10 @@ impl Worker {
             return;
         }
         let exe = exe_of(process);
-        let listed = listed(&exe);
-        let other = settings.everywhere
-            && !exe.is_empty()
-            && process != std::process::id()
-            && !is_full_screen(window);
-        if !listed && !other {
+        let settings = self.app.settings();
+        let listed = settings.covers(&exe);
+        let other = settings.everywhere && !exe.is_empty() && !is_full_screen(window);
+        if process == std::process::id() || !listed && !other {
             self.release();
             self.front = None;
             return;
@@ -988,8 +984,8 @@ impl Worker {
         if !self.uia.shows_nothing(window) {
             found = self.uia.message_in(window, pointer);
             let message = found.as_ref().ok().map(|f| f.rect);
-            if is_over(window, pointer)
-                && let Some(selected) = self.uia.selected_at(pointer, message)
+            if let Some(selected) = self.uia.selected_at(pointer, message)
+                && is_over(window, pointer)
             {
                 found = Ok(selected);
             }
@@ -1334,7 +1330,10 @@ impl Worker {
         }
         let _ = self.handle.emit_to("settings", "changed", ());
         if let Some(Shown::Read(reading)) = self.shown.take() {
-            self.ask_about(reading.found, reading.chat, Direction::Theirs);
+            // The bubble said what it is in, or they did.
+            let from = reading.from.filter(|l| *l != language);
+            let direction = from.map_or(Direction::Theirs, Direction::TheirsIn);
+            self.ask_about(reading.found, reading.chat, direction);
         }
     }
 
@@ -1435,6 +1434,9 @@ impl Worker {
         }
         let in_place = || self.uia.has_focus(draft);
         if draft.is_hidden() {
+            if !self.is_listed() {
+                return Err(Blocked::Changed); // they took the app off the list meanwhile
+            }
             let held = keys::pressed();
             if held.iter().any(|k| presses::edits(*k)) {
                 return Err(Blocked::Changed);

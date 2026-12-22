@@ -99,6 +99,7 @@ pub fn installed_apps() -> Vec<Program> {
             *known = name;
         }
     }
+    names.remove(&exe_of(std::process::id()));
     let named = names.into_iter().map(|(exe, name)| Program { exe, name });
     let mut all: Vec<_> = named.collect();
     all.sort_by_key(|p| p.name.to_lowercase());
@@ -122,7 +123,9 @@ fn start_menu() -> Result<Vec<Program>> {
         let mut item = [None];
         while items.Next(&mut item, None).is_ok() {
             let Some(item) = item[0].take() else { break };
-            let item: IShellItem2 = item.cast()?;
+            let Ok(item) = item.cast::<IShellItem2>() else {
+                continue; // one broken entry is no reason to go without the others
+            };
             let text = |key| item.GetString(key).ok().map(|t| taken(t));
             let exe = match text(&package) {
                 Some(folder) => packaged(&folder, &text(&id).unwrap_or_default()),

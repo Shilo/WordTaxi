@@ -91,6 +91,13 @@ test('the language to read in can be changed too', async () => {
   expect(asked.at(-1)).toEqual(['bubble_pick_to', { language: 'German' }]);
 });
 
+test('every language is there after the question about a chat', async () => {
+  show({ kind: 'ask', chat: 'Mateo', wholeApp: false, first: ['Spanish', 'German', 'French', 'Italian', 'Polish', 'Dutch', 'Greek', 'Czech', 'Danish', 'Thai', 'Malay'] });
+  show({ ...reading, to: 'Spanish', from: 'German' });
+  button('To Spanish. Change the language')!.click();
+  await vi.waitFor(() => expect(button('English')).toBeDefined());
+});
+
 test('a second click on the language closes the list again', async () => {
   show(reading);
   const pick = button('From Spanish. Change the language')!;
