@@ -143,31 +143,16 @@ pub async fn translate(
     to: &str,
     direction: Direction,
 ) -> Result<Translation, Failure> {
+    let round = app.round();
     let engine = app.settings().engine.ok_or(Failure::new("engine"))?;
     let result = ask_in_time(app, engine, None, text, to, direction).await;
-    remember(app, engine, &result);
+    app.remember(round, &result);
     result
 }
 
-/// Whether the translator in use works, for the settings window to say.
-fn remember<T>(app: &App, engine: Engine, result: &Result<T, Failure>) {
-    if app.settings().engine == Some(engine) {
-        match result {
-            Ok(_) => app.set_problem(None),
-            Err(f) if f.fixed_in_settings() => app.set_problem(Some(f.clone())),
-            Err(_) => {} // it may be over by the next message
-        }
-    }
-}
-
-/// Translates a sample with this engine, and only if that works makes it the one in use. `key` is
-/// a new API key for it, which is saved then too. So what works now never stops working because the
-/// user looked at something else.
-pub async fn switch_to(
-    app: &Arc<App>,
-    engine: Engine,
-    key: Option<&str>,
-) -> Result<String, Failure> {
+/// Translates a sample with this engine. `key` is a new API key for it, which isn't saved yet.
+pub async fn try_out(app: &Arc<App>, engine: Engine, key: Option<&str>) -> Result<String, Failure> {
+    let round = app.round();
     let to = if app.settings().my_language == "Spanish" {
         "English"
     } else {
@@ -178,23 +163,37 @@ pub async fn switch_to(
     }
     let sample = "yeah tomorrow works, same time?";
     let result = ask_in_time(app, engine, key, sample, to, Direction::Mine).await;
-    if key.is_none() {
-        remember(app, engine, &result);
+    if key.is_none() && app.settings().engine == Some(engine) {
+        app.remember(round, &result);
     }
-    let answer = result?;
+    result.map(|t| t.text)
+}
+
+/// Makes this engine the one in use, but only if it works. So what works now never stops working
+/// because the user looked at something else.
+pub async fn switch_to(
+    app: &Arc<App>,
+    engine: Engine,
+    key: Option<&str>,
+) -> Result<String, Failure> {
+    let text = try_out(app, engine, key).await?;
     if let Some(key) = key {
         app.update_secrets(|s| drop(s.keys.insert(engine, key.to_string())))?;
     }
-    app.update_settings(|s| s.engine = Some(engine))?;
-    app.set_problem(None);
-    Ok(answer.text)
+    start_using(app, Some(engine))?;
+    Ok(text)
+}
+
+pub fn start_using(app: &App, engine: Option<Engine>) -> Result<(), Failure> {
+    app.update_settings(|s| s.engine = engine)?;
+    app.next_round();
+    Ok(())
 }
 
 /// After its key or sign-in is gone. Another one may be in use.
 pub fn stop_using(app: &App, engine: Engine) -> Result<(), Failure> {
     if app.settings().engine == Some(engine) {
-        app.update_settings(|s| s.engine = None)?;
-        app.set_problem(None);
+        start_using(app, None)?;
     }
     Ok(())
 }

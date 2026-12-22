@@ -46,6 +46,8 @@ struct View {
     plans: Vec<Model>,
     installed: bool,
     downloading: Option<u64>,
+    /// Why the last download failed.
+    install_failure: Option<Failure>,
     /// Shortcuts that another program has taken.
     taken: Vec<String>,
     /// Why the translator in use can't translate.
@@ -71,7 +73,7 @@ fn describe(app: &App) -> View {
     });
     let taken = [&settings.read_shortcut, &settings.write_shortcut]
         .into_iter()
-        .filter(|s| !Shortcut::parse(s).is_some_and(desktop::is_free))
+        .filter(|s| Shortcut::parse(s).is_none_or(desktop::is_taken))
         .cloned()
         .collect();
     let account = secrets.chatgpt.as_ref().filter(|a| a.tokens.is_some());
@@ -97,6 +99,7 @@ fn describe(app: &App) -> View {
         plans: Vec::new(),
         installed: app.local.installed(),
         downloading: app.local.progress(),
+        install_failure: app.local.failure(),
         taken,
         settings,
     }
@@ -121,9 +124,7 @@ async fn save(
         return Err(Failure::new("sameshortcut"));
     }
     // These two can have changed since this window opened, and it never changes them itself.
-    if app.settings().models != new.models {
-        app.set_problem(None); // the model may have been the problem
-    }
+    let new_model = app.settings().models != new.models;
     app.update_settings(|s| {
         *s = Settings {
             chats: std::mem::take(&mut s.chats),
@@ -131,6 +132,9 @@ async fn save(
             ..new
         }
     })?;
+    if new_model {
+        app.next_round(); // the model may have been the problem
+    }
     desktop.send(Event::SettingsChanged);
     Ok(describe(&app))
 }
@@ -168,6 +172,9 @@ async fn use_engine(
         return Err(Failure::new("key"));
     }
     let result = translate::switch_to(&app, engine, key).await;
+    if engine == Engine::Local && result.is_ok() {
+        app.local.set_failure(None);
+    }
     ready_engine(&app);
     Ok(Tried {
         text: result?,
@@ -197,16 +204,23 @@ async fn sign_in(
             .open_url(url, None::<&str>)
             .map_err(|e| Failure::with("browser", e))
     };
-    let models = tokio::select! {
+    let result = tokio::select! {
         result = async {
             signin::sign_in(&app, saved.as_deref(), open).await?;
             // An account can sign in and list models without being allowed to use them.
             let models = chatgpt::models(&app).await?;
             translate::switch_to(&app, Engine::Chatgpt, None).await.map(|_| models)
-        } => result?,
-        () = stop.0.notified() => return Err(Failure::new("stopped")),
+        } => result,
+        () = stop.0.notified() => Err(Failure::new("stopped")),
     };
     ready_engine(&app);
+    if let Err(f) = &result
+        && ["plan", "blocked", "rejected"].contains(&f.code)
+    {
+        // This account can't be used, so staying signed in would only be in the way of another.
+        let _ = signin::sign_out(&app).await;
+    }
+    let models = result?;
     Ok(View {
         plans: models,
         ..describe(&app)
@@ -234,14 +248,23 @@ async fn chatgpt_models(app: Shared<'_>) -> Result<Vec<Model>, Failure> {
 #[tauri::command]
 async fn install_local(handle: AppHandle, app: Shared<'_>) -> Result<View, Failure> {
     let before = app.settings().engine;
-    app.local.install(&app.http).await?;
-    // It takes a while, and they may have picked something else by now.
-    let result = if app.settings().engine == before {
-        translate::switch_to(&app, Engine::Local, None).await
-    } else {
-        Ok(String::new())
-    };
+    app.local.set_failure(None);
+    let result = async {
+        app.local.install(&app.http).await?;
+        translate::try_out(&app, Engine::Local, None).await?;
+        // It takes a while, and they may have picked something else by now.
+        if app.settings().engine == before {
+            translate::start_using(&app, Some(Engine::Local))?;
+        }
+        Ok(())
+    }
+    .await;
     ready_engine(&app);
+    let failure = result
+        .as_ref()
+        .err()
+        .filter(|f: &&Failure| f.code != "stopped");
+    app.local.set_failure(failure.cloned());
     // The window may have been closed and opened again in the meantime.
     let _ = handle.emit_to("settings", "changed", ());
     result?;

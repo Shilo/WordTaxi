@@ -27,6 +27,7 @@ interface View {
   plans: Model[];
   installed: boolean;
   downloading: number | null;
+  installFailure: Failure | null;
   taken: string[];
   problem: Failure | null;
 }
@@ -67,10 +68,28 @@ let installing = false;
 let busy: { at: string; text: string; stop?: string } | null = null;
 /** What went well or wrong, shown where it happened. */
 let message: { at: string; what: string; todo?: string; detail?: string; bad?: boolean } | null = null;
+/** Counts the answers that show everything, so that a late one never replaces a newer one. */
+let round = 0;
+/** Something changed while the page couldn't be drawn again. */
+let stale = false;
+
+/** Asks the app for everything there is to show. */
+async function refresh() {
+  stale = busy !== null || listening !== null;
+  if (stale) return;
+  const mine = ++round;
+  const now = await invoke<View>('view');
+  if (mine !== round) return;
+  stale = busy !== null || listening !== null;
+  if (stale) return;
+  view = now;
+  draw();
+}
 
 function fail(at: string, error: unknown) {
   const { code, detail } = error as Failure;
   const [what, todo] = plainText(code);
+  if (code === 'plan') chosen = ''; // this account can't be used, so offer another
   message = { at, what, todo, detail: code ? detail : String(error), bad: true };
 }
 
@@ -78,7 +97,8 @@ function fail(at: string, error: unknown) {
 async function run<T>(at: string, command: string, input = {}, text = '', stop?: string): Promise<T | undefined> {
   busy = { at, text, stop };
   message = null;
-  draw();
+  round++;
+  if (text) draw(); // most commands are done before anyone could see it
   try {
     return await invoke<T>(command, input);
   } catch (error) {
@@ -88,6 +108,7 @@ async function run<T>(at: string, command: string, input = {}, text = '', stop?:
   } finally {
     busy = null;
     draw();
+    if (stale) void refresh();
   }
 }
 
@@ -102,7 +123,10 @@ async function change(at: string, command: string, input = {}, text = '', stop?:
   return !!answer;
 }
 
-const save = (at: string, new_: Partial<Settings>) => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } });
+/** One after the other, because each sends all settings. */
+let saving = Promise.resolve(true);
+const save = (at: string, new_: Partial<Settings>) =>
+  (saving = saving.then(() => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } })));
 
 // ---- Small parts ----
 
@@ -116,10 +140,10 @@ const link = (id: string, text: string, onclick: () => void) =>
 const web = (name: string, text: string) =>
   h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, text, icon('out'));
 
-function select(id: string, options: [string, string][], value: string, pick: (value: string) => void, label: string) {
+function select(id: string, options: [string, string][], value: string, pick: (value: string) => void, label: string, left?: () => void) {
   const list = h(
     'select',
-    { id, 'aria-label': label, disabled: busy !== null, onchange: () => pick(list.value) },
+    { id, 'aria-label': label, disabled: busy !== null, onchange: () => pick(list.value), onblur: () => drawing || left?.() },
     ...options.map(([v, name]) => h('option', { value: v }, name)),
   );
   list.value = value;
@@ -208,15 +232,16 @@ async function install() {
   installing = true;
   message = null;
   view.downloading = 0;
+  view.installFailure = null;
   draw();
   void watchDownload();
   try {
     view = await invoke<View>('install_local');
-    if (view.settings.engine === 'local') goHome();
-  } catch (error) {
-    view = await invoke<View>('view');
-    if ((error as Failure).code !== 'stopped') fail('local', error);
+    if (view.settings.engine === 'local' && typed === null) goHome();
+  } catch {
+    view = await invoke<View>('view'); // says why
   }
+  round++;
   installing = false;
   draw();
 }
@@ -236,7 +261,8 @@ async function watchDownload() {
 function choice(engine: Engine, title: string, first: string, note: string, action: Content, ...more: Content[]) {
   const id = isService(engine) ? 'key' : engine;
   const used = view.settings.engine === engine;
-  const problem = used && view.problem && message?.at !== id && busy?.at !== id;
+  const known = used && view.problem ? view.problem : engine === 'local' ? view.installFailure : null;
+  const problem = message?.at !== id && busy?.at !== id && known;
   return h('section', { class: 'choice', 'aria-labelledby': `${id}-name` },
     h('div', { class: 'head' },
       h('div', {},
@@ -245,7 +271,7 @@ function choice(engine: Engine, title: string, first: string, note: string, acti
         h('p', { class: 'soft' }, note)),
       action),
     ...more,
-    ...(problem ? [h('div', { class: 'news' }, icon('alert'), h('div', {}, h('p', {}, plainText(view.problem!.code).join(' ')), details(view.problem!.detail)))] : news(id)));
+    ...(problem ? [h('div', { class: 'news' }, icon('alert'), h('div', {}, h('p', {}, plainText(problem.code).join(' ')), details(problem.detail)))] : news(id)));
 }
 
 /** The model and what else there is for a translator that is ready. */
@@ -253,7 +279,7 @@ function ready(at: string, engine: Engine, ...links: Content[]) {
   const used = view.settings.engine === engine;
   const models = modelsOf(engine);
   return h('div', { class: 'line' },
-    used && models.length > 0 && h('label', { class: 'line' }, 'Model',
+    models.length > 0 && h('label', { class: 'line' }, 'Model',
       select(`${at}-model`, models.map((m) => [m.id, m.name]), modelOf(engine).id,
         (id) => save(at, { models: { ...view.settings.models, [engine]: id } }), 'Model')),
     used ? button(`${at}-test`, 'Test', () => use(at, engine)) : button(`${at}-use`, `Use ${nameOf(engine)}`, () => use(at, engine), 'main'),
@@ -271,7 +297,7 @@ function chatgpt() {
     !signedIn && !waiting && accounts.length > 0 && h('label', { class: 'line' }, 'Account',
       select('account', [...accounts, ['', 'Another account']], savedAccount(), (value) => { chosen = value; }, 'ChatGPT account')),
     signedIn && ready('chatgpt', 'chatgpt', web('usage', 'Manage usage'),
-      link('sign-out', 'Sign out', () => change('chatgpt', 'sign_out'))));
+      link('sign-out', 'Sign out', () => change('chatgpt', 'sign_out', {}, 'Signing out…'))));
 }
 
 function local() {
@@ -317,7 +343,7 @@ function apiKey() {
     return h('form', { onsubmit: store },
       h('div', { class: 'line apart' }, h('label', { for: 'key' }, `Your ${name} key`), web(now, 'Get a key')),
       h('div', { class: 'line' }, input,
-        h('button', { id: 'save-key', class: 'main', disabled: busy !== null }, used === now ? 'Save' : `Use ${name}`),
+        h('button', { id: 'save-key', type: 'submit', class: 'main', disabled: busy !== null }, used === now ? 'Save' : `Use ${name}`),
         saved && link('keep-key', 'Cancel', () => { typed = null; message = null; draw(); })));
   };
   return choice(used ?? now, 'API key', about[1], about[0], false,
@@ -406,7 +432,7 @@ function listenFor(name: ShortcutName) {
     const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', letter];
     void save(name, { [name]: parts.filter(Boolean).join('+') });
   };
-  const left = () => stop();
+  const left = () => drawing || stop();
   stop = () => {
     removeEventListener('keydown', heard, true);
     removeEventListener('blur', left);
@@ -414,6 +440,7 @@ function listenFor(name: ShortcutName) {
     stop = () => {};
     listening = null;
     draw();
+    if (stale) void refresh();
   };
   addEventListener('keydown', heard, true);
   addEventListener('blur', left);
@@ -429,7 +456,9 @@ function apps() {
   const { apps } = view.settings;
   const set = (new_: string[]) => { openApps = null; void save('apps', { apps: new_ }); };
   const add = async () => {
-    openApps = (await invoke<string[]>('open_apps')).filter((a) => !apps.includes(a));
+    const open = (await invoke<string[]>('open_apps')).filter((a) => !apps.includes(a));
+    openApps = open.length ? open : null;
+    message = open.length ? null : { at: 'apps', what: 'No other app is open.', todo: 'Start it, then press Add an app again.', bad: true };
     draw();
     document.getElementById('app')?.focus();
   };
@@ -438,8 +467,8 @@ function apps() {
       ...apps.map((a) => h('span', { class: 'app' }, appName(a),
         button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', `Remove ${appName(a)}`))),
       openApps
-        ? select('app', [['', openApps.length ? 'Pick an open app' : 'No other app is open'], ...openApps.map((a): [string, string] => [a, appName(a)])], '',
-          (exe) => exe && set([...apps, exe]), 'Open apps')
+        ? select('app', [['', 'Pick an open app'], ...openApps.map((a): [string, string] => [a, appName(a)])], '',
+          (exe) => exe && set([...apps, exe]), 'Open apps', () => { openApps = null; draw(); })
         : button('add-app', 'Add an app', add)),
     h('p', { class: 'soft' }, 'Made for Discord. Other apps may not let WordTaxi read their messages.'),
     ...news('apps'));
@@ -483,19 +512,25 @@ function home() {
 // ---- Drawing ----
 
 let shown = '';
+let drawing = false;
+/** Had the focus before it was turned off while a command ran. */
+let waiting = '';
 
 function draw() {
-  const kept = document.activeElement?.id;
+  const kept = document.activeElement?.id || waiting;
   const top = document.scrollingElement!.scrollTop;
   const which = choosing || !view.settings.engine ? 'translators' : 'home';
   const moved = shown !== '' && shown !== which;
   shown = which;
   const parts: Content[] = which === 'home' ? home() : translators();
   page.className = which;
+  drawing = true;
   page.replaceChildren(...parts.filter((p) => p instanceof Node));
+  drawing = false;
   document.scrollingElement!.scrollTop = moved ? 0 : top;
   if (moved) page.querySelector('h1')!.focus();
   else if (kept) document.getElementById(kept)?.focus();
+  waiting = !moved && document.activeElement?.id !== kept ? kept : '';
   const words = busy?.text || (message ? `${message.what} ${message.todo ?? ''}` : '');
   if (spoken.textContent !== words) spoken.textContent = words;
 }
@@ -504,11 +539,7 @@ view = await invoke<View>('view');
 draw();
 if (view.downloading !== null) void watchDownload();
 // After a translation, which may have shown that something is wrong, or a finished download.
-void listen('changed', async () => {
-  if (busy || listening || installing) return;
-  view = await invoke<View>('view');
-  draw();
-});
+void listen('changed', refresh);
 if (view.account !== null) {
   try {
     plans = await invoke<Model[]>('chatgpt_models');
