@@ -1,9 +1,11 @@
-//! The finished app with real key presses, in a real browser window on the visible desktop.
+//! The finished app with real key presses, in a real browser window and in a GTK window like Gajim's
+//! on the visible desktop.
 //!
-//! It takes over the keyboard and mouse for about half a minute, so it only starts when nobody has
-//! touched the computer for a while, and stops at the first real key, click or mouse move.
-//! Needs Edge, `npm run build:chat`, `npx tauri build --no-bundle`, and a folder with the local model in
-//! WORDTAXI_FOLDER. Run with `cargo test --test live -- --ignored --nocapture`.
+//! It takes over the keyboard and mouse for about a minute, so it only starts when nobody has touched
+//! the computer for a while, and stops at the first real key, click or mouse move.
+//! Needs Edge, `npm run build:chat`, `npx tauri build --no-bundle`, a folder with the local model in
+//! WORDTAXI_FOLDER, and GTK_PYTHON as in gtk.rs.
+//! Run with `cargo test --test live -- --ignored --nocapture --test-threads=1`.
 
 use std::{
     os::windows::io::AsRawHandle,
@@ -23,11 +25,13 @@ use windows::{
     core::{BSTR, HSTRING, w},
 };
 use wordtaxi::{
+    clipboard::Borrowed,
     job::Job,
     keys::type_text,
     store::{Files, Settings, chat_key},
     translate::Engine,
     uia::title,
+    windows_list::process_of,
 };
 
 static TOUCHED: AtomicBool = AtomicBool::new(false);
@@ -302,9 +306,12 @@ impl Drop for Restore {
     }
 }
 
-#[test]
-#[ignore = "takes over the keyboard and mouse"]
-fn both_shortcuts_work_with_real_keys() {
+/// Only when nobody uses the computer. The second test follows right after the first.
+fn take_over() {
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    if WATCHING.swap(true, SeqCst) {
+        return assert!(!TOUCHED.load(SeqCst), "someone is using the computer");
+    }
     let mut last = LASTINPUTINFO {
         cbSize: size_of::<LASTINPUTINFO>() as u32,
         dwTime: 0,
@@ -317,29 +324,38 @@ fn both_shortcuts_work_with_real_keys() {
         idle >= IDLE_SECONDS,
         "someone used the computer {idle} s ago"
     );
+    watch_for_the_user();
+}
 
+/// Starts it with the local model, for one program where this chat has a language.
+fn start_app(exe: &str, chat: &str) -> Job {
     let folder = std::path::PathBuf::from(std::env::var_os("WORDTAXI_FOLDER").unwrap());
     let mut settings = Settings {
         engine: Some(Engine::Local),
-        apps: vec!["msedge".into()],
+        apps: vec![exe.into()],
         ..Settings::default()
     };
-    settings
-        .chats
-        .insert(chat_key("msedge", "@Mateo"), "Spanish".into());
-    Files::new(folder).save_settings(&settings).unwrap();
+    settings.chats.insert(chat_key(exe, chat), "Spanish".into());
+    Files::new(folder.clone()).save_settings(&settings).unwrap();
+    let here = env!("CARGO_MANIFEST_DIR");
+    let app = Command::new(format!("{here}/target/release/wordtaxi.exe"))
+        .env("WEBVIEW2_USER_DATA_FOLDER", folder)
+        .spawn()
+        .unwrap();
+    Job::with(HANDLE(app.as_raw_handle())).unwrap()
+}
 
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn both_shortcuts_work_with_real_keys() {
+    take_over();
     let mut pointer = POINT::default();
     let _restore = unsafe {
         let _ = GetCursorPos(&mut pointer);
         Restore(pointer, GetForegroundWindow())
     };
-    watch_for_the_user();
     let here = env!("CARGO_MANIFEST_DIR");
-    let app = Command::new(format!("{here}/target/release/wordtaxi.exe"))
-        .spawn()
-        .unwrap();
-    let _app = Job::with(HANDLE(app.as_raw_handle())).unwrap();
+    let _app = start_app("msedge", "@Mateo");
     let profile = format!("{here}/target/edge-live");
     let _ = std::fs::remove_dir_all(&profile);
     let url = format!("file:///{here}/../test/chat/index.html").replace('\\', "/");
@@ -397,10 +413,7 @@ fn both_shortcuts_work_with_real_keys() {
         !d.contains("tomorrow") && d.len() > 4
     });
     println!("written: {theirs}");
-    println!(
-        "bubble: {}",
-        s.bubble_says("the bubble", 3, "to undo")
-    );
+    println!("bubble: {}", s.bubble_says("the bubble", 3, "to undo"));
     s.keys(&alt_t, 60);
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
@@ -482,4 +495,133 @@ fn both_shortcuts_work_with_real_keys() {
 
     // Nothing was ever sent.
     until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
+}
+
+/// The same in a window that shows Windows nothing but a picture.
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn both_shortcuts_work_where_the_text_is_hidden() {
+    take_over();
+    let mut pointer = POINT::default();
+    let _restore = unsafe {
+        let _ = GetCursorPos(&mut pointer);
+        Restore(pointer, GetForegroundWindow())
+    };
+    // Whatever happens below, this puts the user's clipboard back at the end.
+    let mut clipboard = Borrowed::new().expect("a clipboard that can be put back");
+    assert!(clipboard.put("what the user had copied"));
+
+    let _app = start_app("python3", "Gajim");
+    let here = env!("CARGO_MANIFEST_DIR");
+    let log = std::env::temp_dir().join(format!("wordtaxi-live-{}.log", std::process::id()));
+    let gtk = Command::new(std::env::var_os("GTK_PYTHON").expect("GTK_PYTHON"))
+        .arg(format!("{here}/../test/gtk/chat.py"))
+        .arg(&log)
+        .spawn()
+        .unwrap();
+    let _gtk = Job::with(HANDLE(gtk.as_raw_handle())).unwrap();
+    let lines = || -> Vec<String> {
+        let all = std::fs::read_to_string(&log).unwrap_or_default();
+        all.lines().map(String::from).collect()
+    };
+    let last = |start: &str| {
+        let lines = lines();
+        lines
+            .iter()
+            .rev()
+            .find_map(|l| l.strip_prefix(start).map(String::from))
+    };
+    let holds = |what: &str, seconds: u64, test: &dyn Fn(&str) -> bool| {
+        until(what, seconds, || last("text ").filter(|t| test(t)))
+    };
+    until("the text box", 20, || {
+        lines().contains(&"ready".into()).then_some(())
+    });
+
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.unwrap();
+    // By its process: the user's own Gajim has the same title.
+    let chat = until("the chat window", 15, || {
+        let mut window = HWND::default();
+        loop {
+            window = unsafe { FindWindowExW(None, Some(window), None, w!("Gajim")) }.ok()?;
+            if process_of(window) == gtk.id() && unsafe { IsWindowVisible(window) }.as_bool() {
+                return Some(window);
+            }
+        }
+    });
+    let automation: IUIAutomation =
+        unsafe { CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER) }.unwrap();
+    let root = unsafe { automation.ElementFromHandle(chat) }.unwrap();
+    let s = Screen {
+        automation,
+        chat,
+        root,
+    };
+    let _ = unsafe { SetForegroundWindow(chat) };
+    s.in_front();
+    pause(3000); // the model loads
+    let (alt_w, alt_t) = ([VK_MENU, VK_W], [VK_MENU, VK_T]);
+    let write = |text: &str| {
+        s.in_front();
+        assert!(type_text(text));
+        holds(text, 5, &|t| t.ends_with(&text.replace('\n', "\\n")))
+    };
+
+    // Translate a draft, and take it back.
+    let mine = write("yeah tomorrow works, same time?");
+    s.keys(&alt_t, 300);
+    let theirs = holds("the translation", 12, &|t| {
+        !t.contains("tomorrow") && t.len() > 4
+    });
+    println!("written: {theirs}");
+    s.bubble_says("the bubble", 3, "to undo");
+    pause(1000); // our own keys must not make it go away
+    s.bubble_says("the bubble, still there", 1, "to undo");
+    s.keys(&alt_t, 60);
+    holds("my own text back", 5, &|t| t == mine);
+
+    // Keep typing while it translates: nothing is replaced, and nothing typed gets lost.
+    pause(500);
+    s.keys(&alt_t, 20);
+    assert!(type_text("!"));
+    println!("interrupted: {}", s.bubble_says("the offer", 12, "Copy"));
+    let edited = format!("{mine}!");
+    holds("my edited text", 3, &|t| t == edited);
+
+    // Two lines.
+    write("\nsee you there");
+    s.keys(&alt_t, 60);
+    let theirs = holds("two lines translated", 12, &|t| {
+        t.contains("\\n") && !t.contains("there") && !t.contains("tomorrow")
+    });
+    println!("two lines: {theirs}");
+    s.bubble_says("the bubble", 3, "to undo");
+
+    // Read a message off the screen.
+    let place = last("message ").expect("where the message is");
+    let (x, y) = place.split_once(' ').unwrap();
+    let mut point = POINT {
+        x: x.parse().unwrap(),
+        y: y.parse().unwrap(),
+    };
+    unsafe {
+        assert!(windows::Win32::Graphics::Gdi::ClientToScreen(chat, &mut point).as_bool());
+        SetCursorPos(point.x, point.y).unwrap();
+    }
+    pause(200);
+    s.keys(&alt_w, 60);
+    let start = Instant::now();
+    println!(
+        "read: {} ({} ms)",
+        s.bubble_says("the reading", 12, "read from your screen"),
+        start.elapsed().as_millis()
+    );
+    pause(1000);
+    s.bubble_says("the reading, still there", 1, "read from your screen");
+
+    assert!(!lines().contains(&"sent".into()), "something was sent");
+    let now = arboard::Clipboard::new().unwrap().get_text().unwrap();
+    assert_eq!(now, "what the user had copied");
+    drop(clipboard);
+    let _ = std::fs::remove_file(&log);
 }

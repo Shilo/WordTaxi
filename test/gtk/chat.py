@@ -5,9 +5,10 @@ import sys
 import gi
 
 gi.require_version("Gdk", "4.0")
+gi.require_version("Graphene", "1.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("GtkSource", "5")
-from gi.repository import Gdk, GLib, Gtk, GtkSource
+from gi.repository import Gdk, GLib, Graphene, Gtk, GtkSource
 
 log = open(sys.argv[1], "w", encoding="utf-8", newline="\n", buffering=1)
 MESSAGES = ["jajaja no mames wey, esa pelea estuvo brutal", "oye ¿la repetimos mañana?"]
@@ -39,7 +40,15 @@ def activate(app):
     window.set_child(box)
     window.present()
     view.grab_focus()
-    GLib.idle_add(lambda: log.write("ready\n") and False)
+
+    def ready():  # and where the first message is in the window, in pixels
+        surface = window.get_surface()
+        found, start = labels[0].compute_point(window, Graphene.Point().init(20, labels[0].get_height() / 2))
+        x, y = window.get_surface_transform()
+        log.write(f"message {(start.x + x) * surface.get_scale():.0f} {(start.y + y) * surface.get_scale():.0f}\n")
+        log.write("ready\n")
+
+    GLib.timeout_add(300, ready)
 
 
 app = Gtk.Application(application_id=None)

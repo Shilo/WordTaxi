@@ -95,7 +95,7 @@ Text boxes in other apps, on a hidden desktop, each with a draft swapped for a t
 | Plain boxes, in Firefox | | Works, also with line breaks |
 | Qt | Telegram, among others | Works, also with line breaks |
 | WPF, and rich text in Windows Forms | Windows programs | Works |
-| GTK 4 | Gajim | Hidden from Windows. Works over the clipboard, in about 0.4 seconds |
+| GTK 4 | Gajim | Hidden from Windows. Works over the clipboard, in about half a second |
 
 Reading off the screen got Spanish exactly right and Japanese nearly so, from pictures of a Gajim-like chat in light and dark. It takes about 0.2 seconds.
 
