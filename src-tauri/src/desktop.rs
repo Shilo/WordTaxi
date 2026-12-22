@@ -8,6 +8,7 @@ use crate::{
     hands::{Hands, bumped},
     keys::{self, Press, Shortcut},
     languages,
+    place::{self, Size, Step, inside},
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
     store::{Settings, chat_key},
@@ -29,7 +30,10 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect},
+    Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO,
+        MonitorFromRect, MonitorFromWindow,
+    },
     System::{SystemInformation::GetTickCount, Threading::GetCurrentThreadId},
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook},
@@ -65,6 +69,8 @@ pub enum Event {
         number: u64,
         width: f64,
         height: f64,
+        /// The height in which it is still good to use.
+        least: f64,
     },
     SettingsChanged,
     /// Whether the settings window wants to know when the user does a shortcut in it.
@@ -377,12 +383,20 @@ struct Worker {
     /// The language last read in each chat, offered first when the user replies there.
     read: HashMap<String, String>,
     number: u64,
+    /// What the bubble is about, and whether it had better go above that.
     anchor: RECT,
     above: bool,
+    /// It is about something else than what it was placed for.
+    aimed: bool,
+    /// The side it went to, and whether it said then that they have to wait.
+    is_above: bool,
+    waited: bool,
+    /// The bubble got smaller, and that took it away from under the pointer, which was here.
+    slipped: Option<POINT>,
     /// What the page was told to draw, until it has.
     drawing: Option<Drawing>,
-    /// What the page needs for the bubble, before the screen's scale.
-    size: (f64, f64),
+    /// What the page needs for the bubble, before the screen's scale: width, height and least height.
+    size: (f64, f64, f64),
     looked: Instant,
     checked: Instant,
 }
@@ -433,8 +447,12 @@ impl Worker {
             number: 0,
             anchor: RECT::default(),
             above: false,
+            aimed: false,
+            is_above: false,
+            waited: false,
+            slipped: None,
             drawing: None,
-            size: (0.0, 0.0),
+            size: (0.0, 0.0, 0.0),
             looked: Instant::now(),
             checked: Instant::now(),
         })
@@ -525,7 +543,9 @@ impl Worker {
         let pointer = pointer();
         let ours = match input {
             Input::Clicked | Input::Scrolled => {
-                self.shown.is_some() && inside(self.bubble(), pointer, 0)
+                // Where it was a moment ago counts too, as long as they stay there.
+                let slipped = self.slipped.is_some_and(|p| bumped(p, pointer));
+                self.shown.is_some() && (slipped || inside(self.bubble(), pointer, 0))
             }
             Input::Key { .. } => self.is_own(time),
         };
@@ -807,11 +827,12 @@ impl Worker {
                 number,
                 width,
                 height,
+                least,
             } => {
                 self.look_at_front(); // they may have left just now
                 if number == self.number && self.shown.is_some() {
                     self.drawing = None;
-                    self.size = (width, height);
+                    self.size = (width, height, least);
                     self.place();
                 }
             }
@@ -1104,10 +1125,8 @@ impl Worker {
         if self.hands.went_on() {
             return self.hide();
         }
-        if found.element.is_some() {
-            found.rect = self.uia.place_of_message(&found);
-            self.aim(found.rect, false);
-        }
+        // New messages may have pushed it up. The bubble stays where it is: they are reading in it.
+        found.rect = self.uia.place_of_message(&found);
         let Translation { from, doubt, text } = translation;
         let settings = self.app.settings();
         let mine = settings.language();
@@ -1549,6 +1568,7 @@ impl Worker {
     fn aim(&mut self, anchor: RECT, above: bool) {
         self.anchor = anchor;
         self.above = above;
+        self.aimed = true;
     }
 
     fn note(&mut self, code: &'static str, detail: String) {
@@ -1643,6 +1663,7 @@ impl Worker {
 
     fn hide(&mut self) {
         self.drawing = None;
+        self.slipped = None;
         if self.shown.take().is_some() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         }
@@ -1657,12 +1678,17 @@ impl Worker {
         }
     }
 
-    /// Below the message or above the text box, inside the screen it is on.
+    /// Below the message or above the text box, inside the screen it is on. After that, it stays
+    /// there as well as it can. Only beside a text box it follows that.
     fn place(&mut self) {
+        let text_box = self.shown_draft().map(|d| self.uia.place_of(d));
         // The window may have moved to another screen in the meantime.
-        if let Some(now) = self.shown_draft().map(|d| self.uia.place_of(d)) {
-            self.anchor = now;
-        }
+        self.anchor = text_box.unwrap_or(self.anchor);
+        let (old, pointer) = (self.bubble(), pointer());
+        let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+        let held = visible && inside(old, pointer, 0);
+        let new = !visible || text_box.is_some() || (self.aimed && !held);
+        let waits = matches!(self.shown, Some(Shown::Working));
         unsafe {
             let monitor = MonitorFromRect(&self.anchor, MONITOR_DEFAULTTONEAREST);
             let mut info = MONITORINFO {
@@ -1671,20 +1697,37 @@ impl Worker {
             };
             let _ = GetMonitorInfoW(monitor, &mut info);
             let scale = scale_of(self.anchor);
-            let size = (
-                (self.size.0 * scale).ceil() as i32,
-                (self.size.1 * scale).ceil() as i32,
-            );
-            let (x, y) = position(self.anchor, size, info.rcWork, self.above);
-            // First onto that screen, because Windows resizes a window that changes scale.
-            let quiet = SWP_NOACTIVATE | SWP_NOSIZE;
-            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, quiet);
-            if !IsWindowVisible(self.window).as_bool() {
+            let real = |v: f64| (v * scale).ceil() as i32;
+            let size = Size {
+                width: real(self.size.0),
+                height: real(self.size.1),
+                least: real(self.size.2),
+            };
+            let (anchor, screen) = (self.anchor, info.rcWork);
+            let to = if new {
+                self.is_above = place::is_above(self.above, anchor, size.height, screen);
+                place::beside(anchor, self.is_above, size, screen)
+            } else {
+                let answered = self.waited && !waits;
+                let step = if answered { Step::Answer } else { Step::More };
+                place::change(old, step, self.is_above, size, screen, pointer)
+            };
+            self.aimed = false;
+            self.waited = waits;
+            self.slipped = (held && !inside(to, pointer, 0)).then_some(pointer);
+            let (x, y) = (to.left, to.top);
+            if MonitorFromWindow(self.window, MONITOR_DEFAULTTONULL) != monitor {
+                // First onto that screen, because Windows resizes a window that changes scale.
+                let quiet = SWP_NOACTIVATE | SWP_NOSIZE;
+                let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, quiet);
+            }
+            if !visible {
                 self.forget_taps(); // a tap from before it was there isn't about it
             }
             let away = matches!(&self.shown, Some(Shown::Offer { draft, .. }) if !self.is_front(draft.window));
             let show = SWP_NOACTIVATE | if away { SWP_NOZORDER } else { SWP_SHOWWINDOW };
-            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, size.0, size.1, show);
+            let (width, height) = (to.right - x, to.bottom - y);
+            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, width, height, show);
         }
     }
 
@@ -1899,56 +1942,9 @@ extern "system" fn front_changed(
     let _ = unsafe { PostThreadMessageW(GetCurrentThreadId(), FRONT, WPARAM(0), LPARAM(0)) };
 }
 
-fn inside(r: RECT, p: POINT, margin: i32) -> bool {
-    p.x >= r.left - margin
-        && p.x < r.right + margin
-        && p.y >= r.top - margin
-        && p.y < r.bottom + margin
-}
-
-/// The bubble's top left corner. On the asked side if it fits there, else on the other.
-fn position(anchor: RECT, size: (i32, i32), screen: RECT, above: bool) -> (i32, i32) {
-    let over = anchor.top - size.1;
-    let under = anchor.bottom;
-    let fits_over = over >= screen.top;
-    let fits_under = under + size.1 <= screen.bottom;
-    let y = if (above && fits_over) || !fits_under {
-        over
-    } else {
-        under
-    };
-    let clamp = |v: i32, low: i32, high: i32| v.min(high).max(low);
-    (
-        clamp(anchor.left, screen.left, screen.right - size.0),
-        clamp(y, screen.top, screen.bottom - size.1),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const SCREEN: RECT = RECT {
-        left: 0,
-        top: 0,
-        right: 1000,
-        bottom: 800,
-    };
-
-    fn at(left: i32, top: i32) -> RECT {
-        RECT {
-            left,
-            top,
-            right: left + 200,
-            bottom: top + 40,
-        }
-    }
-
-    #[test]
-    fn the_bubble_goes_beside_what_it_is_about() {
-        assert_eq!(position(at(50, 100), (300, 80), SCREEN, false), (50, 140));
-        assert_eq!(position(at(50, 700), (300, 80), SCREEN, true), (50, 620));
-    }
 
     #[test]
     fn its_own_shortcuts_are_not_taken_by_another_program() {
@@ -1972,12 +1968,5 @@ mod tests {
         drop(done);
         other.join().unwrap();
         assert!(!is_taken(keys));
-    }
-
-    #[test]
-    fn the_bubble_stays_on_the_screen() {
-        assert_eq!(position(at(50, 740), (300, 80), SCREEN, false), (50, 660));
-        assert_eq!(position(at(50, 10), (300, 80), SCREEN, true), (50, 50));
-        assert_eq!(position(at(900, 100), (300, 80), SCREEN, false), (700, 140));
     }
 }

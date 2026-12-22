@@ -8,6 +8,7 @@ pub mod keys;
 pub mod languages;
 pub mod lines;
 pub mod message;
+mod place;
 pub mod presses;
 pub mod screen;
 pub mod startup;

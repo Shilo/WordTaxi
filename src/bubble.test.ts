@@ -186,6 +186,7 @@ test('what they are reading stays in place when the rest arrives', () => {
     expect(words.getAttribute('aria-expanded')).toBe('true');
   };
   still();
+  expect(box().querySelector('.expected')).toBeNull();
   const translation = box().querySelector('.text')!;
   translation.scrollTop = 60;
   show({ ...reading, reply: { state: 'busy' } });
@@ -194,6 +195,50 @@ test('what they are reading stays in place when the rest arrives', () => {
   expect(box().querySelector('.text')).toBe(translation);
   expect(translation.scrollTop).toBe(60);
   expect(box().querySelectorAll('.words, .text, .corner')).toHaveLength(4); // the reply is a text too
+});
+
+test('it keeps room for the translation of a message, but not for that of your own text', () => {
+  show({ kind: 'working', doing: 'theirs', original: 'jaja ni\n\nde broma', source: 'message' });
+  const lines = box().querySelector('.expected')!;
+  expect(lines.textContent).toBe('jaja ni\n\nde broma');
+  expect(lines.getAttribute('aria-hidden')).toBe('true');
+  for (const doing of ['mine', 'undo']) {
+    show({ kind: 'working', doing, original: 'no way', source: null });
+    expect(box().querySelector('.expected')).toBeNull();
+  }
+  show({ kind: 'working', doing: 'theirs', original: null, source: null });
+  expect(box().querySelector('.expected')).toBeNull();
+});
+
+test('a long text makes it wider, and it does not get narrower before another message', () => {
+  let height = 7 * 23;
+  const measured = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height);
+  show(reading);
+  expect(box().className).toBe('wide');
+  expect(asked.at(-1)![1].least).toBe(20 - 2 * 23); // all but five lines can scroll away
+  height = 23;
+  show({ ...reading, text: 'nope' });
+  expect(box().className).toBe('wide');
+  show({ ...reading, original: 'hola' });
+  expect(box().className).toBe('');
+  // Its lines would break in other places while they read them.
+  box().querySelector<HTMLButtonElement>('.words')!.click();
+  height = 7 * 23;
+  show({ ...reading, original: 'hola', text: 'something long' });
+  expect(box().className).toBe('');
+  measured.mockRestore();
+});
+
+test('the languages for your own text are above the button, because that bubble grows upwards', async () => {
+  const order = () => [...box().firstElementChild!.children].map((e) => e.classList[0]);
+  for (const [bubble, all] of [
+    [{ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } }, ['original', 'languages', 'status', 'corner']],
+    [reading, ['original', 'text', 'status', 'corner', 'languages']],
+  ] as const) {
+    show(bubble);
+    box().querySelector<HTMLButtonElement>('.pick')!.click();
+    await vi.waitFor(() => expect(order()).toEqual(all));
+  }
 });
 
 test('a translated draft says how to undo it, and can be closed', () => {

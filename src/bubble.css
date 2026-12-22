@@ -1,24 +1,41 @@
 @import './base.css';
 
 html { background: transparent; overflow: hidden }
-/* The size comes from the content, never from the window, which is sized to fit it afterwards. */
+/* It fills the window, which gets the size that the content wants, or less if the screen has no room
+   for that. While it is free, it has that size itself. */
 #bubble {
   position: absolute;
   left: 10px;
   top: 10px;
-  width: max-content;
-  max-width: 424px;
-  &:has(.undo, .tools) { max-width: 480px }
+  width: calc(100vw - 20px);
+  height: calc(100vh - 20px);
+  overflow: hidden auto;
   padding: 10px 14px;
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--panel);
   box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
-#bubble > div { display: grid; gap: 6px }
+#bubble.free { width: max-content; max-width: 424px; height: auto }
+#bubble.free:has(.main-text, .undo, .tools) { max-width: 480px }
+#bubble.free.wide { max-width: 640px }
+#bubble > div { display: flex; flex-direction: column; gap: 6px; height: 100% }
+#bubble > div > * { flex: none }
 .corner { position: absolute; top: 5px; inset-inline-end: 6px; display: flex; gap: 2px }
 #bubble > div > :first-child { margin-inline-end: 54px }
-.text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-wrap }
+#bubble > div > .main-text { flex: 1 1 auto; min-height: 23px }
+/* Not at once: most translations are there sooner, and then the lines would only flash. */
+.expected span {
+  border-radius: 4px;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 12px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+  user-select: none;
+  animation: appear .3s .3s backwards;
+}
+@keyframes appear { from { opacity: 0 } }
 
 /* What was translated, small, because they mostly want what is under it */
 .original { position: relative; min-width: 0; margin: -3px -6px -2px }
@@ -29,13 +46,14 @@ html { background: transparent; overflow: hidden }
 .words b { font-weight: 600; white-space: pre }
 .words .icon { margin-top: 2px }
 .open .words { min-height: 50px }
-.open .words span { max-height: 140px; margin-inline-end: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.wide .open .words span { max-height: 200px }
+.open .words span { max-height: 140px; overscroll-behavior: contain; margin-inline-end: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .open .words .icon { transform: rotate(180deg) }
 /* Right under the arrow, however long the text is */
 .original .tool { position: absolute; inset-inline-end: 0; top: 23px }
 
 /* Whose bubble it is, and what it knows about the text above */
-.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 26px; color: var(--soft); font-size: 13px; line-height: 20px }
 .taxi { position: relative; z-index: 0; flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: none }
 .taxi img { display: block; width: 100%; height: 100% }
 /* As big to press as the other small buttons, without taking more room */
@@ -54,6 +72,7 @@ html { background: transparent; overflow: hidden }
 .tool:hover { color: var(--ink) }
 .tool .icon-tick { color: var(--good) }
 
+.reply .text { max-height: 138px }
 .reply { padding: 8px 10px; border-radius: 6px; background: var(--hover) }
 .meaning { margin-top: 4px; unicode-bidi: plaintext; overflow-wrap: anywhere; white-space: pre-wrap }
 .says b { font-weight: 600 }

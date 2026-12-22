@@ -26,11 +26,31 @@ const box = document.getElementById('bubble')!;
 let number = 0;
 /** Room around the bubble for its shadow. */
 const EDGE = 10;
+/** The height of a line of the translation. */
+const LINE = 23;
 
-/** Asks the app to make the window as big as the bubble and show it. */
+/** The lines after which the text gets more room to the side. */
+const MANY = 6;
+/** The lines of a long text that are always visible. */
+const FEW = 5;
+/** What the bubble is about. As long as that stays, it only gets wider. */
+let subject = '';
+
+/** Asks the app to make the window as big as the bubble and show it. The bubble then fills the window,
+ * and if that got less room than this asks for, the text scrolls. */
 function fit() {
+  const text = box.querySelector<HTMLElement>('.main-text');
+  const place = text?.scrollTop ?? 0;
+  box.classList.add('free');
+  const lines = text ? text.offsetHeight / LINE : 0;
+  // Not while the original is open, because its lines would break in other places.
+  if (lines > MANY && !box.querySelector('.original.open')) box.classList.add('wide');
   const { width, height } = box.getBoundingClientRect();
-  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE });
+  const spare = text ? Math.max(0, text.offsetHeight - FEW * LINE) : 0;
+  box.classList.remove('free');
+  box.style.minWidth = `${width}px`;
+  if (text) text.scrollTop = place;
+  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE, least: height - spare + 2 * EDGE });
 }
 
 /** Parts that can still be there in the next bubble, by what they say. Then they stay the same element:
@@ -75,7 +95,10 @@ const original = (text: string, source: Source | null = null) => keep(`${source}
   return line;
 });
 /** The translation. */
-const translated = (text: string) => keep(`text: ${text}`, () => h('p', { class: 'text' }, text));
+const translated = (text: string) => keep(`text: ${text}`, () => h('p', { class: 'text main-text' }, text));
+/** Where the translation will be: gray lines as long as those of the original, so that the bubble has
+ * about the right size from the start. */
+const expected = (text: string) => h('p', { class: 'text main-text expected', 'aria-hidden': 'true' }, h('span', {}, text));
 
 const openSettings = () => invoke('show_settings');
 /** The line with the taxi, which also opens the settings. The small drawing is pixel for pixel, so it
@@ -145,7 +168,10 @@ function picker(language: string | null, label: WhisperKey, other: string | null
       if (!known.length) known = await invoke<string[]>('languages');
       list?.remove();
       list = languages(known.filter((l) => l !== language && l !== other), 999, command);
-      if (open) pick.closest('#bubble > div')?.append(list);
+      // The bubble of your own text grows upwards. Under the button, the list would push that away.
+      const line = pick.closest('.status')!;
+      if (open && last?.kind === 'written') line.before(list);
+      else if (open) line.parentElement!.append(list);
       fit();
     },
   }, name, icon('down'));
@@ -190,9 +216,18 @@ function replied(reply: Reply): Content[] {
 }
 
 function show(bubble: Bubble) {
+  const now = 'original' in bubble ? bubble.original ?? '' : bubble.kind;
+  if (now !== subject) {
+    subject = now;
+    box.classList.remove('wide');
+    box.style.minWidth = '';
+  }
   switch (bubble.kind) {
     case 'working':
-      return draw(bubble.original && original(bubble.original, bubble.source), status('busy', t(`bubble.working.${bubble.doing}`)));
+      return draw(
+        bubble.original && original(bubble.original, bubble.source),
+        bubble.original && bubble.doing === 'theirs' && expected(bubble.original),
+        status('busy', t(`bubble.working.${bubble.doing}`)));
     case 'read':
       return draw(original(bubble.original, bubble.source), translated(bubble.text),
         status('',
@@ -226,7 +261,7 @@ function show(bubble: Bubble) {
       return draw(
         title(icon('alert'), what),
         h('p', { class: 'under' }, why),
-        h('p', { class: 'text copy' }, bubble.text),
+        h('p', { class: 'text main-text copy' }, bubble.text),
         action(t(bubble.mine ? 'bubble.copyMine' : 'bubble.copyTranslation'), 'bubble_copy'));
     }
     case 'note': {
