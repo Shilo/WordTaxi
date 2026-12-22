@@ -2,11 +2,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon-small.svg';
 import { apart, h, icon, keys, ways, type Gesture } from './dom';
-import { failureText, isHint, offerText } from './text';
+import { failureText, isHint, offerText, type Failure } from './text';
 
+type Reply =
+  | { state: 'busy' }
+  | { state: 'copied'; text: string; meaning: string }
+  | ({ state: 'failed' } & Failure);
 export type Bubble =
-  | { kind: 'working' }
-  | { kind: 'read'; from: string | null; to: string; text: string; seen: boolean }
+  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo' }
+  | { kind: 'read'; from: string | null; to: string; text: string; seen: boolean; canReply: boolean; reply: Reply | null }
   | { kind: 'same'; to: string }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
   | { kind: 'written'; from: string; to: string; original: string; undo: Gesture }
@@ -33,9 +37,13 @@ function draw(...content: Content[]) {
 /** The line with the taxi. */
 const status = (look: string, ...content: Content[]) =>
   h('div', { class: `status ${look}` }, h('img', { src: taxi, alt: '' }), ...content);
+const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => unknown, word?: string) => {
+  const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
+  return button;
+};
+const close = () => tool('Close', icon('close'), () => invoke('bubble_close'));
 const title = (mark: Content, text: string, closes = true) =>
-  h('div', { class: 'title' }, mark, h('b', {}, text),
-    closes && h('button', { class: 'close', 'aria-label': 'Close', onclick: () => invoke('bubble_close') }, icon('close')));
+  h('div', { class: 'title' }, mark, h('b', {}, text), closes && close());
 const action = (text: string, command: string) =>
   h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command) }, text));
 
@@ -58,36 +66,73 @@ function languages(all: string[], few: number) {
 
 let known: string[] = [];
 
+/** A button with a language. It opens the list of the others. */
+function picker(language: string, label: string, ...others: string[]) {
+  const pick = h('button', {
+    class: 'pick',
+    title: 'Change the language',
+    'aria-label': `${label} ${language}. Change the language`,
+    onclick: async () => {
+      pick.disabled = true;
+      if (known.length < 10) known = await invoke<string[]>('languages');
+      box.firstElementChild!.append(languages(known.filter((l) => l !== language && !others.includes(l)), 999));
+      fit();
+    },
+  }, language, icon('down'));
+  return pick;
+}
+
+const working = { theirs: 'Translating this message…', mine: 'Translating your text…', undo: 'Putting your text back…' };
+
+/** The reply is for sending, so it has the same look as the text to copy when typing wasn't safe. */
+function replied(reply: Reply): Content[] {
+  switch (reply.state) {
+    case 'busy':
+      return [status('busy', 'Writing a reply…')];
+    case 'failed':
+      return [h('div', { class: 'status says' }, failureText(reply).join(' ').trim())];
+    case 'copied':
+      return [
+        h('div', { class: 'reply' },
+          h('p', { class: 'text' }, reply.text),
+          reply.meaning && h('p', { class: 'soft meaning' }, reply.meaning)),
+        h('div', { class: 'status says' }, h('b', {}, 'Reply copied.'), 'Paste it with', keys('Ctrl+V')),
+      ];
+  }
+}
+
 function show(bubble: Bubble) {
   switch (bubble.kind) {
     case 'working':
-      return draw(status('busy', 'Translating…'));
+      return draw(status('busy', working[bubble.doing]));
     case 'read':
       return draw(h('p', { class: 'text' }, bubble.text),
-        status('', (bubble.from ? `From ${bubble.from}` : `Into ${bubble.to}`) + (bubble.seen ? ', read from your screen' : '')));
+        status('', 'From', picker(bubble.from ?? 'Unknown', 'From', bubble.to),
+          bubble.seen && h('span', { title: 'A letter may be wrong. For the exact text, select it first.' }, 'read off screen'),
+          h('span', { class: 'tools' },
+            tool('Copy translation', icon('copy'), (button) => {
+              void invoke('bubble_copy');
+              button.replaceChildren(icon('tick'));
+              setTimeout(() => button.replaceChildren(icon('copy')), 1500);
+            }),
+            bubble.canReply && tool(bubble.reply?.state === 'copied' ? 'Write another reply and copy it' : 'Write a reply and copy it', icon('reply'), (button) => {
+              button.disabled = true;
+              void invoke('bubble_reply');
+            }, 'Reply'),
+            close())),
+        ...(bubble.reply ? replied(bubble.reply) : []));
     case 'same':
-      return draw(status('', `This is already in ${bubble.to}`));
+      return draw(status('', 'This is already in', picker(bubble.to, 'This is already in'), h('span', { class: 'tools' }, close())));
     case 'ask':
       known = bubble.first;
       return draw(
         title(false, `Which language for ${apart(bubble.chat)}?`),
         languages(bubble.first, 5),
         status('', `${bubble.wholeApp ? `This is for all chats in ${bubble.chat}.` : "You're asked once per chat."} You can change it later.`));
-    case 'written': {
-      const pick = h('button', {
-        class: 'pick',
-        'aria-label': `Now in ${bubble.to}. Change the language`,
-        onclick: async () => {
-          pick.disabled = true;
-          if (known.length < 10) known = await invoke<string[]>('languages');
-          box.firstElementChild!.append(languages(known.filter((l) => l !== bubble.from && l !== bubble.to), 999));
-          fit();
-        },
-      }, bubble.to, icon('down'));
+    case 'written':
       return draw(
-        status('', 'Now in', pick, h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
+        status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
         bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), h('bdi', {}, bubble.original)));
-    }
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(

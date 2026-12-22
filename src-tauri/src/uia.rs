@@ -376,12 +376,13 @@ impl Uia {
         Some(node_from_cache(&root))
     }
 
-    /// Whether the message is no longer where it was: scrolled, deleted or another chat. Not known
-    /// if it was read off the screen.
-    pub fn moved(&self, found: &Found) -> bool {
-        found.element.as_ref().is_some_and(|e| {
-            unsafe { e.CurrentBoundingRectangle() }.map_or(true, |r| !same_rect(r, found.rect))
-        })
+    /// Where the message is now, or else where it was: new messages push the older ones up.
+    pub fn place_of_message(&self, found: &Found) -> RECT {
+        let now = found.element.as_ref().and_then(|e| {
+            let now = unsafe { e.CurrentBoundingRectangle() }.ok()?;
+            (now.bottom > now.top).then_some(now)
+        });
+        now.unwrap_or(found.rect)
     }
 
     /// Whether this window shows Windows no text at all, only a picture.
@@ -480,22 +481,20 @@ impl Uia {
         window: HWND,
         press: impl Fn(Press) -> bool,
     ) -> std::result::Result<Draft, DraftError> {
-        let place = focus_of(window);
+        let place = Place::Hidden(focus_of(window));
         let mut clipboard = Borrowed::new().ok_or(DraftError::Clipboard)?;
         let copied = clipboard.copied(COPYING, || press(Press::CopyAll));
         let text = draft::visible(&copied.ok_or(DraftError::NothingCopied)?);
         if text.trim().is_empty() {
             return Err(DraftError::Empty);
         }
-        let mut draft = Draft {
+        Ok(Draft {
             window,
             chat: draft::chat_name(&title(window)),
             text,
-            rect: RECT::default(),
-            place: Place::Hidden(place),
-        };
-        draft.rect = self.place_of(&draft);
-        Ok(draft)
+            rect: bottom_of(window),
+            place,
+        })
     }
 
     fn text_of(&self, element: &IUIAutomationElement) -> Option<String> {
@@ -534,15 +533,9 @@ impl Uia {
         }
         .unwrap_or_default();
         if now.right > now.left {
-            return now;
-        }
-        let mut window = RECT::default();
-        let _ = unsafe { GetWindowRect(draft.window, &mut window) };
-        RECT {
-            // Beside the list of chats that most apps have on the left.
-            left: window.left + (window.right - window.left) / 3,
-            top: window.bottom - 60,
-            ..window
+            now
+        } else {
+            bottom_of(draft.window)
         }
     }
 
@@ -703,6 +696,18 @@ impl Uia {
 
 /// Longer than any app needs to copy a chat message, unless there is nothing to copy.
 const COPYING: Duration = Duration::from_millis(400);
+
+/// Where the text box is in most chat apps.
+pub fn bottom_of(window: HWND) -> RECT {
+    let mut place = RECT::default();
+    let _ = unsafe { GetWindowRect(window, &mut place) };
+    RECT {
+        // Beside the list of chats that most apps have on the left.
+        left: place.left + (place.right - place.left) / 3,
+        top: place.bottom - 60,
+        ..place
+    }
+}
 
 /// The window inside this one that gets the key presses.
 fn focus_of(window: HWND) -> HWND {

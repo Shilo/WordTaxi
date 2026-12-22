@@ -12,8 +12,10 @@ use crate::{
     screen,
     store::chat_key,
     taxi::{self, Taxi},
-    translate::{self, Direction, Failure, Translation},
-    uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, Words, is_over, same_rect},
+    translate::{self, Direction, Engine, Failure, Reply, Translation},
+    uia::{
+        Blocked, Draft, DraftError, Found, ReadError, Uia, Words, bottom_of, is_over, same_rect,
+    },
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use serde::Serialize;
@@ -33,7 +35,7 @@ use windows::Win32::{
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook},
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
-        Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey},
+        Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, VK_ESCAPE},
         WindowsAndMessaging::*,
     },
 };
@@ -47,9 +49,14 @@ const LONGEST: usize = 4000;
 
 pub enum Event {
     Translated(u64, Result<Translation, Failure>),
+    /// The message that is on the screen there, and where.
+    Seen(u64, Option<(String, RECT)>),
+    Replied(u64, Result<Reply, Failure>),
     /// The user picked a language in the bubble.
     Pick(String),
     Copy,
+    /// The user wants a reply to the message in the bubble.
+    Reply,
     Close,
     /// The bubble has drawn its content and needs this much room.
     Fit {
@@ -62,6 +69,25 @@ pub enum Event {
     Try(bool),
 }
 
+/// What the user is waiting for.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Doing {
+    Theirs,
+    Mine,
+    Undo,
+}
+
+/// The reply that the user asked for.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+enum Answer {
+    Busy,
+    /// It is on the clipboard.
+    Copied(Reply),
+    Failed(Failure),
+}
+
 /// What the bubble shows.
 #[derive(Debug, Clone, Serialize)]
 #[serde(
@@ -70,13 +96,17 @@ pub enum Event {
     rename_all_fields = "camelCase"
 )]
 enum Bubble {
-    Working,
+    Working {
+        doing: Doing,
+    },
     Read {
         from: Option<&'static str>,
         to: String,
         text: String,
         /// Read off the screen, so a letter may be wrong.
         seen: bool,
+        can_reply: bool,
+        reply: Option<Answer>,
     },
     /// The message is already in the user's language.
     Same {
@@ -188,8 +218,32 @@ struct Waiting {
 }
 
 enum Task {
-    Read { found: Found, chat: String },
+    /// Finding the message at this spot in a picture of the window.
+    Look(Look),
+    Read {
+        found: Found,
+        chat: String,
+    },
     Write(Write),
+}
+
+#[derive(Clone, Copy)]
+struct Look {
+    window: HWND,
+    point: POINT,
+    otherwise: Otherwise,
+}
+
+/// What to do when there is no message, or no draft.
+#[derive(Clone, Copy)]
+enum Otherwise {
+    /// The shortcut is for both, so try the other one.
+    TryOther,
+    /// Neither is there.
+    SayBoth,
+    SayWhy,
+    /// They only wanted the bubble to go away.
+    Quiet,
 }
 
 /// A draft to translate. `original` is what the user wrote, which differs from the text in the box
@@ -201,8 +255,19 @@ struct Write {
     to: String,
 }
 
+/// A message that the bubble shows in the user's language.
+struct Reading {
+    found: Found,
+    chat: String,
+    from: Option<&'static str>,
+    text: String,
+    /// It was in the user's language already.
+    same: bool,
+    reply: Option<Answer>,
+}
+
 enum Shown {
-    Read(Found),
+    Read(Reading),
     Ask(Write),
     /// The draft is translated. Holds what the text box should contain and how to go back.
     Written(Write),
@@ -216,15 +281,18 @@ enum Shown {
     Note(Option<Instant>),
 }
 
-/// What the user asked for, waiting until they let go of the keys: before that, anything typed or
-/// copied would press another shortcut.
+/// What to do as soon as the user lets go of the keys: before that, anything typed or copied would
+/// press another shortcut.
 struct Later {
     since: Instant,
     what: What,
 }
 
 enum What {
-    Start(Asked),
+    /// Get what the user has selected, or else this message that was on the screen.
+    Seen(Look, Option<(String, RECT)>),
+    /// Get the draft in this window, which can only be copied.
+    Copy(HWND, Otherwise),
     Put(Write, String),
     /// Put back what the user wrote. This is what is in the box now.
     Undo(Draft),
@@ -449,6 +517,13 @@ impl Worker {
         if presses.was_mistaken() && !ours {
             self.take_back();
         }
+        let escape = Input::Key {
+            key: VK_ESCAPE,
+            down: true,
+        };
+        if input == escape && self.is_reading() {
+            self.stop_reading();
+        }
         if let Some(asked) = asked {
             self.start(asked);
         }
@@ -502,67 +577,111 @@ impl Worker {
         if asked.read && asked.write {
             // They have typed since they asked about a message, so now it is about that.
             let typed = self.hands.typed();
-            let over = |w: &Waiting| typed && matches!(w.task, Task::Read { .. });
-            if self.later.is_some() || self.waiting.as_ref().is_some_and(|w| !over(w)) {
+            let over = typed && self.is_reading();
+            if (self.later.is_some() || self.waiting.is_some()) && !over {
                 return; // tapped again because it takes a while
             }
-            if !typed && matches!(self.shown, Some(Shown::Read(_))) {
+            if !typed && self.points_at_reading(pointer()) {
                 self.hide();
                 self.hands.write(pointer()); // from here on it is about their own text again
                 return;
             }
         }
-        self.later = Some(Later {
-            since: Instant::now(),
-            what: What::Start(asked),
-        });
-        self.go_on();
+        self.later = None;
+        self.act(asked);
     }
 
-    /// Does what was asked for, as soon as it can.
+    /// Whether they are reading a message, or waiting to.
+    fn is_reading(&self) -> bool {
+        let looks = |l: &Later| matches!(l.what, What::Seen(..));
+        matches!(self.shown, Some(Shown::Read(_)))
+            || self.later.as_ref().is_some_and(looks)
+            || self
+                .waiting
+                .as_ref()
+                .is_some_and(|w| !matches!(w.task, Task::Write(_)))
+    }
+
+    fn stop_reading(&mut self) {
+        self.waiting = None;
+        self.later = None;
+        self.hide();
+    }
+
+    /// Whether this is on the bubble with a message, or on that message.
+    fn points_at_reading(&self, point: POINT) -> bool {
+        let Some(Shown::Read(reading)) = &self.shown else {
+            return false;
+        };
+        inside(reading.found.rect, point, 0) || inside(self.bubble(), point, 16)
+    }
+
+    /// Does what is waiting for the keys, as soon as it can.
     fn go_on(&mut self) {
         let Some(later) = &self.later else {
             return;
         };
         let needs_keys = || match &later.what {
-            // Reading what Windows shows needs no keys. Copying it does.
-            What::Start(_) => self
-                .front
-                .as_ref()
-                .is_some_and(|f| !is_discord(&f.exe) && self.uia.shows_nothing(f.window)),
+            What::Seen(look, _) => self.can_copy_from(look.window),
+            What::Copy(..) => true,
             What::Put(Write { draft, .. }, _) | What::Undo(draft) => self.is_front(draft.window),
         };
         if self.keys_are_down() && needs_keys() {
             return;
         }
+        // Copying keeps this thread busy, and then it couldn't show the bubble.
+        let visible = || unsafe { IsWindowVisible(self.window) }.as_bool();
+        let soon = later.since.elapsed() < Duration::from_millis(150);
+        if matches!(later.what, What::Copy(..)) && soon && !visible() {
+            return;
+        }
         match self.later.take().map(|l| l.what) {
-            Some(What::Start(asked)) => self.act(asked),
+            Some(What::Seen(look, seen)) => self.read_seen(look, seen),
+            Some(What::Copy(window, otherwise)) => self.copy_draft(window, otherwise),
             Some(What::Put(write, translation)) => self.write(write, &translation),
             Some(What::Undo(draft)) => self.put_back(draft),
             None => {}
         }
     }
 
+    fn do_later(&mut self, what: What) {
+        self.later = Some(Later {
+            since: Instant::now(),
+            what,
+        });
+        self.go_on();
+    }
+
     fn act(&mut self, asked: Asked) {
-        let nothing = |_| "nothing";
-        let result = match asked {
+        // With a message in the bubble, a shortcut where there is no other one closes it.
+        let closing = matches!(self.shown, Some(Shown::Read(_)));
+        match asked {
             Asked {
                 read: true,
                 write: true,
             } => {
                 if self.hands.typed() {
-                    let done = self.press_write();
-                    done.or_else(|_| self.press_read()).map_err(nothing)
+                    self.press_write(Otherwise::TryOther);
+                } else if closing {
+                    self.press_read(Otherwise::Quiet);
                 } else {
-                    let done = self.press_read();
-                    done.or_else(|_| self.press_write()).map_err(nothing)
+                    self.press_read(Otherwise::TryOther);
                 }
             }
-            Asked { read: true, .. } => self.press_read(),
-            _ => self.press_write(),
-        };
-        if let Err(code) = result {
-            self.note(code, String::new());
+            Asked { read: true, .. } if closing => self.press_read(Otherwise::Quiet),
+            Asked { read: true, .. } => self.press_read(Otherwise::SayWhy),
+            _ => self.press_write(Otherwise::SayWhy),
+        }
+    }
+
+    /// There was no message, or no draft. `code` says what was missing.
+    fn missing(&mut self, read: bool, code: &'static str, otherwise: Otherwise) {
+        match otherwise {
+            Otherwise::TryOther if read => self.press_write(Otherwise::SayBoth),
+            Otherwise::TryOther => self.press_read(Otherwise::SayBoth),
+            Otherwise::SayBoth => self.note("nothing", String::new()),
+            Otherwise::SayWhy => self.note(code, String::new()),
+            Otherwise::Quiet => self.hide(),
         }
     }
 
@@ -586,7 +705,8 @@ impl Worker {
                 // It may show whether the translator works.
                 let _ = self.handle.emit_to("settings", "changed", ());
                 match (waiting.task, result) {
-                    (Task::Read { found, chat }, Ok(t)) => self.show_reading(found, &chat, t),
+                    (Task::Look(_), _) => {}
+                    (Task::Read { found, chat }, Ok(t)) => self.show_reading(found, chat, t),
                     (Task::Write(write), Ok(t)) => {
                         self.later = Some(Later {
                             since: waiting.since,
@@ -599,17 +719,27 @@ impl Worker {
                     (_, Err(failure)) => self.note(failure.code, failure.detail),
                 }
             }
-            Event::Translated(..) => {}
-            Event::Pick(language) => self.pick(language),
-            Event::Copy => {
-                if let Some(Shown::Offer { text, .. }) = &self.shown {
-                    let text = text.clone();
-                    match arboard::Clipboard::new().and_then(|mut c| c.set_text(text)) {
-                        Ok(()) => self.hide(),
-                        Err(e) => self.note("copy", e.to_string()),
-                    }
+            Event::Seen(job, seen) if job == self.job => {
+                if let Some(Task::Look(look)) = self.waiting.take().map(|w| w.task) {
+                    self.do_later(What::Seen(look, seen));
                 }
             }
+            Event::Replied(job, result) if job == self.job => self.show_reply(result),
+            Event::Translated(..) | Event::Seen(..) | Event::Replied(..) => {}
+            Event::Pick(language) => self.pick(&language),
+            Event::Copy => {
+                let (text, done) = match &self.shown {
+                    Some(Shown::Offer { text, .. }) => (text, true),
+                    Some(Shown::Read(reading)) => (&reading.text, false),
+                    _ => return,
+                };
+                match copy(text) {
+                    Ok(()) if done => self.hide(),
+                    Ok(()) => {}
+                    Err(failure) => self.note(failure.code, failure.detail),
+                }
+            }
+            Event::Reply => self.reply(),
             Event::Close => {
                 self.waiting = None;
                 self.later = None;
@@ -693,10 +823,7 @@ impl Worker {
     /// The bubble holds private text, so it must not stay over the window the user went to, which
     /// they may be showing to others. A draft goes on being translated, for when they come back.
     fn leave(&mut self) {
-        let reading = |w: &Waiting| matches!(w.task, Task::Read { .. });
-        if self.waiting.as_ref().is_some_and(reading) {
-            self.waiting = None;
-        }
+        self.waiting.take_if(|w| !matches!(w.task, Task::Write(_)));
         self.later.take_if(|l| !matches!(l.what, What::Put(..)));
         if matches!(self.shown, Some(Shown::Offer { .. })) {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
@@ -748,75 +875,81 @@ impl Worker {
 
     // ---- Reading ----
 
-    /// The error is a code for when there is nothing to read.
-    fn press_read(&mut self) -> Result<(), &'static str> {
+    fn press_read(&mut self, otherwise: Otherwise) {
         let pointer = pointer();
         let on_taxi = self.taxi.place().is_some_and(|t| inside(t, pointer, 0));
         match self.target {
-            Some(Target::Message(_, spot)) if on_taxi => self.read_at(spot),
-            _ => self.read_at(pointer),
+            Some(Target::Message(_, spot)) if on_taxi => self.read_at(spot, otherwise),
+            _ => self.read_at(pointer, otherwise),
         }
     }
 
-    fn read_at(&mut self, pointer: POINT) -> Result<(), &'static str> {
-        if let Some(Shown::Read(found)) = &self.shown
-            && inside(found.rect, pointer, 0)
-        {
-            self.hide();
-            return Ok(());
+    fn read_at(&mut self, pointer: POINT, otherwise: Otherwise) {
+        let again = self.points_at_reading(pointer);
+        self.stop_reading();
+        if again {
+            return;
         }
-        self.hide();
-        self.waiting = None;
-        self.aim(
-            RECT {
-                left: pointer.x,
-                top: pointer.y,
-                right: pointer.x,
-                bottom: pointer.y + 20,
-            },
-            false,
-        );
+        self.aim_at(pointer, false);
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
-            return Ok(());
+            return;
         };
-        let mut found = self.uia.message_in(window, pointer);
-        if matches!(found, Err(ReadError::NoMessage)) {
-            found = self.read_picture(window, pointer);
-        }
-        let found = match found {
-            Ok(found) => found,
-            Err(ReadError::NoMessage) => return Err("nomessage"),
-            Err(ReadError::NoText) => {
-                self.note("notext", String::new());
-                return Ok(());
+        let found = if self.uia.shows_nothing(window) {
+            Err(ReadError::NoMessage)
+        } else {
+            self.uia.message_in(window, pointer)
+        };
+        match found {
+            Ok(found) => {
+                self.aim(found.rect, false);
+                self.translate_message(found, window);
             }
-        };
-        if found.text.chars().count() > LONGEST {
-            self.note("long", String::new());
-            return Ok(());
+            Err(ReadError::NoMessage) => self.look(Look {
+                window,
+                point: pointer,
+                otherwise,
+            }),
+            Err(ReadError::NoText) => self.note("notext", String::new()),
         }
-        self.hands.read();
-        self.aim(found.rect, false);
-        let chat = self.chat_key(&draft::chat_name(&crate::uia::title(window)));
-        let text = found.text.clone();
-        let to = self.app.settings().my_language.clone();
-        self.ask(Task::Read { found, chat }, text, to, Direction::Theirs);
-        Ok(())
     }
 
-    /// For apps that don't show Windows their text: what the user has selected, or else the message
-    /// that is on the screen there.
-    fn read_picture(&mut self, window: HWND, point: POINT) -> Result<Found, ReadError> {
+    /// For apps that don't show Windows their text: takes a picture, and finds the message in it on
+    /// another thread, so that this one can show the bubble in the meantime.
+    fn look(&mut self, look: Look) {
         let exe = self.front.as_ref().map_or("", |f| &f.exe);
-        if is_discord(exe) {
-            return Err(ReadError::NoMessage); // it does show its text, so there is no message here
+        // Discord does show its text, so there is no message here.
+        let shot = (!is_discord(exe) && is_over(look.window, look.point))
+            .then(|| screen::look_at(look.window, look.point))
+            .flatten();
+        let Some(shot) = shot else {
+            return self.missing(true, "nomessage", look.otherwise);
+        };
+        self.settle();
+        let job = self.wait_for(Task::Look(look));
+        self.show_working(Doing::Theirs);
+        let desktop = self.desktop.clone();
+        std::thread::spawn(move || desktop.send(Event::Seen(job, shot.message())));
+    }
+
+    /// Whether the text of this window can only be had by copying it.
+    fn can_copy_from(&self, window: HWND) -> bool {
+        let exe = self.front.as_ref().map_or("", |f| &f.exe);
+        !is_terminal(exe) && self.uia.shows_nothing(window)
+    }
+
+    /// What the user has selected there, or else the message that was on the screen.
+    fn read_seen(&mut self, look: Look, seen: Option<(String, RECT)>) {
+        let Look {
+            window,
+            point,
+            otherwise,
+        } = look;
+        if self.hands.went_on() || unsafe { GetForegroundWindow() } != window {
+            return self.stop_reading();
         }
-        let seen = screen::message_at(window, point);
         let mut selected = None;
-        if !is_terminal(exe)
-            && self.uia.shows_nothing(window)
+        if self.can_copy_from(window)
             && self.wait_released()
-            && unsafe { GetForegroundWindow() } == window
             && let Some(mut clipboard) = Borrowed::new()
         {
             let limit = Duration::from_millis(150);
@@ -825,7 +958,6 @@ impl Worker {
                 .map(|raw| draft::visible(&raw))
                 .filter(|text| !text.trim().is_empty());
         }
-        self.settle();
         let here = RECT {
             left: point.x - 40,
             top: point.y - 10,
@@ -834,71 +966,158 @@ impl Worker {
         };
         let rect = seen.as_ref().map_or(here, |(_, rect)| *rect);
         let off_screen = selected.is_none();
-        let text = selected.or(seen.map(|(text, _)| text));
-        Ok(Found {
+        let Some(text) = selected.or(seen.map(|(text, _)| text)) else {
+            self.hide();
+            return self.missing(true, "nomessage", otherwise);
+        };
+        // Below the message, but not to its side: the bubble is already there.
+        let anchor = RECT {
+            left: point.x,
+            right: point.x,
+            ..rect
+        };
+        self.aim(anchor, false);
+        let found = Found {
             off_screen,
-            text: text.ok_or(ReadError::NoMessage)?,
+            text,
             rect,
             element: None,
-        })
+        };
+        self.translate_message(found, window);
     }
 
-    fn show_reading(&mut self, found: Found, chat: &str, translation: Translation) {
-        if self.uia.moved(&found) || (found.element.is_none() && self.hands.touched()) {
-            return self.hide(); // scrolled away: a bubble would point at another message
+    fn translate_message(&mut self, found: Found, window: HWND) {
+        if found.text.chars().count() > LONGEST {
+            return self.note("long", String::new());
         }
+        let chat = self.chat_key(&draft::chat_name(&crate::uia::title(window)));
+        self.ask_about(found, chat, Direction::Theirs);
+    }
+
+    fn ask_about(&mut self, found: Found, chat: String, direction: Direction) {
+        self.settle();
+        self.hands.read();
+        let text = found.text.clone();
         let to = self.app.settings().my_language.clone();
-        let same = translation.from == Some(to.as_str()) || translation.text == found.text;
-        let bubble = if same {
+        self.ask(Task::Read { found, chat }, text, to, direction);
+    }
+
+    fn show_reading(&mut self, mut found: Found, chat: String, translation: Translation) {
+        if self.hands.went_on() {
+            return self.hide();
+        }
+        if found.element.is_some() {
+            found.rect = self.uia.place_of_message(&found);
+            self.aim(found.rect, false);
+        }
+        let Translation { from, text } = translation;
+        let same = from == Some(self.app.settings().my_language.as_str())
+            || (from.is_none() && text == found.text);
+        if !same && let Some(from) = from {
+            self.read.insert(chat.clone(), from.to_string());
+        }
+        self.shown = Some(Shown::Read(Reading {
+            found,
+            chat,
+            from,
+            text,
+            same,
+            reply: None,
+        }));
+        self.draw_reading();
+    }
+
+    fn draw_reading(&mut self) {
+        let Some(Shown::Read(reading)) = &self.shown else {
+            return;
+        };
+        let settings = self.app.settings();
+        let to = settings.my_language.clone();
+        let bubble = if reading.same {
             Bubble::Same { to }
         } else {
-            if let Some(from) = translation.from {
-                self.read.insert(chat.to_string(), from.to_string());
-            }
             Bubble::Read {
-                from: translation.from,
+                from: reading.from,
                 to,
-                text: translation.text,
-                seen: found.off_screen,
+                text: reading.text.clone(),
+                seen: reading.found.off_screen,
+                can_reply: settings.engine.is_some_and(Engine::can_reply),
+                reply: reading.reply.clone(),
             }
         };
-        self.show(Shown::Read(found), bubble);
+        self.draw(bubble);
+    }
+
+    /// Has a reply written to the message in the bubble. It goes to the clipboard: only the user
+    /// knows where it belongs.
+    fn reply(&mut self) {
+        let Some(Shown::Read(reading)) = &mut self.shown else {
+            return;
+        };
+        if matches!(reading.reply, Some(Answer::Busy)) {
+            return;
+        }
+        reading.reply = Some(Answer::Busy);
+        let (text, from) = (reading.found.text.clone(), reading.from);
+        self.job += 1;
+        self.draw_reading();
+        let (app, desktop, job) = (self.app.clone(), self.desktop.clone(), self.job);
+        tauri::async_runtime::spawn(async move {
+            let result = translate::reply(&app, &text, from).await;
+            desktop.send(Event::Replied(job, result));
+        });
+    }
+
+    fn show_reply(&mut self, result: Result<Reply, Failure>) {
+        // Closed in the meantime: then the clipboard isn't for this anymore.
+        if let Some(Shown::Read(reading)) = &mut self.shown {
+            let copied = result.and_then(|reply| copy(&reply.text).map(|()| reply));
+            reading.reply = Some(match copied {
+                Ok(reply) => Answer::Copied(reply),
+                Err(failure) => Answer::Failed(failure),
+            });
+            self.draw_reading();
+        }
     }
 
     // ---- Writing ----
 
-    /// The error is a code for when there is nothing to translate.
-    fn press_write(&mut self) -> Result<(), &'static str> {
-        self.waiting = None;
-        self.hide();
-        let pointer = pointer();
-        self.aim(
-            RECT {
-                left: pointer.x,
-                top: pointer.y,
-                right: pointer.x,
-                bottom: pointer.y + 20,
-            },
-            true,
-        );
+    fn press_write(&mut self, otherwise: Otherwise) {
+        self.stop_reading();
+        self.aim_at(pointer(), true);
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
-            return Ok(());
+            return;
         };
-        let mut now = self.uia.draft(window);
-        if matches!(now, Err(DraftError::Hidden)) && self.wait_released() {
-            now = self.uia.hidden_draft(window, keys::press_keys);
+        let draft = self.uia.draft(window);
+        if !matches!(draft, Err(DraftError::Hidden)) {
+            return self.use_draft(draft, otherwise);
+        }
+        self.aim(bottom_of(window), true);
+        self.show_working(Doing::Mine);
+        self.do_later(What::Copy(window, otherwise));
+    }
+
+    fn copy_draft(&mut self, window: HWND, otherwise: Otherwise) {
+        let mut draft = Err(DraftError::Hidden);
+        if self.wait_released() {
+            draft = self.uia.hidden_draft(window, keys::press_keys);
             self.settle();
         }
-        let now = match now {
+        self.use_draft(draft, otherwise);
+    }
+
+    fn use_draft(&mut self, draft: Result<Draft, DraftError>, otherwise: Otherwise) {
+        let now = match draft {
             Ok(draft) => draft,
-            Err(DraftError::NoTextBox | DraftError::Hidden) => return Err("notextbox"),
-            Err(DraftError::NothingCopied) => return Err("nothingcopied"),
-            Err(DraftError::Empty) => return Err("nodraft"),
+            Err(DraftError::Clipboard) => return self.note("clipboard", String::new()),
+            Err(DraftError::Composing) => return self.note("composing", String::new()),
             Err(why) => {
-                let clipboard = why == DraftError::Clipboard;
-                let code = if clipboard { "clipboard" } else { "composing" };
-                self.note(code, String::new());
-                return Ok(());
+                let code = match why {
+                    DraftError::NothingCopied => "nothingcopied",
+                    DraftError::Empty => "nodraft",
+                    _ => "notextbox",
+                };
+                return self.missing(false, code, otherwise);
             }
         };
         self.aim(now.rect, true);
@@ -906,16 +1125,13 @@ impl Worker {
             && self.uia.same_box(&undo.draft, &now)
             && undo.draft.text == now.text
         {
-            self.later = Some(Later {
-                since: Instant::now(),
-                what: What::Undo(now),
-            });
-            self.go_on();
-            return Ok(());
+            if now.is_hidden() {
+                self.show_working(Doing::Undo); // pasting takes a moment
+            }
+            return self.do_later(What::Undo(now));
         }
         if now.text.chars().count() > LONGEST {
-            self.note("long", String::new());
-            return Ok(());
+            return self.note("long", String::new());
         }
         let known = self
             .app
@@ -932,7 +1148,6 @@ impl Worker {
             Some(_) => self.translate(write),
             None => self.ask_language(write),
         }
-        Ok(())
     }
 
     fn put_back(&mut self, draft: Draft) {
@@ -940,7 +1155,10 @@ impl Worker {
             return; // edited since they asked for it
         };
         match self.put(&draft, &original) {
-            Ok(()) => self.undo = None,
+            Ok(()) => {
+                self.undo = None;
+                self.hide();
+            }
             // Still there for another try, as long as the text in the box stays the same.
             Err(why) => self.offer(why, draft, true, original),
         }
@@ -973,9 +1191,17 @@ impl Worker {
         self.show(Shown::Ask(write), bubble);
     }
 
-    /// The first language for a chat, or another one for a draft that is already translated.
-    fn pick(&mut self, language: String) {
-        if !languages::LANGUAGES.contains(&language.as_str()) {
+    /// The language a message is really in, the first language for a chat, or another one for a draft
+    /// that is already translated.
+    fn pick(&mut self, language: &str) {
+        let Some(language) = languages::LANGUAGES.iter().find(|l| **l == language) else {
+            return;
+        };
+        if matches!(self.shown, Some(Shown::Read(_))) {
+            if let Some(Shown::Read(reading)) = self.shown.take() {
+                let direction = Direction::TheirsIn(language);
+                self.ask_about(reading.found, reading.chat, direction);
+            }
             return;
         }
         let Some(Shown::Ask(write) | Shown::Written(write)) = &self.shown else {
@@ -985,12 +1211,12 @@ impl Worker {
         let key = self.chat_key(&write.draft.chat);
         if let Err(e) = self
             .app
-            .update_settings(|s| drop(s.chats.insert(key, language.clone())))
+            .update_settings(|s| drop(s.chats.insert(key, language.to_string())))
         {
             return self.note(e.code, e.detail);
         }
         self.translate(Write {
-            to: language,
+            to: language.to_string(),
             ..write
         });
     }
@@ -1101,20 +1327,40 @@ impl Worker {
     // ---- Asking the engine ----
 
     fn ask(&mut self, task: Task, text: String, to: String, direction: Direction) {
-        self.hide();
-        self.job += 1;
-        self.waiting = Some(Waiting {
-            since: Instant::now(),
-            task,
-        });
-        let (app, desktop, job) = (self.app.clone(), self.desktop.clone(), self.job);
+        let doing = match task {
+            Task::Write(_) => Doing::Mine,
+            _ => Doing::Theirs,
+        };
+        let job = self.wait_for(task);
+        self.show_working(doing);
+        let (app, desktop) = (self.app.clone(), self.desktop.clone());
         tauri::async_runtime::spawn(async move {
             let result = translate::translate(&app, &text, &to, direction).await;
             desktop.send(Event::Translated(job, result));
         });
     }
 
+    /// From now on, only the answer to this counts.
+    fn wait_for(&mut self, task: Task) -> u64 {
+        self.job += 1;
+        self.waiting = Some(Waiting {
+            since: Instant::now(),
+            task,
+        });
+        self.job
+    }
+
     // ---- The bubble ----
+
+    fn aim_at(&mut self, pointer: POINT, above: bool) {
+        let anchor = RECT {
+            left: pointer.x,
+            top: pointer.y,
+            right: pointer.x,
+            bottom: pointer.y + 20,
+        };
+        self.aim(anchor, above);
+    }
 
     fn aim(&mut self, anchor: RECT, above: bool) {
         self.anchor = anchor;
@@ -1129,10 +1375,19 @@ impl Worker {
         self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
     }
 
-    /// The page draws it, then answers with `Fit`, and only then it appears.
     fn show(&mut self, shown: Shown, bubble: Bubble) {
-        self.number += 1;
         self.shown = Some(shown);
+        self.draw(bubble);
+    }
+
+    /// Right away, so that they see that their shortcut worked, and what it does.
+    fn show_working(&mut self, doing: Doing) {
+        self.show(Shown::Working, Bubble::Working { doing });
+    }
+
+    /// The page draws it, then answers with `Fit`, and only then it appears.
+    fn draw(&mut self, bubble: Bubble) {
+        self.number += 1;
         self.undoable = true;
         let _ = self.handle.emit_to(
             "bubble",
@@ -1192,16 +1447,13 @@ impl Worker {
 
     /// Takes the bubble away when it no longer fits what is on screen.
     fn watch(&mut self) {
-        let slow = |w: &Waiting| {
-            w.since.elapsed() > Duration::from_millis(300)
-                && !matches!(&w.task, Task::Write(w) if !self.is_front(w.draft.window))
-        };
-        let held = |l: &Later| {
-            l.since.elapsed() > Duration::from_millis(300) && !matches!(l.what, What::Undo(_))
-        };
-        let slow = self.waiting.as_ref().is_some_and(slow) || self.later.as_ref().is_some_and(held);
-        if self.shown.is_none() && slow {
-            self.show(Shown::Working, Bubble::Working);
+        // They came back while it still translates their text.
+        if self.shown.is_none()
+            && let Some(Task::Write(write)) = self.waiting.as_ref().map(|w| &w.task)
+            && self.is_front(write.draft.window)
+        {
+            self.aim(self.uia.place_of(&write.draft), true);
+            self.show_working(Doing::Mine);
         }
         if self.checked.elapsed() < Duration::from_millis(100) {
             return;
@@ -1217,11 +1469,10 @@ impl Worker {
         }
         // An app that doesn't show Windows its text gives no other sign that something changed.
         let over = match &self.shown {
-            Some(Shown::Read(found)) => {
-                self.pointer_left(found.rect)
-                    || self.uia.moved(found)
-                    || (found.element.is_none() && self.hands.touched())
-            }
+            // It stays when the mouse moves away, because they may still be reading. A click or a turn
+            // of the wheel somewhere else means that they are done.
+            Some(Shown::Read(_)) => self.hands.went_on(),
+            Some(Shown::Working) => self.is_reading() && self.hands.went_on(),
             // Sent, edited or another chat: there is nothing left to put back.
             Some(Shown::Written(write) | Shown::Ask(write)) => {
                 !self.uia.same_text(&write.draft)
@@ -1229,11 +1480,13 @@ impl Worker {
             }
             Some(Shown::Note(end)) => end.is_some_and(|e| Instant::now() > e),
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
-            Some(Shown::Working) | None => false,
+            None => false,
         };
         let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
         let moved = |d| !same_rect(self.uia.place_of(d), self.anchor);
-        if over {
+        if over && self.is_reading() {
+            self.stop_reading();
+        } else if over {
             self.hide();
         } else if visible && self.shown_draft().is_some_and(moved) {
             self.place();
@@ -1269,16 +1522,13 @@ impl Worker {
         bubble
     }
 
-    fn pointer_left(&self, message: RECT) -> bool {
-        let pointer = pointer();
-        !inside(message, pointer, 16) && !inside(self.bubble(), pointer, 16)
-    }
-
     // ---- The taxi ----
 
     /// Puts the taxi beside what the next shortcut would translate, or takes it away.
     fn guide(&mut self) {
-        let busy = self.shown.is_some() || self.waiting.is_some() || self.later.is_some();
+        // While one message is in the bubble, they may want the next one.
+        let shown = !matches!(self.shown, Some(Shown::Read(_)) | None);
+        let busy = shown || self.waiting.is_some() || self.later.is_some();
         let front = self.front.as_ref().filter(|_| !busy).map(|f| f.window);
         let Some(window) = front.filter(|_| self.app.settings().taxi) else {
             return self.park();
@@ -1339,7 +1589,8 @@ impl Worker {
         let place = |d: Draft| Target::Draft(d.with_text(String::new()));
         let draft = || self.uia.draft(window).ok().map(place);
         let message = || {
-            let words = is_over(window, pointer).then(|| self.uia.words_at(pointer))?;
+            let free = is_over(window, pointer) && !self.points_at_reading(pointer);
+            let words = free.then(|| self.uia.words_at(pointer))?;
             Some(Target::Message(words?, pointer))
         };
         if self.hands.typed() {
@@ -1352,15 +1603,17 @@ impl Worker {
     fn taxi_clicked(&mut self) {
         let target = self.target.take();
         self.park();
-        let result = match target {
-            Some(Target::Message(_, point)) => self.read_at(point),
-            Some(Target::Draft(_)) => self.press_write(),
-            None => Ok(()),
-        };
-        if let Err(code) = result {
-            self.note(code, String::new());
+        match target {
+            Some(Target::Message(_, point)) => self.read_at(point, Otherwise::SayWhy),
+            Some(Target::Draft(_)) => self.press_write(Otherwise::SayWhy),
+            None => {}
         }
     }
+}
+
+fn copy(text: &str) -> Result<(), Failure> {
+    let copied = arboard::Clipboard::new().and_then(|mut c| c.set_text(text));
+    copied.map_err(|e| Failure::with("copy", e))
 }
 
 /// In the time that Windows gives to messages.

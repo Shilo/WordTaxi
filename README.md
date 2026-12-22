@@ -10,6 +10,14 @@ Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and op
 
 You press Enter yourself. The app never sends anything.
 
+With a message in the bubble, you can:
+
+- **Copy** the translation.
+- Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.
+- **Correct the language** if it guessed wrong, by clicking on it.
+
+The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again.
+
 The first time you reply in a chat, it asks which language to use, and remembers it.
 
 A small taxi sits beside what the next double-tap will translate: the message you point at, or your own text. You can also click it. You can turn it off in the settings.
@@ -59,7 +67,7 @@ A Claude subscription can't be used, because [Anthropic doesn't allow it in othe
 - It reads one message or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
 - For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your chat apps is in front, or the sample chat is open. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel.
 - To know where to put the taxi, it looks where a message or your text box is. It also reads the text box to see whether it is empty, forgets the text at once, and sends it nowhere.
-- Only that text goes to the service you picked. There are no logs and no telemetry.
+- Only that text goes to the service you picked. If there is no answer after three seconds, it goes there once more. There are no logs and no telemetry.
 - Keys and sign-ins are encrypted for your Windows user. Chat names are stored only as hashes.
 - It leaves your text alone if anything changed while it was translating, or if a mention, emoji or code would be lost. You get a Copy button instead.
 

@@ -29,8 +29,17 @@ pub struct Picture {
     pub pixels: Vec<u8>,
 }
 
-/// The message at this spot of the window, and where it is on the screen.
-pub fn message_at(window: HWND, point: POINT) -> Option<(String, RECT)> {
+/// What a window shows around a spot on the screen.
+pub struct Shot {
+    picture: Picture,
+    area: RECT,
+    point: POINT,
+    /// How many times larger to make it before reading.
+    scale: i32,
+}
+
+/// Takes the picture, which is quick. Reading it isn't, and can be done on another thread.
+pub fn look_at(window: HWND, point: POINT) -> Option<Shot> {
     let dpi = unsafe { GetDpiForWindow(window) }.max(96) as i32;
     let mut area = RECT::default();
     unsafe {
@@ -49,19 +58,32 @@ pub fn message_at(window: HWND, point: POINT) -> Option<(String, RECT)> {
     area.bottom = area.bottom.min(point.y + 4 * dpi);
     // Small letters are read better when enlarged.
     let scale = if dpi < 168 { 2 } else { 1 };
-    let (text, found) = read(
-        &enlarge(&capture(area)?, scale as usize),
-        ((point.x - area.left) * scale) as f32,
-        ((point.y - area.top) * scale) as f32,
-    )?;
-    let real = |v: f32| (v / scale as f32).round() as i32;
-    let rect = RECT {
-        left: area.left + real(found.left),
-        top: area.top + real(found.top),
-        right: area.left + real(found.right),
-        bottom: area.top + real(found.bottom),
-    };
-    Some((text, rect))
+    Some(Shot {
+        picture: capture(area)?,
+        area,
+        point,
+        scale,
+    })
+}
+
+impl Shot {
+    /// The message at that spot, and where it is on the screen.
+    pub fn message(&self) -> Option<(String, RECT)> {
+        let (area, scale) = (self.area, self.scale);
+        let (text, found) = read(
+            &enlarge(&self.picture, scale as usize),
+            ((self.point.x - area.left) * scale) as f32,
+            ((self.point.y - area.top) * scale) as f32,
+        )?;
+        let real = |v: f32| (v / scale as f32).round() as i32;
+        let rect = RECT {
+            left: area.left + real(found.left),
+            top: area.top + real(found.top),
+            right: area.left + real(found.right),
+            bottom: area.top + real(found.bottom),
+        };
+        Some((text, rect))
+    }
 }
 
 /// Reads the picture in every language Windows has text recognition for, and takes the reading that

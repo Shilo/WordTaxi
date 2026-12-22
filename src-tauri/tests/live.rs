@@ -237,6 +237,24 @@ impl Screen {
         });
     }
 
+    /// The bubble comes right after the shortcut, whatever it still has to do.
+    fn first_sign(&self) {
+        let start = Instant::now();
+        until("the first sign", 2, || self.bubble());
+        let took = start.elapsed().as_millis();
+        println!("first sign after {took} ms");
+        assert!(took < 300, "slow");
+    }
+
+    /// Moving the mouse away leaves a reading there, and turning the wheel closes it.
+    fn stop_reading(&self) {
+        self.message("chat-Sam");
+        pause(500);
+        self.bubble_says("the reading, still there", 1, "Copy translation");
+        mouse(MOUSEEVENTF_WHEEL, 0, 120);
+        self.bubble_goes();
+    }
+
     fn no_bubble_for(&self, seconds: u64, why: &str) {
         let end = Instant::now() + Duration::from_secs(seconds);
         until(why, seconds + 2, || {
@@ -265,8 +283,8 @@ impl Screen {
 
     /// The message, which this app can read without looking at the screen.
     fn reading(&self) -> String {
-        let words = self.bubble_says("the reading", 12, "Into English");
-        assert!(!words.contains("read from your screen"), "{words}");
+        let words = self.bubble_says("the reading", 12, "Copy translation");
+        assert!(!words.contains("read off screen"), "{words}");
         words
     }
 
@@ -521,7 +539,13 @@ fn both_shortcuts_work_with_real_keys() {
     s.message("chat-messages-1-0");
     s.double_tap();
     let start = Instant::now();
+    s.first_sign();
     println!("read: {} ({} ms)", s.reading(), start.elapsed().as_millis());
+    // Say that it is in another language.
+    s.click_in_bubble("Change the language");
+    s.click_in_bubble("Dutch");
+    s.bubble_says("the corrected language", 12, "From Dutch");
+    s.message("chat-messages-1-0");
     s.double_tap();
     s.bubble_goes();
 
@@ -687,12 +711,11 @@ fn a_hold_and_the_taxi_work_too() {
     s.keys(&[VK_CONTROL], 900);
     println!("held: {}", s.reading());
     pause(500);
-    s.bubble_says("the reading, still there", 1, "Into English");
+    s.bubble_says("the reading, still there", 1, "Copy translation");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
 
     // Held for Ctrl+C after all: a reading that is there goes away, and one on its way never comes.
-    s.message("chat-Sam");
-    s.bubble_goes();
+    s.stop_reading();
     s.message("chat-messages-1-0");
     s.copy_after(|| drop(s.reading()));
     s.bubble_goes();
@@ -714,8 +737,7 @@ fn a_hold_and_the_taxi_work_too() {
     s.in_front(); // it must not take the focus
 
     // And on the text box, once they type.
-    s.message("chat-Sam");
-    s.bubble_goes();
+    s.stop_reading();
     s.write("where are you now");
     let text_box = s.find(UIA_NamePropertyId, "Message @Mateo").unwrap();
     let text_box = unsafe { text_box.CurrentBoundingRectangle() }.unwrap();
@@ -863,7 +885,7 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     // Keep typing while it translates: nothing is replaced, and nothing typed gets lost.
     pause(500);
     s.double_tap();
-    pause(250); // by then it has copied the draft
+    pause(350); // by then it has copied the draft
     s.letters("!");
     println!("interrupted: {}", s.bubble_says("the offer", 12, "Copy"));
     let edited = format!("{mine}!");
@@ -893,17 +915,23 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     pause(200);
     s.double_tap();
     let start = Instant::now();
+    s.first_sign();
     println!(
         "read: {} ({} ms)",
-        s.bubble_says("the reading", 12, "read from your screen"),
+        s.bubble_says("the reading", 12, "read off screen"),
         start.elapsed().as_millis()
     );
     pause(1000);
-    s.bubble_says("the reading, still there", 1, "read from your screen");
+    s.bubble_says("the reading, still there", 1, "read off screen");
 
     assert!(!lines().contains(&"sent".into()), "something was sent");
-    let now = arboard::Clipboard::new().unwrap().get_text().unwrap();
-    assert_eq!(now, "what the user had copied");
+    let copied = || arboard::Clipboard::new().ok()?.get_text().ok();
+    assert_eq!(copied().as_deref(), Some("what the user had copied"));
+    s.click_in_bubble("Copy translation");
+    until("the copied translation", 3, || {
+        copied().filter(|t| t.contains("fight"))
+    });
+    clipboard.put("ours again"); // so that it puts the user's own back
     drop(clipboard);
     let _ = std::fs::remove_file(&log);
 }

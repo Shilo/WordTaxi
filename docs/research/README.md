@@ -25,7 +25,7 @@ A small Windows tray app, MIT. It starts with Discord, and you can switch it on 
 4. If the pointer is between two messages, it asks you to point again. It reads only from the window in front.
 5. It types the translation. It uses the clipboard only when you press Copy, for line breaks and emoji outside Discord, and in apps that hide their text. Then it puts back what was there, and it does nothing if it couldn't.
 6. It leaves the draft alone if emoji, links, mentions or code would be lost, or while an Asian-language keyboard is still composing a word.
-7. Translation gives up after 12 seconds and says so.
+7. After 3 seconds without an answer it asks once more, because services sometimes leave one request hanging. After 20 seconds it gives up and says so.
 8. Messages are untrusted text. The model gets no tools, files or history.
 9. No logs and no telemetry.
 10. A bubble never stays over another window, because you may be sharing it. It comes back with the chat window.

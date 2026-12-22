@@ -30,6 +30,7 @@ const failures: Record<string, string> = {
   timeout: 'It took too long. Try again.',
   refused: 'The model refused to translate this.',
   empty: 'The model sent nothing back. Try again.',
+  noreply: 'The model on this PC can only translate.',
   cut: 'The translation was cut off. Try again.',
   // ChatGPT
   signin: 'Your ChatGPT sign-in has ended. Sign in again.',

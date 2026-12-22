@@ -7,7 +7,7 @@ html { background: transparent; overflow: hidden }
   left: 10px;
   top: 10px;
   width: max-content;
-  max-width: 380px;
+  max-width: 424px;
   padding: 10px 14px;
   border: 1px solid var(--edge);
   border-radius: 10px;
@@ -25,11 +25,19 @@ html { background: transparent; overflow: hidden }
 .status.says { color: var(--ink); font-size: 15px }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
 .pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
-.pick:hover, .close:hover, .languages button:hover { background: var(--hover) }
+.pick:hover, .tool:hover, .languages button:hover { background: var(--hover) }
+.tools { display: inline-flex; gap: 2px; margin: -4px -8px -4px auto; padding-left: 4px }
+.tool { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--soft) }
+.tool:hover { color: var(--ink) }
+.tool .icon-tick { color: var(--good) }
+
+.reply { padding: 8px 10px; border-radius: 6px; background: var(--hover) }
+.meaning { margin-top: 4px; unicode-bidi: plaintext; overflow-wrap: anywhere; white-space: pre-wrap }
+.says b { font-weight: 600 }
 
 .title { display: flex; align-items: flex-start; gap: 8px }
 .title b { flex: 1; font-weight: 600; overflow-wrap: anywhere }
-.close { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px -8px -3px 0; border: 0; border-radius: 6px; background: none; color: var(--soft) }
+.title .tool { margin: -3px -8px -3px 0 }
 .under { padding-left: 26px; overflow-wrap: anywhere }
 .copy { margin-left: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
 .action { margin: 4px 0 2px 26px }

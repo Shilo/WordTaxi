@@ -13,6 +13,8 @@ pub struct Hands {
     at: POINT,
     /// They pressed a key or clicked.
     touched: bool,
+    /// They clicked or turned the wheel.
+    clicked: bool,
     /// The time of the last input that is known, and where the pointer was then.
     last: (u32, POINT),
 }
@@ -44,6 +46,7 @@ impl Hands {
     /// They clicked or turned the wheel, and that was the last input.
     pub fn clicked(&mut self, input: u32, pointer: POINT) {
         self.touched = true;
+        self.clicked = true;
         self.typed = false;
         self.skip(input, pointer);
     }
@@ -56,7 +59,13 @@ impl Hands {
     /// Forgets what they pressed until now, but not what they did last.
     pub fn settle(&mut self, input: u32, pointer: POINT) {
         self.touched = false;
+        self.clicked = false;
         self.skip(input, pointer);
+    }
+
+    /// Whether they clicked or turned the wheel since `settle`.
+    pub fn went_on(&self) -> bool {
+        self.clicked
     }
 
     /// Whether they pressed a key or clicked since the last call.
@@ -118,7 +127,11 @@ mod tests {
         assert!(hands.touched() && !hands.touched());
         hands.clicked(1000, p(100));
         hands.settle(1100, p(100));
-        assert!(!hands.touched(), "that was before");
+        assert!(!hands.touched() && !hands.went_on(), "that was before");
+        hands.key(true, p(100));
+        assert!(!hands.went_on(), "they may type while they read");
+        hands.clicked(1200, p(100));
+        assert!(hands.went_on() && hands.went_on(), "until it settles");
     }
 
     #[test]

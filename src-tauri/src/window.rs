@@ -325,6 +325,11 @@ fn bubble_copy(desktop: State<Desktop>) {
     desktop.send(Event::Copy);
 }
 
+#[tauri::command]
+fn bubble_reply(desktop: State<Desktop>) {
+    desktop.send(Event::Reply);
+}
+
 /// Tells the settings window when the user does a shortcut in it, until it is turned off again. The
 /// page also turns it off when it opens, because it may have been closed in the middle of that.
 #[tauri::command]
@@ -454,6 +459,7 @@ pub fn run() {
             bubble_fit,
             bubble_pick,
             bubble_copy,
+            bubble_reply,
             bubble_close,
             try_shortcuts,
             languages

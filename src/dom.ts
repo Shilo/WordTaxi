@@ -24,6 +24,8 @@ const icons = {
   pen: 'M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2ZM9.2 4.6l2.2 2.2',
   out: 'M6 4h6v6M12 4L4 12',
   tick: 'M3.5 8.5l3 3 6-7',
+  copy: 'M6 5.5h7.5V14H6ZM10 5.5V2H2.5v8.5H6',
+  reply: 'M6.5 3.5L2.5 7.5l4 4M2.5 7.5H9a4.5 4.5 0 0 1 4.5 4.5v1',
   // A filled circle with the "!" left open.
   alert: 'M8 .8a7.2 7.2 0 1 0 0 14.4A7.2 7.2 0 0 0 8 .8ZM7 4h2v5.2H7ZM7 10.6h2v2H7Z',
 };
