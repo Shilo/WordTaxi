@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon-small.svg';
-import { h, icon, keys } from './dom';
+import { apart, h, icon, keys } from './dom';
 import { failureText, isHint, offerText } from './text';
 
 export type Bubble =
@@ -70,7 +70,7 @@ function show(bubble: Bubble) {
     case 'ask':
       known = bubble.first;
       return draw(
-        title(false, `Which language for ${bubble.chat}?`),
+        title(false, `Which language for ${apart(bubble.chat)}?`),
         languages(bubble.first, 5),
         status('', "You're asked once per chat. You can change it later."));
     case 'written': {
@@ -86,7 +86,7 @@ function show(bubble: Bubble) {
       }, bubble.to, icon('down'));
       return draw(
         status('', 'Now in', pick, h('span', { class: 'undo' }, keys(bubble.shortcut), 'to undo')),
-        bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), bubble.original));
+        bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), h('bdi', {}, bubble.original)));
     }
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);

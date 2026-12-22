@@ -77,6 +77,6 @@ export const offers: Record<string, string> = {
   changed: 'Something changed in the meantime.',
   rich: 'It has a mention, emoji or code that would break.',
   lost: 'The translation changed a link or lost an emoji.',
-  lines: 'It has a line break, and this app might send the message there.',
+  lines: 'It needs a line break, and in this app that might send the message.',
   unsure: '',
 };

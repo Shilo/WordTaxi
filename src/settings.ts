@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { h, icon, keys } from './dom';
+import { apart, h, icon, keys } from './dom';
 import { plainText, type Failure } from './text';
 
 type Engine = 'chatgpt' | 'local' | Service;
@@ -82,8 +82,17 @@ async function refresh() {
   if (mine !== round) return;
   stale = busy !== null || listening !== null;
   if (stale) return;
+  const { engine } = now.settings;
+  if (engine && engine !== view.settings.engine) switched(engine);
   view = now;
   draw();
+}
+
+/** Another translator is in use, though nobody pressed its button just now: a download finished. */
+function switched(engine: Engine) {
+  if (typed === null && !busy) goHome();
+  else choosing = true; // they are in the middle of setting up another one
+  message = { at: choosing ? 'local' : 'translator', what: `Ready. WordTaxi now uses ${nameOf(engine)}.` };
 }
 
 function fail(at: string, error: unknown) {
@@ -98,7 +107,9 @@ async function run<T>(at: string, command: string, input = {}, text = '', stop?:
   busy = { at, text, stop };
   message = null;
   round++;
+  const from = document.activeElement?.id ?? '';
   if (text) draw(); // most commands are done before anyone could see it
+  if (stop) document.getElementById('stop')?.focus();
   try {
     return await invoke<T>(command, input);
   } catch (error) {
@@ -107,9 +118,18 @@ async function run<T>(at: string, command: string, input = {}, text = '', stop?:
     if ((error as Failure).code !== 'stopped') fail(at, error);
   } finally {
     busy = null;
+    if (stop) focusLater('stop', from);
     draw();
     if (stale) void refresh();
   }
+}
+
+/** The button at `now` goes away, so the focus goes back to the one that was pressed. */
+function focusLater(now: string, then: string) {
+  const focused = document.activeElement as HTMLElement | null;
+  if (focused?.id !== now) return;
+  focused.blur();
+  waiting = then;
 }
 
 /** For commands that answer with everything there is to show. */
@@ -183,8 +203,8 @@ async function use(at: string, engine: Engine, key?: string) {
   view = tried.view;
   typed = null;
   if (engine !== before) goHome();
-  const works = `It works: “${tried.text}” in ${(tried.milliseconds / 1000).toFixed(1)} s`;
-  message = { at: engine === before ? at : 'translator', what: works };
+  const works = `It works: “${apart(tried.text)}” in ${(tried.milliseconds / 1000).toFixed(1)} s`;
+  message = { at: engine === before && at !== 'problem' ? at : 'translator', what: works };
   draw();
 }
 
@@ -209,15 +229,15 @@ function choose(newKey = false) {
 const savedAccount = () => chosen ?? view.saved[0]?.id ?? '';
 
 async function signIn() {
-  if (view.settings.engine) choosing = true;
-  const first = view.saved.length === 0;
+  choosing = true;
   const done = await change('chatgpt', 'sign_in', { saved: savedAccount() || null }, 'Finish signing in in your browser…', 'stop_sign_in');
   if (!done) return;
   chosen = null;
   goHome();
   draw();
-  if (!first) return;
-  // OpenAI asks for this after the first sign-in.
+  // OpenAI asks for this after the first sign-in that works.
+  if (localStorage.getItem('plan-notice')) return;
+  localStorage.setItem('plan-notice', 'shown');
   const notice = h('dialog', { 'aria-labelledby': 'plan-title' },
     h('h2', { id: 'plan-title' }, "You're using your ChatGPT plan"),
     h('p', {}, "Translations count toward your plan's usage. You can see and limit it in ChatGPT's settings."),
@@ -228,21 +248,23 @@ async function signIn() {
 }
 
 async function install() {
-  if (view.settings.engine) choosing = true;
+  choosing = true;
   installing = true;
   message = null;
   view.downloading = 0;
   view.installFailure = null;
   draw();
+  document.getElementById('stop-download')?.focus();
   void watchDownload();
   try {
     view = await invoke<View>('install_local');
-    if (view.settings.engine === 'local' && typed === null) goHome();
+    if (view.settings.engine === 'local') switched('local');
   } catch {
     view = await invoke<View>('view'); // says why
   }
   round++;
   installing = false;
+  focusLater('stop-download', 'download');
   draw();
 }
 
@@ -261,7 +283,8 @@ async function watchDownload() {
 function choice(engine: Engine, title: string, first: string, note: string, action: Content, ...more: Content[]) {
   const id = isService(engine) ? 'key' : engine;
   const used = view.settings.engine === engine;
-  const known = used && view.problem ? view.problem : engine === 'local' ? view.installFailure : null;
+  const looksElsewhere = isService(engine) && service !== null && service !== engine;
+  const known = used && view.problem && !looksElsewhere ? view.problem : engine === 'local' ? view.installFailure : null;
   const problem = message?.at !== id && busy?.at !== id && known;
   return h('section', { class: 'choice', 'aria-labelledby': `${id}-name` },
     h('div', { class: 'head' },
@@ -287,7 +310,8 @@ function ready(at: string, engine: Engine, ...links: Content[]) {
 }
 
 function chatgpt() {
-  const signedIn = view.account !== null;
+  const refused = view.settings.engine === 'chatgpt' && ['signin', 'rejected', 'declined'].includes(view.problem?.code ?? '');
+  const signedIn = view.account !== null && !refused;
   const waiting = busy?.at === 'chatgpt';
   const accounts = view.saved.map((a): [string, string] => [a.id, a.email ?? 'The account you used before']);
   return choice('chatgpt', 'ChatGPT',
@@ -309,7 +333,7 @@ function local() {
     loading && h('div', { class: 'loading' },
       h('progress', { max: 100, value: view.downloading, 'aria-label': 'Download' }),
       h('div', { class: 'line' }, h('p', { class: 'soft' }, 'Downloading. You can close this window.'),
-        h('button', { id: 'stop', class: 'plain', onclick: () => invoke('stop_install') }, 'Cancel'))),
+        h('button', { id: 'stop-download', class: 'plain', onclick: () => invoke('stop_install') }, 'Cancel'))),
     starting && h('p', { class: 'soft' }, 'Starting it for the first time…'),
     view.installed && !loading && !starting && ready('local', 'local'));
 }
@@ -385,6 +409,7 @@ function translators() {
 function trouble({ code, detail }: Failure) {
   const { engine } = view.settings;
   const [what, todo] = plainText(code);
+  const tried = message?.at === 'problem' && message.bad && message.what === what;
   const again = button('again', 'Try again', () => use('problem', engine!));
   const other = (look = 'plain') => button('fix', 'Change translator', () => choose(), look);
   const fixes: Record<string, () => Content[]> = {
@@ -400,7 +425,8 @@ function trouble({ code, detail }: Failure) {
   return h('section', { class: 'trouble', 'aria-label': 'Problem' }, icon('alert'),
     h('div', {}, h('h2', {}, what), todo && h('p', {}, todo),
       h('div', { class: 'line' }, ...(fixes[code] ?? (() => [other('main'), again]))()),
-      details(detail), ...news('problem')));
+      tried ? h('p', { class: 'soft' }, "Tried again. It still doesn't work.") : false,
+      details(detail), ...(tried ? [] : news('problem'))));
 }
 
 function shortcut(name: ShortcutName, title: string, text: string) {
@@ -416,6 +442,12 @@ function shortcut(name: ShortcutName, title: string, text: string) {
     set);
 }
 
+/** Draws after the click that took the focus away, because drawing removes the button under it. */
+const later = () => setTimeout(() => {
+  draw();
+  if (stale) void refresh();
+}, 200);
+
 let stop = () => {};
 function listenFor(name: ShortcutName) {
   stop();
@@ -428,17 +460,25 @@ function listenFor(name: ShortcutName) {
     e.preventDefault();
     stop();
     if (e.key === 'Escape') return;
-    const letter = /^(?:Key|Digit)([A-Z0-9])$/.exec(e.code)?.[1] ?? (/^F\d+$/.test(e.code) ? e.code : '');
+    // The letter on the key, as Windows counts it. `code` is only its place on a US keyboard.
+    const letter = /^[A-Z0-9]$/.exec(String.fromCharCode(e.keyCode))?.[0] ?? (/^F\d+$/.test(e.code) ? e.code : '');
     const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', letter];
     void save(name, { [name]: parts.filter(Boolean).join('+') });
   };
-  const left = () => drawing || stop();
-  stop = () => {
+  const quit = () => {
     removeEventListener('keydown', heard, true);
     removeEventListener('blur', left);
     page.removeEventListener('focusout', left);
     stop = () => {};
     listening = null;
+  };
+  const left = () => {
+    if (drawing) return;
+    quit();
+    later();
+  };
+  stop = () => {
+    quit();
     draw();
     if (stale) void refresh();
   };
@@ -468,7 +508,7 @@ function apps() {
         button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', `Remove ${appName(a)}`))),
       openApps
         ? select('app', [['', 'Pick an open app'], ...openApps.map((a): [string, string] => [a, appName(a)])], '',
-          (exe) => exe && set([...apps, exe]), 'Open apps', () => { openApps = null; draw(); })
+          (exe) => exe && set([...apps, exe]), 'Open apps', () => { openApps = null; later(); })
         : button('add-app', 'Add an app', add)),
     h('p', { class: 'soft' }, 'Made for Discord. Other apps may not let WordTaxi read their messages.'),
     ...news('apps'));
@@ -503,7 +543,7 @@ function home() {
         ...news('translator')),
       row('Your text',
         h('div', { class: 'modes', role: 'radiogroup', 'aria-label': `What ${writeShortcut} does with your text` },
-          mode(false, 'Replace it with the translation'), mode(true, 'Keep it, and add the translation under it')),
+          mode(false, 'Replace it with the translation'), mode(true, `Keep it, and add the translation under it${works.some((a) => a !== 'discord') ? ' (only in Discord)' : ''}`)),
         ...news('mode')),
       row('Works in', apps())),
   ];
@@ -531,7 +571,8 @@ function draw() {
   if (moved) page.querySelector('h1')!.focus();
   else if (kept) document.getElementById(kept)?.focus();
   waiting = !moved && document.activeElement?.id !== kept ? kept : '';
-  const words = busy?.text || (message ? `${message.what} ${message.todo ?? ''}` : '');
+  const words = busy?.text || (listening ? 'Press the new keys, or Esc to cancel.'
+    : message ? `${message.what} ${message.todo ?? ''}` : installing ? 'Downloading. You can close this window.' : '');
   if (spoken.textContent !== words) spoken.textContent = words;
 }
 

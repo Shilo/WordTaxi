@@ -99,6 +99,11 @@ progress { appearance: none; width: 100%; height: 10px; border: 0 }
 progress::-webkit-progress-bar { border: 1px solid var(--edge); border-radius: 5px; background: var(--page) }
 progress::-webkit-progress-value { border-radius: 5px; background: var(--ink) }
 
+/* Windows replaces the colours, so the ones that say something have to be its own. */
+@media (forced-colors: active) {
+  .services input:checked + span, progress::-webkit-progress-value { forced-color-adjust: none; background: Highlight; color: HighlightText }
+}
+
 dialog { max-width: 400px; padding: 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: inherit }
 dialog::backdrop { background: #0008 }
 dialog h2 { font-size: 18px; line-height: 24px; margin-bottom: 6px }

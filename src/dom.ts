@@ -38,5 +38,8 @@ export function icon(name: keyof typeof icons) {
   return svg;
 }
 
+/** Keeps someone's words in their own direction, such as Hebrew, inside a sentence in English. */
+export const apart = (text: string) => `\u2068${text}\u2069`;
+
 export const keys = (shortcut: string) =>
   h('span', { class: 'keys' }, ...shortcut.split('+').flatMap((k, i) => [i > 0 && '+', h('kbd', {}, k)]));

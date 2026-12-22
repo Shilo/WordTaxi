@@ -15,12 +15,12 @@ html { background: transparent; overflow: hidden }
   box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
 #bubble > div { display: grid; gap: 6px }
-.text { font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .wrote { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .wrote span { color: var(--soft) }
 
 /* Whose bubble it is, and what it knows about the text above */
-.status { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; line-height: 20px }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
 .status img { width: 20px; height: 20px; flex: none }
 .status.says { color: var(--ink); font-size: 15px }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
@@ -28,7 +28,7 @@ html { background: transparent; overflow: hidden }
 .pick:hover, .close:hover, .languages button:hover { background: var(--hover) }
 
 .title { display: flex; align-items: flex-start; gap: 8px }
-.title b { flex: 1; font-weight: 600 }
+.title b { flex: 1; font-weight: 600; overflow-wrap: anywhere }
 .close { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -3px -8px -3px 0; border: 0; border-radius: 6px; background: none; color: var(--soft) }
 .under { padding-left: 26px; overflow-wrap: anywhere }
 .copy { margin-left: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
