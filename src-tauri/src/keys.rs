@@ -5,8 +5,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetLastInputInfo, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD,
     KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     LASTINPUTINFO, MAPVK_VK_TO_VSC, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_F4, VK_F12, VK_LWIN, VK_MENU,
-    VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_V, VK_X, VK_Z,
+    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_F4, VK_F12, VK_LCONTROL, VK_LMENU,
+    VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN,
+    VK_SHIFT, VK_V, VK_X, VK_Z,
 };
 
 /// Marks what this app types, so that it doesn't take that for the user's keys.
@@ -94,11 +95,37 @@ fn send(inputs: &[INPUT]) -> bool {
     sent as usize == inputs.len()
 }
 
+/// Lets go of what the user has just pressed again, or what follows would be a shortcut.
+fn let_go(is_down: impl Fn(VIRTUAL_KEY) -> bool) -> Vec<INPUT> {
+    let right = [VK_RCONTROL, VK_RMENU, VK_LWIN, VK_RWIN]; // Windows calls these extended
+    let left = [VK_LCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU];
+    let up = |key: VIRTUAL_KEY| {
+        let far = if right.contains(&key) {
+            KEYEVENTF_EXTENDEDKEY.0
+        } else {
+            0
+        };
+        let flags = KEYBD_EVENT_FLAGS(KEYEVENTF_KEYUP.0 | far);
+        press(key, place_of(key), flags)
+    };
+    let held = left.into_iter().chain(right).filter(|k| is_down(*k));
+    let mut inputs: Vec<_> = held.map(up).collect();
+    if !inputs.is_empty() {
+        inputs.splice(0..0, no_key()); // or Alt and the Windows key open a menu
+    }
+    inputs
+}
+
+/// Where a key is on the keyboard.
+fn place_of(key: VIRTUAL_KEY) -> u16 {
+    unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) as u16 }
+}
+
 /// Types the text over the current selection. Everything goes to Windows in one call, so nothing the
 /// user presses or clicks can land in the middle. A line break is Shift+Enter, never Enter alone.
 pub fn type_text(text: &str) -> bool {
     let down = KEYBD_EVENT_FLAGS(0);
-    let mut inputs = Vec::with_capacity(text.len() * 2);
+    let mut inputs = let_go(is_down);
     for c in text.chars() {
         if c == '\n' {
             inputs.extend([
@@ -150,18 +177,18 @@ impl Press {
 pub fn press_keys(what: Press) -> bool {
     let (with_ctrl, after) = what.keys();
     let stroke = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| {
-        // Some programs go by the place on the keyboard instead of the key's name.
-        let place = unsafe { MapVirtualKeyW(u32::from(key.0), MAPVK_VK_TO_VSC) } as u16;
         let arrow = if key == VK_RIGHT {
             KEYEVENTF_EXTENDEDKEY.0
         } else {
             0
         };
-        press(key, place, KEYBD_EVENT_FLAGS(flags.0 | arrow))
+        // Some programs go by the place on the keyboard instead of the key's name.
+        press(key, place_of(key), KEYBD_EVENT_FLAGS(flags.0 | arrow))
     };
     let down = KEYBD_EVENT_FLAGS(0);
     let tap = |key: &VIRTUAL_KEY| [stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)];
-    let mut inputs = vec![stroke(VK_CONTROL, down)];
+    let mut inputs = let_go(is_down);
+    inputs.push(stroke(VK_CONTROL, down));
     inputs.extend(with_ctrl.iter().flat_map(tap));
     inputs.push(stroke(VK_CONTROL, KEYEVENTF_KEYUP));
     inputs.extend(after.iter().flat_map(tap));
@@ -178,7 +205,8 @@ pub fn last_input() -> u32 {
     last.dwTime
 }
 
-const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN];
+/// They do nothing alone, so they may be the start of one of our shortcuts.
+pub const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN];
 
 pub fn is_down(key: VIRTUAL_KEY) -> bool {
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
@@ -191,11 +219,12 @@ pub fn holding() -> Vec<VIRTUAL_KEY> {
     MODIFIERS.into_iter().filter(held).collect()
 }
 
+fn no_key() -> [INPUT; 2] {
+    [KEYBD_EVENT_FLAGS(0), KEYEVENTF_KEYUP].map(|flags| press(NO_KEY, 0, flags))
+}
+
 pub fn keep_menu_closed() {
-    send(&[
-        press(NO_KEY, 0, KEYBD_EVENT_FLAGS(0)),
-        press(NO_KEY, 0, KEYEVENTF_KEYUP),
-    ]);
+    send(&no_key());
 }
 
 pub fn is_holding() -> bool {
@@ -223,6 +252,28 @@ mod tests {
         let alt_t = Shortcut::parse("Alt+T").unwrap();
         assert_eq!((alt_t.modifiers, alt_t.key), (MOD_ALT | MOD_NOREPEAT, 0x54));
         assert_eq!(Shortcut::parse("Ctrl+Shift+F8").unwrap().key, 0x77);
+    }
+
+    #[test]
+    fn lets_go_of_what_is_held_before_it_types() {
+        let keys = |held: &[VIRTUAL_KEY]| {
+            let of = |i: INPUT| unsafe { i.Anonymous.ki };
+            let inputs = let_go(|k| held.contains(&k)).into_iter().map(of);
+            inputs
+                .map(|k| (k.wVk, k.dwFlags, k.dwExtraInfo == MINE))
+                .collect::<Vec<_>>()
+        };
+        let up = KEYEVENTF_KEYUP;
+        assert_eq!(keys(&[]), []);
+        assert_eq!(
+            keys(&[VK_LCONTROL, VK_RMENU]),
+            [
+                (NO_KEY, KEYBD_EVENT_FLAGS(0), true),
+                (NO_KEY, up, true),
+                (VK_LCONTROL, up, true),
+                (VK_RMENU, up | KEYEVENTF_EXTENDEDKEY, true),
+            ]
+        );
     }
 
     #[test]
