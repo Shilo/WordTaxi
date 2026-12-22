@@ -14,7 +14,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, heard: (e
 const box = () => document.getElementById('bubble')!;
 const button = (label: string) => [...box().querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label);
 const show = (bubble: object) => events.bubble({ payload: { number: 1, ...bubble } });
-const reading = { kind: 'read', from: 'Spanish', to: 'English', text: 'lol no way', seen: false, canReply: true, reply: null };
+const reading = { kind: 'read', original: 'jaja ni de broma', from: 'Spanish', to: 'English', text: 'lol no way', seen: false, canReply: true, reply: null };
 const commands = () => asked.map(([name]) => name).filter((name) => name !== 'bubble_fit');
 
 beforeEach(async () => {
@@ -25,9 +25,9 @@ beforeEach(async () => {
 });
 
 test('says at once which of the two it is working on', () => {
-  show({ kind: 'working', doing: 'theirs' });
+  show({ kind: 'working', doing: 'theirs', original: null });
   expect(box().textContent).toBe('Translating this message…');
-  show({ kind: 'working', doing: 'mine' });
+  show({ kind: 'working', doing: 'mine', original: null });
   expect(box().textContent).toBe('Translating your text…');
   expect(asked.filter(([name]) => name === 'bubble_fit')).toHaveLength(2);
 });
@@ -45,7 +45,7 @@ test('the language of a message can be corrected, also when it seems to be your 
   for (const [bubble, label] of [
     [reading, 'From Spanish. Change the language'],
     [{ ...reading, from: null }, 'From Unknown. Change the language'],
-    [{ kind: 'same', to: 'English' }, 'This is already in English. Change the language'],
+    [{ kind: 'same', original: 'ok', to: 'English' }, 'This is already in English. Change the language'],
   ] as const) {
     show(bubble);
     button(label)!.click();
@@ -69,6 +69,34 @@ test('a reply is asked for once, and says what it means', () => {
   show({ ...reading, reply: { state: 'failed', code: 'timeout', detail: '' } });
   expect(box().textContent).toContain('lol no way');
   expect(box().textContent).toContain('It took too long.');
+});
+
+test('it shows the message itself, and all of it after a click', () => {
+  const line = () => box().querySelector<HTMLButtonElement>('.original')!;
+  for (const bubble of [reading, { kind: 'same', original: reading.original, to: 'English' }, { kind: 'working', doing: 'theirs', original: reading.original }]) {
+    show(bubble);
+    expect(line().textContent).toBe('jaja ni de broma');
+    expect(line().disabled, 'it fits').toBe(true);
+  }
+  const long = { ...reading, original: 'jaja\nni de broma' };
+  show(long);
+  expect(line().disabled).toBe(false);
+  expect(line().getAttribute('aria-expanded')).toBe('false');
+  line().click();
+  expect(line().getAttribute('aria-expanded')).toBe('true');
+  show({ ...long, reply: { state: 'busy' } });
+  expect(line().getAttribute('aria-expanded'), 'the bubble only changed').toBe('true');
+  line().click();
+  expect(line().getAttribute('aria-expanded')).toBe('false');
+  show(reading);
+  expect(line().getAttribute('aria-expanded'), 'another message').toBe('false');
+});
+
+test('a translated draft says how to undo it, and can be closed', () => {
+  show({ kind: 'written', from: 'English', to: 'Portuguese', original: '', undo: { way: 'twice', keys: 'Ctrl' } });
+  expect(box().textContent).toContain('Double-tapCtrlto undo');
+  button('Close')!.click();
+  expect(commands()).toEqual(['bubble_close']);
 });
 
 test('the model on this PC offers no reply', () => {

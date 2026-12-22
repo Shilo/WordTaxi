@@ -9,9 +9,9 @@ type Reply =
   | { state: 'copied'; text: string; meaning: string }
   | ({ state: 'failed' } & Failure);
 export type Bubble =
-  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo' }
-  | { kind: 'read'; from: string | null; to: string; text: string; seen: boolean; canReply: boolean; reply: Reply | null }
-  | { kind: 'same'; to: string }
+  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: string | null }
+  | { kind: 'read'; original: string; from: string | null; to: string; text: string; seen: boolean; canReply: boolean; reply: Reply | null }
+  | { kind: 'same'; original: string; to: string }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
   | { kind: 'written'; from: string; to: string; original: string; undo: Gesture }
   | { kind: 'offer'; why: string; mine: boolean; text: string }
@@ -31,7 +31,27 @@ function fit() {
 
 function draw(...content: Content[]) {
   box.replaceChildren(h('div', {}, ...content));
+  const line = box.querySelector<HTMLButtonElement>('.original[aria-expanded=false]');
+  if (line) {
+    const words = line.firstElementChild!;
+    line.disabled = words.scrollWidth <= words.clientWidth && !words.textContent!.includes('\n'); // all of it is there
+  }
   fit();
+}
+
+/** The message that they opened. It stays open while its bubble changes. */
+let opened: string | null = null;
+
+/** One line of the message itself, to see whether the right thing was translated. A click shows all of it. */
+function original(text: string) {
+  const line = h('button', { class: 'original', onclick: () => { open(opened !== text); fit(); } }, h('span', {}, text), icon('down'));
+  const open = (all: boolean) => {
+    opened = all ? text : null;
+    line.setAttribute('aria-expanded', String(all));
+    line.title = all ? 'Show one line' : 'Show the whole message';
+  };
+  open(opened === text);
+  return line;
 }
 
 /** The line with the taxi. */
@@ -104,9 +124,9 @@ function replied(reply: Reply): Content[] {
 function show(bubble: Bubble) {
   switch (bubble.kind) {
     case 'working':
-      return draw(status('busy', working[bubble.doing]));
+      return draw(bubble.original && original(bubble.original), status('busy', working[bubble.doing]));
     case 'read':
-      return draw(h('p', { class: 'text' }, bubble.text),
+      return draw(original(bubble.original), h('p', { class: 'text' }, bubble.text),
         status('', 'From', picker(bubble.from ?? 'Unknown', 'From', bubble.to),
           bubble.seen && h('span', { title: 'A letter may be wrong. For the exact text, select it first.' }, 'read off screen'),
           h('span', { class: 'tools' },
@@ -122,7 +142,7 @@ function show(bubble: Bubble) {
             close())),
         ...(bubble.reply ? replied(bubble.reply) : []));
     case 'same':
-      return draw(status('', 'This is already in', picker(bubble.to, 'This is already in'), h('span', { class: 'tools' }, close())));
+      return draw(original(bubble.original), status('', 'This is already in', picker(bubble.to, 'This is already in'), h('span', { class: 'tools' }, close())));
     case 'ask':
       known = bubble.first;
       return draw(
@@ -131,7 +151,9 @@ function show(bubble: Bubble) {
         status('', `${bubble.wholeApp ? `This is for all chats in ${bubble.chat}.` : "You're asked once per chat."} You can change it later.`));
     case 'written':
       return draw(
-        status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
+        h('div', { class: 'line' },
+          status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
+          h('span', { class: 'tools' }, close())),
         bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), h('bdi', {}, bubble.original)));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
@@ -152,10 +174,6 @@ function show(bubble: Bubble) {
   }
 }
 
-// With one shortcut for both, it doesn't undo while the user points at a message.
-void listen<boolean>('undoable', ({ payload }) => {
-  box.querySelector<HTMLElement>('.undo')?.style.setProperty('visibility', payload ? 'visible' : 'hidden');
-});
 void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
   number = payload.number;
   show(payload);

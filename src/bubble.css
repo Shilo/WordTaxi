@@ -8,6 +8,7 @@ html { background: transparent; overflow: hidden }
   top: 10px;
   width: max-content;
   max-width: 424px;
+  &:has(.undo) { max-width: 480px }
   padding: 10px 14px;
   border: 1px solid var(--edge);
   border-radius: 10px;
@@ -19,11 +20,25 @@ html { background: transparent; overflow: hidden }
 .wrote { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .wrote span { color: var(--soft) }
 
+/* The message itself, small, because they mostly want the translation under it */
+.original { display: flex; align-items: center; gap: 4px; min-width: 0; margin: -3px -6px -2px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 13px; line-height: 20px; text-align: start }
+.original span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
+.original:enabled:hover { background: var(--hover) }
+.original:disabled { opacity: 1; cursor: default }
+.original:disabled .icon { display: none }
+.original[aria-expanded=true] { align-items: start }
+.original[aria-expanded=true] span { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.original[aria-expanded=true] .icon { transform: rotate(180deg); margin-top: 2px }
+
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }
 .status img { width: 20px; height: 20px; flex: none }
 .status.says { color: var(--ink); font-size: 15px }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
+/* However long the line gets, the button stays in the corner. */
+.line { display: flex; align-items: start; gap: 8px }
+.line .status { flex: 1 }
+.line .tools { margin-top: 0 }
 .pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
 .pick:hover, .tool:hover, .languages button:hover { background: var(--hover) }
 .tools { display: inline-flex; gap: 2px; margin: -4px -8px -4px auto; padding-left: 4px }

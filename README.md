@@ -10,13 +10,13 @@ Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and op
 
 You press Enter yourself. The app never sends anything.
 
-With a message in the bubble, you can:
+With a message in the bubble, the first line is the message itself, so you can check that the right thing was translated. Click it to see all of it. You can also:
 
 - **Copy** the translation.
 - Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.
 - **Correct the language** if it guessed wrong, by clicking on it.
 
-The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again.
+The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
 
 The first time you reply in a chat, it asks which language to use, and remembers it.
 

@@ -98,8 +98,11 @@ enum Answer {
 enum Bubble {
     Working {
         doing: Doing,
+        /// The message, once it is known.
+        original: Option<String>,
     },
     Read {
+        original: String,
         from: Option<&'static str>,
         to: String,
         text: String,
@@ -109,9 +112,7 @@ enum Bubble {
         reply: Option<Answer>,
     },
     /// The message is already in the user's language.
-    Same {
-        to: String,
-    },
+    Same { original: String, to: String },
     Ask {
         chat: String,
         /// The app doesn't say which chat is open, so the answer is for all of them.
@@ -347,8 +348,6 @@ struct Worker {
     above: bool,
     /// What the page needs for the bubble, before the screen's scale.
     size: (f64, f64),
-    /// Whether the bubble says how to undo.
-    undoable: bool,
     looked: Instant,
     checked: Instant,
 }
@@ -400,7 +399,6 @@ impl Worker {
             anchor: RECT::default(),
             above: false,
             size: (0.0, 0.0),
-            undoable: true,
             looked: Instant::now(),
             checked: Instant::now(),
         })
@@ -521,7 +519,11 @@ impl Worker {
             key: VK_ESCAPE,
             down: true,
         };
-        if input == escape && self.is_reading() {
+        let closes = matches!(
+            self.shown,
+            Some(Shown::Written(_) | Shown::Ask(_) | Shown::Note(_))
+        );
+        if input == escape && (closes || self.is_reading()) {
             self.stop_reading();
         }
         if let Some(asked) = asked {
@@ -588,7 +590,12 @@ impl Worker {
             }
         }
         self.later = None;
-        self.act(asked);
+        // The bubble says that this undoes, wherever the mouse is by now.
+        let undoes = asked.write && matches!(self.shown, Some(Shown::Written(_)));
+        self.act(Asked {
+            read: asked.read && !undoes,
+            ..asked
+        });
     }
 
     /// Whether they are reading a message, or waiting to.
@@ -1033,10 +1040,12 @@ impl Worker {
         };
         let settings = self.app.settings();
         let to = settings.my_language.clone();
+        let original = reading.found.text.clone();
         let bubble = if reading.same {
-            Bubble::Same { to }
+            Bubble::Same { original, to }
         } else {
             Bubble::Read {
+                original,
                 from: reading.from,
                 to,
                 text: reading.text.clone(),
@@ -1327,12 +1336,12 @@ impl Worker {
     // ---- Asking the engine ----
 
     fn ask(&mut self, task: Task, text: String, to: String, direction: Direction) {
-        let doing = match task {
-            Task::Write(_) => Doing::Mine,
-            _ => Doing::Theirs,
+        let (doing, original) = match task {
+            Task::Write(_) => (Doing::Mine, None),
+            _ => (Doing::Theirs, Some(text.clone())),
         };
         let job = self.wait_for(task);
-        self.show_working(doing);
+        self.show(Shown::Working, Bubble::Working { doing, original });
         let (app, desktop) = (self.app.clone(), self.desktop.clone());
         tauri::async_runtime::spawn(async move {
             let result = translate::translate(&app, &text, &to, direction).await;
@@ -1372,6 +1381,7 @@ impl Worker {
         let fix = failure.fixed_in_settings();
         let end = (!fix).then(|| Instant::now() + Duration::from_secs(5));
         let detail = failure.detail;
+        self.settle(); // a click from before it was there isn't about it
         self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
     }
 
@@ -1382,13 +1392,13 @@ impl Worker {
 
     /// Right away, so that they see that their shortcut worked, and what it does.
     fn show_working(&mut self, doing: Doing) {
-        self.show(Shown::Working, Bubble::Working { doing });
+        let original = None;
+        self.show(Shown::Working, Bubble::Working { doing, original });
     }
 
     /// The page draws it, then answers with `Fit`, and only then it appears.
     fn draw(&mut self, bubble: Bubble) {
         self.number += 1;
-        self.undoable = true;
         let _ = self.handle.emit_to(
             "bubble",
             "bubble",
@@ -1475,10 +1485,14 @@ impl Worker {
             Some(Shown::Working) => self.is_reading() && self.hands.went_on(),
             // Sent, edited or another chat: there is nothing left to put back.
             Some(Shown::Written(write) | Shown::Ask(write)) => {
-                !self.uia.same_text(&write.draft)
+                self.hands.went_on()
+                    || !self.uia.same_text(&write.draft)
                     || (write.draft.is_hidden() && self.hands.touched())
             }
-            Some(Shown::Note(end)) => end.is_some_and(|e| Instant::now() > e),
+            Some(Shown::Note(end)) => {
+                self.hands.went_on() || end.is_some_and(|e| Instant::now() > e)
+            }
+            // This has text that is nowhere else, so only they can close it.
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             None => false,
         };
@@ -1490,22 +1504,6 @@ impl Worker {
             self.hide();
         } else if visible && self.shown_draft().is_some_and(moved) {
             self.place();
-        }
-        if matches!(self.shown, Some(Shown::Written(_))) {
-            self.tell_undoable();
-        }
-    }
-
-    /// With one shortcut for both, it is about a message once the mouse has moved to one. The bubble
-    /// must not promise to undo then.
-    fn tell_undoable(&mut self) {
-        let settings = self.app.settings();
-        let now = settings.read != settings.write
-            || self.hands.typed()
-            || inside(self.bubble(), pointer(), 0);
-        if self.undoable != now {
-            self.undoable = now;
-            let _ = self.handle.emit_to("bubble", "undoable", now);
         }
     }
 
