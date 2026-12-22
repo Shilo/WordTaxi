@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { h, keys } from './dom';
-import { failureText, fixedInSettings, offers } from './text';
+import taxi from '../src-tauri/icons/icon-small.svg';
+import { h, icon, keys } from './dom';
+import { failureText, isHint, offerText } from './text';
 
 export type Bubble =
   | { kind: 'working' }
@@ -9,8 +10,9 @@ export type Bubble =
   | { kind: 'same'; to: string }
   | { kind: 'ask'; chat: string; first: string[] }
   | { kind: 'written'; from: string; to: string; original: string; shortcut: string }
-  | { kind: 'offer'; why: string; to: string; text: string }
-  | { kind: 'note'; code: string; detail: string };
+  | { kind: 'offer'; why: string; mine: boolean; text: string }
+  | { kind: 'note'; code: string; detail: string; fix: boolean };
+type Content = Parameters<typeof h>[2];
 
 const box = document.getElementById('bubble')!;
 let number = 0;
@@ -23,30 +25,34 @@ function fit() {
   void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE });
 }
 
-function draw(...content: Parameters<typeof h>[2][]) {
+function draw(...content: Content[]) {
   box.replaceChildren(h('div', {}, ...content));
   fit();
 }
 
-const line = (...content: Parameters<typeof h>[2][]) => h('div', { class: 'line' }, ...content);
-const close = () =>
-  h('button', { class: 'close', 'aria-label': 'Close', onclick: () => invoke('bubble_close') }, '×');
+/** The line with the taxi. */
+const status = (look: string, ...content: Content[]) =>
+  h('div', { class: `status ${look}` }, h('img', { src: taxi, alt: '' }), ...content);
+const title = (mark: Content, text: string, closes = true) =>
+  h('div', { class: 'title' }, mark, h('b', {}, text),
+    closes && h('button', { class: 'close', 'aria-label': 'Close', onclick: () => invoke('bubble_close') }, icon('close')));
+const action = (text: string, command: string) =>
+  h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command) }, text));
 
 function languages(all: string[], few: number) {
   const list = h('div', { class: 'languages' });
   const fill = (shown: string[]) =>
-    list.replaceChildren(
-      ...shown.map((l) => h('button', { onclick: () => invoke('bubble_pick', { language: l }) }, l)),
-    );
-  fill(all.slice(0, few));
-  if (all.length > few) {
-    const more = () => {
-      fill([...all.slice(0, few), ...all.slice(few).sort()]);
-      list.classList.add('all');
-      fit();
-    };
-    list.append(h('button', { class: 'more', onclick: more }, 'More…'));
+    list.replaceChildren(...shown.map((l) => h('button', { onclick: () => invoke('bubble_pick', { language: l }) }, l)));
+  const showAll = () => {
+    fill([...all].sort());
+    list.classList.add('all');
+  };
+  if (all.length <= few) {
+    showAll();
+    return list;
   }
+  fill(all.slice(0, few));
+  list.append(h('button', { class: 'more', onclick: () => { showAll(); fit(); } }, 'More', icon('down')));
   return list;
 }
 
@@ -55,55 +61,49 @@ let known: string[] = [];
 function show(bubble: Bubble) {
   switch (bubble.kind) {
     case 'working':
-      return draw(line('Translating…'));
+      return draw(status('busy', 'Translating…'));
     case 'read':
-      return draw(
-        line(bubble.from ? `${bubble.from} to ${bubble.to}` : `Into ${bubble.to}`),
-        h('p', {}, bubble.text),
-      );
+      return draw(h('p', { class: 'text' }, bubble.text),
+        status('', bubble.from ? `From ${bubble.from}` : `Into ${bubble.to}`));
     case 'same':
-      return draw(line(`Already in ${bubble.to}`));
+      return draw(status('', `This is already in ${bubble.to}`));
     case 'ask':
       known = bubble.first;
       return draw(
-        line(h('b', {}, `Which language for ${bubble.chat}?`), close()),
-        line("You're asked once per chat."),
+        title(false, `Which language for ${bubble.chat}?`),
         languages(bubble.first, 5),
-      );
+        status('', "You're asked once per chat. You can change it later."));
     case 'written': {
-      const others = () => [...known, bubble.to].filter((l, i, all) => l !== bubble.from && all.indexOf(l) === i);
-      const change = h(
-        'button',
-        {
-          class: 'change',
-          'aria-label': `Written in ${bubble.to}. Change the language`,
-          onclick: async () => {
-            if (known.length < 10) known = await invoke<string[]>('languages');
-            box.firstElementChild!.append(languages(others().filter((l) => l !== bubble.to), 999));
-            box.querySelector('.languages')!.classList.add('all');
-            change.disabled = true;
-            fit();
-          },
+      const pick = h('button', {
+        class: 'pick',
+        'aria-label': `Now in ${bubble.to}. Change the language`,
+        onclick: async () => {
+          pick.disabled = true;
+          if (known.length < 10) known = await invoke<string[]>('languages');
+          box.firstElementChild!.append(languages(known.filter((l) => l !== bubble.from && l !== bubble.to), 999));
+          fit();
         },
-        bubble.to,
-      );
+      }, bubble.to, icon('down'));
       return draw(
-        line(h('span', {}, `${bubble.from} to `, change), h('span', { class: 'end' }, keys(bubble.shortcut), ' puts your text back')),
-        bubble.original && h('p', { class: 'original' }, bubble.original),
-      );
+        status('', 'Now in', pick, h('span', { class: 'undo' }, keys(bubble.shortcut), 'to undo')),
+        bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), bubble.original));
     }
-    case 'offer':
+    case 'offer': {
+      const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(
-        line(h('span', {}, offers[bubble.why]), close()),
-        h('p', {}, bubble.text),
-        h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => invoke('bubble_copy') }, 'Copy')),
-      );
-    case 'note':
+        title(icon('alert'), what),
+        h('p', { class: 'under' }, why),
+        h('p', { class: 'text copy' }, bubble.text),
+        action(bubble.mine ? 'Copy your text' : 'Copy translation', 'bubble_copy'));
+    }
+    case 'note': {
+      const [what, todo] = failureText(bubble);
+      if (isHint(bubble.code)) return draw(status('says', [what, todo].join(' ').trim()));
       return draw(
-        line(h('span', {}, failureText(bubble))),
-        fixedInSettings(bubble.code) &&
-          h('div', { class: 'actions' }, h('button', { class: 'main', onclick: () => invoke('show_settings') }, 'Open settings')),
-      );
+        title(icon('alert'), what, bubble.fix),
+        todo && h('p', { class: 'under' }, todo),
+        bubble.fix && action('Open settings', 'show_settings'));
+    }
   }
 }
 

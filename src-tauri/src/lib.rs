@@ -14,7 +14,7 @@ pub use window::run;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, RwLock},
+    sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
 use store::{Files, Secrets, Settings};
@@ -29,6 +29,8 @@ pub struct App {
     settings: RwLock<Arc<Settings>>,
     secrets: RwLock<Arc<Secrets>>,
     refreshing: tokio::sync::Mutex<()>,
+    /// Why the translator in use can't translate, as far as is known.
+    problem: Mutex<Option<Failure>>,
 }
 
 impl App {
@@ -49,6 +51,7 @@ impl App {
             files,
             local: Local::new(folder.join("local")).map_err(std::io::Error::other)?,
             refreshing: tokio::sync::Mutex::new(()),
+            problem: Mutex::default(),
         })
     }
 
@@ -64,6 +67,17 @@ impl App {
             .read()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
+    }
+
+    pub fn problem(&self) -> Option<Failure> {
+        self.problem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn set_problem(&self, problem: Option<Failure>) {
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
     }
 
     /// Saves first, so what the app uses is always what is on disk.

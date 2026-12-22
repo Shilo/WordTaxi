@@ -78,12 +78,15 @@ enum Bubble {
     /// The translation (or the user's own text) with a Copy button, when typing it wasn't safe.
     Offer {
         why: &'static str,
-        to: String,
+        /// It is the user's own text.
+        mine: bool,
         text: String,
     },
     Note {
         code: &'static str,
         detail: String,
+        /// The settings window can fix it.
+        fix: bool,
     },
 }
 
@@ -175,7 +178,8 @@ enum Shown {
         text: String,
     },
     Working,
-    Note(Instant),
+    /// Until when. One with a button has no end.
+    Note(Option<Instant>),
 }
 
 struct Worker {
@@ -290,6 +294,8 @@ impl Worker {
                 let Some(waiting) = self.waiting.take() else {
                     return;
                 };
+                // It may show whether the translator works.
+                let _ = self.handle.emit_to("settings", "changed", ());
                 match (waiting.task, result) {
                     (Task::Read { found, chat }, Ok(t)) => self.show_reading(found, &chat, t),
                     (Task::Write(write), Ok(t)) => self.write(write, &t.text),
@@ -501,7 +507,7 @@ impl Worker {
             match self.put(&now, &undo.original) {
                 Ok(()) => self.undo = None,
                 // Still there for another try, as long as the text in the box stays the same.
-                Err(why) => self.offer(why, now, undo.to, undo.original),
+                Err(why) => self.offer(why, now, true, undo.original),
             }
             return;
         }
@@ -585,12 +591,9 @@ impl Worker {
         };
         if let Err(why) = result {
             // After a half-finished write, the user's own words are what must not get lost.
-            let text = if why == Blocked::Unsure {
-                write.original
-            } else {
-                new
-            };
-            return self.offer(why, write.draft, write.to, text);
+            let mine = why == Blocked::Unsure;
+            let text = if mine { write.original } else { new };
+            return self.offer(why, write.draft, mine, text);
         }
         let settings = self.app.settings();
         let bubble = Bubble::Written {
@@ -631,7 +634,7 @@ impl Worker {
             .replace(draft, new, || self.uia.has_focus(draft), keys::type_text)
     }
 
-    fn offer(&mut self, why: Blocked, draft: Draft, to: String, text: String) {
+    fn offer(&mut self, why: Blocked, draft: Draft, mine: bool, text: String) {
         let why = match why {
             Blocked::Changed => "changed",
             Blocked::Rich => "rich",
@@ -643,7 +646,7 @@ impl Worker {
             draft,
             text: text.clone(),
         };
-        self.show(shown, Bubble::Offer { why, to, text });
+        self.show(shown, Bubble::Offer { why, mine, text });
     }
 
     // ---- Asking the engine ----
@@ -670,7 +673,11 @@ impl Worker {
     }
 
     fn note(&mut self, code: &'static str, detail: String) {
-        self.show(Shown::Note(Instant::now()), Bubble::Note { code, detail });
+        let failure = Failure::with(code, detail);
+        let fix = failure.fixed_in_settings();
+        let end = (!fix).then(|| Instant::now() + Duration::from_secs(5));
+        let detail = failure.detail;
+        self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
     }
 
     /// The page draws it, then answers with `Fit`, and only then it appears.
@@ -757,7 +764,7 @@ impl Worker {
             Some(Shown::Read(found)) => self.pointer_left(found.rect) || self.uia.moved(found),
             // Sent, edited or another chat: there is nothing left to put back.
             Some(Shown::Written(write) | Shown::Ask(write)) => !self.uia.same_text(&write.draft),
-            Some(Shown::Note(since)) => since.elapsed() > Duration::from_secs(5),
+            Some(Shown::Note(end)) => end.is_some_and(|e| Instant::now() > e),
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             Some(Shown::Working) | None => false,
         };

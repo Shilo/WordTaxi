@@ -322,13 +322,48 @@ async fn says_why_the_plan_cannot_be_used() {
         })
     })
     .await;
+    free.app
+        .update_settings(|s| s.engine = Some(Engine::Deepseek))
+        .unwrap();
     free.sign_in(|_| {}).await.0.unwrap();
     assert!(chatgpt::models(&free.app).await.is_ok());
     let reason = "403: subscription_sharing_user_not_eligible: No plan.";
     assert_eq!(
-        chatgpt::check(&free.app).await,
+        translate::switch_to(&free.app, Engine::Chatgpt, None).await,
         Err(Failure::with("plan", reason))
     );
+    assert_eq!(
+        free.app.settings().engine,
+        Some(Engine::Deepseek),
+        "what worked before is still in use"
+    );
+}
+
+#[tokio::test]
+async fn a_translator_that_works_takes_over_and_a_later_problem_is_remembered() {
+    let s = stand("switch", |path, body| {
+        (path == "/v1/responses" && body.contains("too much")).then(|| {
+            (429, json!({ "error": { "code": "subscription_sharing_usage_limit_exceeded", "message": "limit" } }))
+        })
+    })
+    .await;
+    s.sign_in(|_| {}).await.0.unwrap();
+    assert_eq!(s.app.settings().engine, None);
+    translate::switch_to(&s.app, Engine::Chatgpt, None)
+        .await
+        .unwrap();
+    assert_eq!(s.app.settings().engine, Some(Engine::Chatgpt));
+
+    let ask = |text| translate::translate(&s.app, text, "English", Direction::Theirs);
+    assert_eq!(ask("too much").await.unwrap_err().code, "planlimit");
+    assert_eq!(s.app.problem().unwrap().code, "planlimit");
+    ask("hola").await.unwrap();
+    assert_eq!(s.app.problem(), None);
+
+    translate::stop_using(&s.app, Engine::Deepseek).unwrap();
+    assert_eq!(s.app.settings().engine, Some(Engine::Chatgpt));
+    translate::stop_using(&s.app, Engine::Chatgpt).unwrap();
+    assert_eq!(s.app.settings().engine, None);
 }
 
 #[tokio::test]

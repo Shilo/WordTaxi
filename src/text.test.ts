@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { failureText, offers } from './text';
+import { failureText, offers, offerText, plainText } from './text';
 
 const folder = 'src-tauri/src';
 const rust = readdirSync(folder, { recursive: true, encoding: 'utf8' })
@@ -14,13 +14,24 @@ test('every failure the app can report has its own words', () => {
   expect(codes.length).toBeGreaterThan(20);
   // "other" shows the detail, and "stopped" is the user's own choice, so nothing is shown.
   const missing = [...new Set([...codes, ...mapped])].filter(
-    (code) => !['other', 'stopped'].includes(code) && failureText({ code, detail: '' }) === 'Something went wrong.',
+    (code) => !['other', 'stopped'].includes(code) && plainText(code)[0] === 'Something went wrong.',
   );
   expect(missing).toEqual([]);
 });
 
 test('details are shown only where they help', () => {
-  expect(failureText({ code: 'other', detail: 'HTTP 418' })).toBe('Something went wrong. (HTTP 418)');
-  expect(failureText({ code: 'offline', detail: 'dns error' })).not.toContain('dns');
-  expect(failureText({ code: 'blocked', detail: '403: region' })).toContain('(403: region)');
+  const words = (code: string, detail: string) => failureText({ code, detail }).join(' ');
+  expect(words('other', 'HTTP 418')).toBe('Something went wrong. (HTTP 418)');
+  expect(words('offline', 'dns error')).not.toContain('dns');
+  expect(words('blocked', '403: region')).toContain('(403: region)');
+});
+
+test('the first sentence says what happened', () => {
+  expect(plainText('offline')).toEqual(["Couldn't reach the service.", 'Check your connection.']);
+  expect(plainText('nodraft')).toEqual(['Type your message first.', '']);
+});
+
+test('never says the text is unchanged when that is not sure', () => {
+  expect(offerText('rich', false)[0]).toBe("Your text wasn't changed.");
+  expect(offerText('unsure', true)[0]).toBe('Check the text box before you send.');
 });

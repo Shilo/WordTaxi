@@ -204,6 +204,17 @@ fn authorize_url(
     url.into()
 }
 
+/// What the browser shows once it has come back.
+const GO_BACK: &str = concat!(
+    "<!doctype html><html lang=en><title>WordTaxi</title><style>",
+    ":root{color-scheme:light dark;background:light-dark(#f4f3f0,#171611);",
+    "color:light-dark(#1f1b12,#f4f2ec);font:17px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui}",
+    "body{display:grid;place-content:center;justify-items:center;min-height:90vh;margin:0}",
+    "svg{width:112px}h1{font-size:24px;margin:16px 0 0}p{margin:4px 0}</style>",
+    include_str!("../../icons/icon.svg"),
+    "<h1>Go back to WordTaxi</h1><p>You can close this tab.</p></html>"
+);
+
 /// Waits for the browser to come back, and returns the query of the address it asked for.
 async fn callback(listener: &TcpListener) -> std::io::Result<HashMap<String, String>> {
     loop {
@@ -214,10 +225,7 @@ async fn callback(listener: &TcpListener) -> std::io::Result<HashMap<String, Str
         let url = Url::parse(&format!("http://127.0.0.1{path}")).ok();
         let found = url.filter(|u| u.path() == "/auth/callback");
         let (status, page) = match &found {
-            Some(_) => (
-                "200 OK",
-                "<p>Go back to WordTaxi. You can close this tab.</p>",
-            ),
+            Some(_) => ("200 OK", GO_BACK),
             None => ("404 Not Found", ""),
         };
         let reply = format!(
