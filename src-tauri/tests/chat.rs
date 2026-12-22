@@ -261,6 +261,7 @@ fn reads_what_the_text_looks_like() {
         ("claro que ", "claro que **sí**"),
         ("Aviso", notice),
         (" cuesta 9.50", notice),
+        ("vale", "> ¿comemos?\n\nvale\n\na las dos"),
         ("solo", "◦ solo\n◦ esto\n  más"),
     ] {
         let text = until(part, || b.find(UIA_NamePropertyId, part));
@@ -344,9 +345,32 @@ fn reads_what_is_selected() {
     }
     let found = until("both", || selected(second));
     let text = found.text.plain();
-    assert!(text.starts_with("estuvo brutal\n"), "{text}");
-    assert!(text.ends_with("mañana"), "{text}");
+    assert_eq!(text, "estuvo brutal\noye @Yuki ¿la repetimos mañana");
     assert_eq!(selected(first).unwrap().text, found.text);
+
+    // Over messages of others: without their names and times, and what they answer.
+    unsafe {
+        let last = b.find(UIA_AutomationIdPropertyId, "chat-messages-1-3");
+        let end = pattern.RangeFromChild(&last.unwrap()).unwrap();
+        both.MoveEndpointByRange(
+            TextPatternRangeEndpoint_End,
+            &end,
+            TextPatternRangeEndpoint_End,
+        )
+        .unwrap();
+        both.Select().unwrap();
+    }
+    println!("selected {:?}", unsafe { both.GetText(-1) });
+    let start = Instant::now();
+    let found = until("all four", || {
+        selected(second).filter(|f| f.text.plain().ends_with("やばいw"))
+    });
+    println!("read in {} ms", start.elapsed().as_millis());
+    assert_eq!(
+        found.text.markdown(),
+        "estuvo brutal\noye @Yuki ¿la *repetimos* **mañana**?\n\
+         trae a https://example.com/x:wave:\n> una cita\n◦ uno\n◦ dos\n草 それはやばいw"
+    );
 
     // What they typed themselves is no message, even if it is selected.
     b.write("Mateo", "hello there");

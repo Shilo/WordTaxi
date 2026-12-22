@@ -98,6 +98,7 @@ const web = (
       </div>
       <span>10:06</span>
     </li>
+    <li><div><blockquote>¿comemos?</blockquote><div>vale</div><div>a las dos</div></div></li>
     <li><ul><li>solo</li><li>esto<br />más</li></ul></li>
   </ul>
 );

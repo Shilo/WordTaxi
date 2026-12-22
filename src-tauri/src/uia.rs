@@ -617,9 +617,23 @@ impl Uia {
             let now = range.Clone()?;
             now.MoveEndpointByRange(end, range, start)?;
             while now.MoveEndpointByUnit(end, TextUnit_Format, 1)? > 0 {
-                let is_last = now.CompareEndpoints(end, range, end)? >= 0;
+                let mut is_last = now.CompareEndpoints(end, range, end)? >= 0;
                 if is_last {
                     now.MoveEndpointByRange(end, range, end)?;
+                }
+                // A quote and the text below it can come as one piece.
+                let mixed =
+                    |id: &UIA_TEXTATTRIBUTE_ID| matches!(self.ask(&now, *id), Answer::Mixed);
+                if asked.iter().any(mixed) {
+                    let first = now.Clone()?;
+                    first.MoveEndpointByRange(end, &now, start)?;
+                    first.MoveEndpointByUnit(end, TextUnit_Paragraph, 1)?;
+                    if first.CompareEndpoints(end, &now, end)? < 0
+                        && first.CompareEndpoints(end, &now, start)? > 0
+                    {
+                        now.MoveEndpointByRange(end, &first, end)?;
+                        is_last = false;
+                    }
                 }
                 let mut style = same.clone();
                 for id in asked {
@@ -671,6 +685,71 @@ impl Uia {
         whole.text.part(letters(&before).count(), text)
     }
 
+    /// What is selected of some Discord messages, without the names and times between them.
+    fn messages_in(&self, selected: &IUIAutomationTextRange) -> Option<Marked> {
+        let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
+        let mut all = Marked::default();
+        let mut now = unsafe {
+            let first = selected.Clone().ok()?;
+            first.MoveEndpointByRange(end, selected, start).ok()?;
+            first.MoveEndpointByUnit(end, TextUnit_Character, 1).ok()?;
+            let leaf = first.GetEnclosingElement().ok()?;
+            Some(self.discord_message(&leaf)?.0)
+        };
+        while let Some(element) = now {
+            let id = unsafe { element.CurrentAutomationId() }.unwrap_or_default();
+            // There are other things between the messages, such as a line for a new day.
+            if let Some(id) = message::discord_message(&id.to_string()) {
+                let range = self.range_of(&element)?;
+                if unsafe { range.CompareEndpoints(start, selected, end) }.ok()? >= 0 {
+                    break;
+                }
+                let content = self.snapshot(&element).and_then(|e| content_of(e, id));
+                let said = content.and_then(|c| self.selected_of(&c, selected));
+                all.lines.extend(said.into_iter().flat_map(|s| s.lines));
+            }
+            if letters(&all.plain()).count() > LONGEST {
+                break; // too long anyway
+            }
+            now = unsafe { self.walker.GetNextSiblingElement(&element) }.ok();
+        }
+        all.tidy()
+    }
+
+    /// The part of this message's text that is selected.
+    fn selected_of(
+        &self,
+        content: &IUIAutomationElement,
+        selected: &IUIAutomationTextRange,
+    ) -> Option<Marked> {
+        let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
+        let found = self
+            .found(std::slice::from_ref(content), content.clone(), true)
+            .ok()?;
+        let whole = found.whole.as_ref()?;
+        let part = unsafe { whole.range.as_ref()?.Clone() }.ok()?;
+        let (from, to) = unsafe {
+            (
+                part.CompareEndpoints(start, selected, start).ok()?,
+                part.CompareEndpoints(end, selected, end).ok()?,
+            )
+        };
+        if from >= 0 && to <= 0 {
+            return Some(found.text);
+        }
+        let text = unsafe {
+            if from < 0 {
+                part.MoveEndpointByRange(start, selected, start).ok()?;
+            }
+            if to > 0 {
+                part.MoveEndpointByRange(end, selected, end).ok()?;
+            }
+            part.GetText(-1).ok()?.to_string()
+        };
+        let marked = self.part(whole, &part, &text);
+        marked.or_else(|| message::plain(&text))
+    }
+
     /// What the user has selected at this spot. Not if they point at a `message` that it isn't in,
     /// because then they mean that one, and not in a text box, because that is their own. Without a
     /// message it has to be right there: a selection elsewhere may be old and private.
@@ -695,8 +774,10 @@ impl Uia {
                 }
                 let whole = message.and_then(|m| m.whole.as_ref());
                 let part = whole.and_then(|w| self.part(w, &range, &text));
+                let messages = || self.messages_in(&range);
+                let marked = part.or_else(messages).or_else(|| message::plain(&text));
                 return Some(Found {
-                    text: part.or_else(|| message::plain(&text))?,
+                    text: marked?,
                     rect: rest.iter().fold(*first, |all, r| joined(all, *r)),
                     source: Source::Selection,
                     in_discord: message.is_some_and(|m| m.in_discord),

@@ -1072,7 +1072,7 @@ impl Worker {
             let limit = Duration::from_millis(150);
             selected = clipboard
                 .copied(window, limit, || press_in(window, Press::CopySelected))
-                .map(|raw| draft::visible(&raw))
+                .map(|raw| message::without_senders(&draft::visible(&raw)))
                 .filter(|text| !text.trim().is_empty());
         }
         let here = RECT {

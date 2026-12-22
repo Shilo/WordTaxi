@@ -90,6 +90,31 @@ pub fn plain(raw: &str) -> Option<Marked> {
     Marked::from(raw.as_str()).tidy()
 }
 
+/// Copied messages without the line above each that says who wrote it and when, such as
+/// "12/22/2026 2:31:05 PM - Mateo:" or "Mateo, [22.12.2026 14:31]". What counts is how that line
+/// looks, not which app wrote it. Copied messages start with one, so other text stays as it is.
+pub fn without_senders(text: &str) -> String {
+    if !text.lines().next().is_some_and(is_sender) {
+        return text.into();
+    }
+    let said: Vec<&str> = text.lines().filter(|l| !is_sender(l)).collect();
+    said.join("\n")
+}
+
+fn is_sender(line: &str) -> bool {
+    let line = line.trim();
+    let after = line.strip_suffix(':').and_then(|l| l.split_once(" - "));
+    let before = line.strip_suffix(']').and_then(|l| l.rsplit_once(", ["));
+    let parts = after.or(before.map(|(who, when)| (when, who)));
+    parts.is_some_and(|(when, who)| !who.trim().is_empty() && is_moment(when))
+}
+
+/// A date with a time: at least five numbers, and no words but such as "Tue Dec" or "p.m.".
+fn is_moment(text: &str) -> bool {
+    let count = |is: fn(char) -> bool| text.split(|c| !is(c)).filter(|p| !p.is_empty()).count();
+    (5..=7).contains(&count(char::is_numeric)) && count(char::is_alphabetic) <= 2
+}
+
 impl Node {
     /// The parts that show or say something.
     pub fn parts(&self) -> impl Iterator<Item = &Node> {
@@ -736,6 +761,40 @@ mod tests {
             discord(vec![hidden, words(" ", 56, 0), shown]),
             "Spoiler secreto"
         );
+    }
+
+    #[test]
+    fn copied_messages_lose_their_names_and_times() {
+        // The time is written the way that the computer's language does it.
+        for when in [
+            "12/22/2026 2:31:05 PM",
+            "22.12.2026 14:31:05",
+            "2026-12-22 14:31:05",
+            "Tue Dec 22 14:31:05 2026",
+            "2026/12/22 14:31:05",
+            "mar. 22 déc. 2026 14:31:05",
+            "22.12.2026 14.31.05",
+        ] {
+            let copied =
+                format!("{when} - Mateo:\nhola\n\n- uno\n{when} - Yuki - 雪:\nqué tal: 10:30\n");
+            assert_eq!(
+                without_senders(&copied),
+                "hola\n\n- uno\nqué tal: 10:30",
+                "{when}"
+            );
+        }
+        let copied = "Mateo R., [22.12.2026 14:31]\nhola\n\nYuki, [22.12.2026 14:32]\nqué tal";
+        assert_eq!(without_senders(copied), "hola\n\nqué tal");
+        // What people write themselves.
+        for text in [
+            "14:30 - Final:\nsala 2",
+            "nos vemos 22/12/2026 14:30",
+            "el 22/12/2026 a las 14:30 - trae:\nvino",
+            "22/12/2026 14:30 - Final: sala 2\n22/12/2026 18:00 - Cena: casa",
+            "hola\n12/22/2026 2:31:05 PM - Mateo:\nhola",
+        ] {
+            assert_eq!(without_senders(text), text);
+        }
     }
 
     #[test]

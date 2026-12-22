@@ -31,7 +31,7 @@ On the first start you pick your language and what translates for you. After tha
 
 You press Enter yourself. The app never sends anything.
 
-To have only a part of a message translated, or several at once, select the text first. Then point at it and double-tap Ctrl.
+To have only a part of a message translated, or several at once, select the text first. Then point at it and double-tap Ctrl. If you select several messages in Discord or Gajim, the names and times between them are left out.
 
 The first line in the bubble is what was translated, so you can check that it was the right thing. For someone else's text it also says where it comes from: the whole **message**, what you **selected**, or a picture of what is **on screen**. Click it to see all of it and to copy it.
 
