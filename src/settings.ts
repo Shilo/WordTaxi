@@ -492,7 +492,7 @@ function home() {
     problem && trouble(problem),
     h('section', { class: problem || !works.length ? 'shortcuts off' : 'shortcuts', 'aria-label': 'Shortcuts' },
       shortcut('readShortcut', 'Read a message', 'Point at it, then press.'),
-      shortcut('writeShortcut', 'Translate what you typed', `Press again to get your text back. You press Enter to send.`)),
+      shortcut('writeShortcut', 'Translate what you typed', 'Press again to undo. You press Enter to send.')),
     h('div', { class: 'rows' },
       row('Your language', languagePicker(), ...news('language')),
       row('Translator',
