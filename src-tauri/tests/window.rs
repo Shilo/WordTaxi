@@ -170,9 +170,24 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
         let _ = unsafe { startup.Toggle() };
         let command = until("the entry", || startup_entry(&folder));
         assert!(command.starts_with('"') && command.ends_with("wordtaxi.exe\" --startup"));
-        until("the saved choice", || {
-            files.settings().unwrap().startup.then_some(())
-        });
+        let build = files.settings().unwrap().startup_build;
+        assert!(build.is_some());
+
+        // Turning it off must not work halfway, or it would be on again after the next update.
+        let file = folder.join("settings.json");
+        let read_only = |yes| {
+            let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+            permissions.set_readonly(yes);
+            std::fs::set_permissions(&file, permissions).unwrap();
+        };
+        read_only(true);
+        let startup: IUIAutomationTogglePattern =
+            page.usable("Start with Windows", UIA_TogglePatternId);
+        let _ = unsafe { startup.Toggle() };
+        page.named("Couldn't save.");
+        read_only(false);
+        assert_eq!(startup_entry(&folder).as_ref(), Some(&command));
+        assert_eq!(files.settings().unwrap().startup_build, build);
         page.press("Add a key");
         page.named("DeepSeek API key");
         assert_eq!(files.settings().unwrap().engine, Some(Engine::Deepseek));
@@ -180,13 +195,13 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
 
     end(app, &folder);
 
-    // An installer took the entry away. The app puts it back at the next start, which is a quiet one,
-    // even though there is something to say.
+    // The installer of another version took the entry away. The app puts it back at the next start,
+    // which is a quiet one, even though there is something to say.
     let command = startup_entry(&folder).unwrap();
     forget_startup(&folder);
     files
         .save_settings(&Settings {
-            startup: true,
+            startup_build: Some(1),
             ..settings
         })
         .unwrap();
@@ -198,6 +213,7 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
     std::thread::sleep(std::time::Duration::from_secs(2));
     let settings = app.windows().into_iter().any(|w| title(w) == "WordTaxi");
     assert!(!settings, "it opened the settings");
+    assert_ne!(files.settings().unwrap().startup_build, Some(1));
     end(app, &folder);
     forget_startup(&folder);
 }

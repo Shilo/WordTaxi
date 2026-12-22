@@ -104,7 +104,7 @@ The last line needs Edge and `npx tauri build --no-bundle`. It uses a hidden des
 Two more, for apps that hide their text:
 
 - `cargo test --test screen -- --ignored` reads messages from two pictures. Needs text recognition for English and Japanese.
-- `cargo test --test gtk -- --ignored` swaps a draft in the kind of text box Gajim has. Needs `GTK_PYTHON`, a Python with GTK 4 and GtkSourceView. It borrows your clipboard, so it waits until nobody uses the computer.
+- `cargo test --test gtk -- --ignored` swaps a draft in the kind of text box Gajim has. Needs `GTK_PYTHON`, a Python with GTK 4 and GtkSourceView.
 
 ## Credits
 

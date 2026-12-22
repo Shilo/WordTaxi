@@ -772,8 +772,10 @@ void listen('changed', refresh);
 // It can also be turned off in the Task Manager. Only the box changes, because drawing everything
 // again would swallow the click that brought them back to this window.
 addEventListener('focus', async () => {
-  const on = await invoke<boolean>('starts_with_windows');
   if (busy) return;
+  const before = round;
+  const on = await invoke<boolean>('starts_with_windows');
+  if (before !== round) return; // they have changed something meanwhile
   view.startup = on;
   const box = document.getElementById('startup') as HTMLInputElement | null;
   if (box) box.checked = on;

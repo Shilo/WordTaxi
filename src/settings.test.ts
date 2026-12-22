@@ -389,8 +389,21 @@ test('it starts with Windows only if you say so, and shows what Windows does', a
   expect(at('startup'), 'nothing else is drawn again').toBe(box);
   expect(box.checked).toBe(false);
 
-  commands.start_with_windows = async () => { throw { code: 'startup', detail: 'Access is denied.' }; };
+  // The click that brings them back to the window is on the box itself, and the older answer comes last.
+  const answers: ReturnType<typeof later<boolean>>[] = [];
+  commands.starts_with_windows = () => { answers.push(later<boolean>()); return answers.at(-1)!.promise; };
+  dispatchEvent(new Event('focus'));
   box.click();
+  await settle(20);
+  answers.at(-1)!.done(false); // the others are for the pages of earlier tests
+  await settle();
+  expect(at('startup').checked).toBe(true);
+  at('startup').click();
+  await settle(20);
+  expect(at('startup').checked).toBe(false);
+
+  commands.start_with_windows = async () => { throw { code: 'startup', detail: 'Access is denied.' }; };
+  at('startup').click();
   await settle(20);
   expect(at('startup').checked).toBe(false);
   expect(text()).toContain("Windows didn't allow this.");

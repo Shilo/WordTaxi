@@ -137,7 +137,7 @@ async fn save(
         *s = Settings {
             chats: std::mem::take(&mut s.chats),
             engine: s.engine,
-            startup: s.startup,
+            startup_build: s.startup_build,
             ..new
         }
     })?;
@@ -150,8 +150,12 @@ async fn save(
 
 #[tauri::command]
 fn start_with_windows(on: bool, app: Shared) -> Result<View, Failure> {
-    startup().set(on).map_err(|e| Failure::with("startup", e))?;
-    app.update_settings(|s| s.startup = on)?;
+    let before = app.settings().startup_build;
+    app.update_settings(|s| s.startup_build = on.then(startup::build))?;
+    if let Err(e) = startup().set(on) {
+        app.update_settings(|s| s.startup_build = before)?;
+        return Err(Failure::with("startup", e));
+    }
     Ok(describe(&app))
 }
 
@@ -415,6 +419,21 @@ fn startup() -> Startup {
     Startup::new(own_folder().as_deref().map(Path::new))
 }
 
+/// An update or a move must not end what the user has turned on.
+fn keep_startup(app: &App) -> Result<(), Failure> {
+    if let Some(last) = app.settings().startup_build {
+        let build = startup::build();
+        let still = startup()
+            .restore(build != last)
+            .map_err(|e| Failure::with("startup", e))?
+            .then_some(build);
+        if still != Some(last) {
+            app.update_settings(|s| s.startup_build = still)?;
+        }
+    }
+    Ok(())
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let folder = match own_folder() {
@@ -456,8 +475,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(app)?;
 
-    if shared.settings().startup && !cfg!(debug_assertions) {
-        let _ = startup().restore(); // the settings show whether it is on
+    if !cfg!(debug_assertions) {
+        let _ = keep_startup(&shared); // the settings show whether it is on
     }
     // The first start, or the translator lost its key, sign-in or model. Nobody asked for a window
     // when Windows starts the app, and the bubble says it too.

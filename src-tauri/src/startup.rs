@@ -3,10 +3,12 @@
 //! Windows has the last word: the user can also turn it off in the Task Manager or the Windows
 //! settings, which leave the entry there and note next to it that it is disabled.
 
-use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::Path, path::PathBuf};
+use std::{ffi::OsString, fs, os::windows::ffi::OsStringExt, path::Path, path::PathBuf, time};
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR},
+        Foundation::{
+            ERROR_FILE_NOT_FOUND, ERROR_FILENAME_EXCED_RANGE, ERROR_SUCCESS, WIN32_ERROR,
+        },
         System::Registry::{
             HKEY_CURRENT_USER, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY, RRF_RT_REG_SZ,
             RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
@@ -19,6 +21,15 @@ use windows::{
 pub const ARGUMENT: &str = "--startup";
 /// The uninstaller deletes the entry with the app's name.
 const NAME: PCWSTR = w!("WordTaxi");
+/// Windows ignores entries with more letters.
+const LONGEST: usize = 260;
+
+/// When this program was built, which tells one installed version from another.
+pub fn build() -> u64 {
+    let changed = std::env::current_exe().and_then(|exe| fs::metadata(exe)?.modified());
+    let since = changed.map(|t| t.duration_since(time::UNIX_EPOCH).unwrap_or_default());
+    since.unwrap_or_default().as_secs()
+}
 
 pub struct Startup {
     /// The programs that start when this user signs in.
@@ -30,8 +41,11 @@ pub struct Startup {
 impl Startup {
     /// A test with its own folder gets entries of its own too, which start nothing.
     pub fn new(own_folder: Option<&Path>) -> Self {
-        let root = match own_folder.and_then(Path::file_name) {
-            Some(name) => format!(r"Software\WordTaxi test {}", name.display()),
+        let root = match own_folder {
+            Some(folder) => {
+                let name = folder.file_name().unwrap_or_default();
+                format!(r"Software\WordTaxi test {}", name.display())
+            }
             None => r"Software\Microsoft\Windows\CurrentVersion".into(),
         };
         Self {
@@ -42,30 +56,39 @@ impl Startup {
 
     /// Whether Windows will start this very program.
     pub fn is_on(&self) -> bool {
-        let same = |entry: PathBuf| {
-            let here = std::env::current_exe().unwrap_or_default();
-            entry.to_string_lossy().to_lowercase() == here.to_string_lossy().to_lowercase()
-        };
-        self.program().is_some_and(same) && !self.is_disabled()
+        // The same file can be written in more than one way.
+        let file = |path: PathBuf| fs::canonicalize(path).ok();
+        let here = std::env::current_exe().ok().and_then(file);
+        here.is_some() && self.program().and_then(file) == here && !self.is_disabled()
     }
 
-    /// Also undoes that the user has disabled it elsewhere, because now they say otherwise.
+    /// If this fails, it is as off or on as it was.
     pub fn set(&self, on: bool) -> Result<()> {
         if on {
             self.write()?;
+            // The user may have disabled it elsewhere, and now they say otherwise.
+            delete(&self.approved)
         } else {
             delete(&self.run)?;
+            let _ = delete(&self.approved); // means nothing without the entry
+            Ok(())
         }
-        delete(&self.approved)
     }
 
-    /// For a user who has turned it on: brings the entry back if an installer has removed it, or if
-    /// the app has moved. One that they disabled elsewhere stays disabled.
-    pub fn restore(&self) -> Result<()> {
-        if self.program().is_some_and(|p| p.exists()) {
-            return Ok(());
+    /// For a user who has turned it on: brings the entry back if the installer of this version has
+    /// removed it, or if the app has moved. If the user has removed or disabled it elsewhere, it
+    /// stays like that. Says whether they still want it.
+    pub fn restore(&self, new_version: bool) -> Result<bool> {
+        let lost = match read(&self.run, RRF_RT_REG_SZ) {
+            None if new_version => true,
+            None => return Ok(false),
+            // An entry that the app didn't write like this is the user's own.
+            Some(_) => self.program().is_some_and(|p| !p.exists()),
+        };
+        if lost {
+            self.write()?;
         }
-        self.write()
+        Ok(true)
     }
 
     fn write(&self) -> Result<()> {
@@ -74,6 +97,9 @@ impl Startup {
         command.push(std::env::current_exe()?);
         command.push(format!("\" {ARGUMENT}"));
         let command = HSTRING::from(command.as_os_str());
+        if command.len() > LONGEST {
+            return Err(ERROR_FILENAME_EXCED_RANGE.into());
+        }
         let size = (command.len() + 1) * 2; // with the zero at the end
         unsafe {
             RegSetKeyValueW(
@@ -221,8 +247,10 @@ mod tests {
             entries.approve(state);
             assert_eq!(startup.is_on(), on, "{state}");
         }
-        startup.restore().unwrap();
-        assert!(!startup.is_on(), "only the user turns it on again");
+        for new_version in [false, true] {
+            assert!(startup.restore(new_version).unwrap());
+            assert!(!startup.is_on(), "only the user turns it on again");
+        }
         startup.set(true).unwrap();
         assert!(startup.is_on());
     }
@@ -231,25 +259,55 @@ mod tests {
     fn it_comes_back_after_an_update() {
         let entries = Entries::new("restored");
         let startup = &entries.0;
-        startup.restore().unwrap();
+        assert!(!startup.restore(false).unwrap());
+        assert!(
+            !startup.is_on(),
+            "the user has removed it, not an installer"
+        );
+        assert!(startup.restore(true).unwrap());
         assert!(startup.is_on(), "the installer had removed it");
         entries.command(r#""C:\gone\wordtaxi.exe" --startup"#);
         assert!(!startup.is_on());
-        startup.restore().unwrap();
+        assert!(startup.restore(false).unwrap());
         assert!(startup.is_on(), "the app has moved");
 
-        // Another copy that is still there keeps its entry.
+        // Another copy that is still there keeps its entry, and so does what the user wrote.
         let other = std::env::var("ComSpec").unwrap();
-        entries.command(&format!("\"{other}\" --startup"));
-        startup.restore().unwrap();
-        assert!(!startup.is_on());
-        assert_eq!(startup.program(), Some(other.into()));
+        for command in [format!("\"{other}\" --startup"), other] {
+            entries.command(&command);
+            let before = read(&startup.run, RRF_RT_REG_SZ);
+            assert!(startup.restore(true).unwrap());
+            assert!(!startup.is_on());
+            assert_eq!(read(&startup.run, RRF_RT_REG_SZ), before);
+        }
 
         // Disabled in the Task Manager and then removed by the installer: still disabled.
         startup.set(true).unwrap();
         entries.approve(3);
         delete(&startup.run).unwrap();
-        startup.restore().unwrap();
+        assert!(startup.restore(true).unwrap());
         assert!(!startup.is_on());
+    }
+
+    #[test]
+    fn another_spelling_is_the_same_program() {
+        let entries = Entries::new("spelling");
+        let here = std::env::current_exe().unwrap().display().to_string();
+        for path in [
+            here.to_uppercase(),
+            here.replace('\\', "/"),
+            format!(r"\\?\{here}"),
+        ] {
+            entries.command(&format!("\"{path}\" --startup"));
+            assert!(entries.0.is_on(), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_test_never_gets_the_real_entries() {
+        for folder in ["C:\\", "", ".."] {
+            let startup = Startup::new(Some(Path::new(folder)));
+            assert!(startup.run.to_string().contains("WordTaxi test"));
+        }
     }
 }
