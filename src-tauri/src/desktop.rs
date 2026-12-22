@@ -931,13 +931,16 @@ impl Worker {
         }
     }
 
-    /// The message that the taxi is beside, which may have moved a moment ago.
+    /// The message that the taxi is beside, which may have moved a moment ago. Nothing if it is gone:
+    /// better that than another one.
     fn read_target(&mut self, otherwise: Otherwise) {
         let spot = match &self.target {
             Some(Target::Message { words, at, .. }) => self.uia.follow(words, *at),
             _ => None,
         };
-        self.read_at(spot.unwrap_or_else(pointer), otherwise);
+        if let Some(spot) = spot {
+            self.read_at(spot, otherwise);
+        }
     }
 
     fn read_at(&mut self, pointer: POINT, otherwise: Otherwise) {
