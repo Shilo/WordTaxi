@@ -139,6 +139,8 @@ pub enum Direction {
 pub struct Translation {
     /// The language of the original, if the engine knows it. Only asked for in `Theirs`.
     pub from: Option<&'static str>,
+    /// If `from` is only a guess: all that it can be, or nothing if there is no way to tell.
+    pub doubt: Option<Vec<&'static str>>,
     pub text: String,
 }
 
@@ -297,7 +299,8 @@ async fn translate_with(
         return Err(Failure::new("empty"));
     }
     if engine == Engine::Local && translation.from.is_none() {
-        translation.from = languages::guess(text); // it can't be asked for the language
+        // It can't be asked for the language.
+        (translation.from, translation.doubt) = languages::guess(text, &translation.text, to);
     }
     Ok(translation)
 }
@@ -364,6 +367,7 @@ fn understand(answer: &str, direction: Direction) -> Translation {
     {
         return Translation {
             from: Some(from),
+            doubt: None,
             text: rest.trim().to_string(),
         };
     }
@@ -373,6 +377,7 @@ fn understand(answer: &str, direction: Direction) -> Translation {
     };
     Translation {
         from,
+        doubt: None,
         text: answer.to_string(),
     }
 }

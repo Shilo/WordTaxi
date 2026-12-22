@@ -1049,10 +1049,20 @@ impl Worker {
             found.rect = self.uia.place_of_message(&found);
             self.aim(found.rect, false);
         }
-        let Translation { from, text } = translation;
-        let same = from == Some(self.app.settings().my_language.as_str())
-            || (from.is_none() && text == found.text);
-        if !same && let Some(from) = from {
+        let Translation { from, doubt, text } = translation;
+        let settings = self.app.settings();
+        let mine = settings.my_language.as_str();
+        // What they read or corrected there last, or else what they write there.
+        let usual = self.read.get(&chat).or(settings.chats.get(&chat));
+        let usual = usual.map(String::as_str).filter(|l| *l != mine);
+        let sure = doubt.is_none();
+        let from = languages::settled(from, doubt.as_deref(), usual);
+        let same =
+            from == Some(mine) || (from.is_none() && languages::same_words(&text, &found.text));
+        if !same
+            && sure
+            && let Some(from) = from
+        {
             self.read.insert(chat.clone(), from.to_string());
         }
         self.shown = Some(Shown::Read(Reading {
