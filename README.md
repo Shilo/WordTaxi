@@ -28,7 +28,7 @@ With a message in the bubble, you can also:
 - Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.
 - **Correct the language** if it guessed wrong, by clicking on it.
 
-The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
+The gear in the corner of every bubble opens the settings. The bubble stays when you move the mouse away or type. It closes when you click or scroll somewhere else, press Esc, or double-tap Ctrl again. After your own text was translated, double-tapping Ctrl undoes it for as long as the bubble is there.
 
 The first time you reply in a chat, it asks which language to use, and remembers it.
 

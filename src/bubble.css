@@ -16,6 +16,8 @@ html { background: transparent; overflow: hidden }
   box-shadow: 0 3px 9px light-dark(#0003, #0008);
 }
 #bubble > div { display: grid; gap: 6px }
+.corner { position: absolute; top: 5px; right: 6px; display: flex; gap: 2px }
+#bubble > div > :first-child { margin-right: 54px }
 .text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 
 /* What was translated, small, because they mostly want what is under it */
@@ -36,10 +38,6 @@ html { background: transparent; overflow: hidden }
 .status img { width: 20px; height: 20px; flex: none }
 .status.says { color: var(--ink); font-size: 15px }
 .undo { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 10px; white-space: nowrap }
-/* However long the line gets, the button stays in the corner. */
-.line { display: flex; align-items: start; gap: 8px }
-.line .status { flex: 1 }
-.line .tools { margin-top: 0 }
 .pick { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 9px; border: 1px solid var(--edge); border-radius: 6px; background: none; color: var(--ink); font-size: 15px; font-weight: 600 }
 .pick:hover, .tool:hover, .languages button:hover { background: var(--hover) }
 .tools { display: inline-flex; gap: 2px; margin: -4px -8px -4px auto; padding-left: 4px }
@@ -53,7 +51,6 @@ html { background: transparent; overflow: hidden }
 
 .title { display: flex; align-items: flex-start; gap: 8px }
 .title b { flex: 1; font-weight: 600; overflow-wrap: anywhere }
-.title .tool { margin: -3px -8px -3px 0 }
 .under { padding-left: 26px; overflow-wrap: anywhere }
 .copy { margin-left: 26px; padding: 8px 10px; border-radius: 6px; background: var(--hover) }
 .action { margin: 4px 0 2px 26px }

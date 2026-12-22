@@ -31,7 +31,7 @@ function fit() {
 }
 
 function draw(...content: Content[]) {
-  box.replaceChildren(h('div', {}, ...content));
+  box.replaceChildren(h('div', {}, ...content, corner()));
   fit();
 }
 
@@ -66,9 +66,12 @@ const copier = (name: string, command: string) => tool(name, icon('copy'), (butt
   button.replaceChildren(icon('tick'));
   setTimeout(() => button.replaceChildren(icon('copy')), 1500);
 });
-const close = () => tool('Close', icon('close'), () => invoke('bubble_close'));
-const title = (mark: Content, text: string, closes = true) =>
-  h('div', { class: 'title' }, mark, h('b', {}, text), closes && close());
+/** In every bubble, always in the same place. */
+const corner = () =>
+  h('div', { class: 'corner' },
+    tool('Settings', icon('gear'), () => invoke('show_settings')),
+    tool('Close', icon('close'), () => invoke('bubble_close')));
+const title = (mark: Content, text: string) => h('div', { class: 'title' }, mark, h('b', {}, text));
 const action = (text: string, command: string) =>
   h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command) }, text));
 
@@ -139,11 +142,10 @@ function show(bubble: Bubble) {
             bubble.canReply && tool(bubble.reply?.state === 'copied' ? 'Write another reply and copy it' : 'Write a reply and copy it', icon('reply'), (button) => {
               button.disabled = true;
               void invoke('bubble_reply');
-            }, 'Reply'),
-            close())),
+            }, 'Reply'))),
         ...(bubble.reply ? replied(bubble.reply) : []));
     case 'same':
-      return draw(original(bubble.original), status('', 'This is already in', picker(bubble.to, 'This is already in'), h('span', { class: 'tools' }, close())));
+      return draw(original(bubble.original), status('', 'This is already in', picker(bubble.to, 'This is already in')));
     case 'ask':
       known = bubble.first;
       return draw(
@@ -153,9 +155,7 @@ function show(bubble: Bubble) {
     case 'written':
       return draw(
         original(bubble.original),
-        h('div', { class: 'line' },
-          status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
-          h('span', { class: 'tools' }, close())));
+        status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(
@@ -168,7 +168,7 @@ function show(bubble: Bubble) {
       const [what, todo] = failureText(bubble);
       if (isHint(bubble.code)) return draw(status('says', [what, todo].join(' ').trim()));
       return draw(
-        title(icon('alert'), what, bubble.fix),
+        title(icon('alert'), what),
         todo && h('p', { class: 'under' }, todo),
         bubble.fix && action('Open settings', 'show_settings'));
     }

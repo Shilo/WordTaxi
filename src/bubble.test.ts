@@ -106,6 +106,26 @@ test('a translated draft says how to undo it, and can be closed', () => {
   expect(commands()).toEqual(['bubble_close']);
 });
 
+test('every bubble has the settings and close in the same corner', () => {
+  const undo = { way: 'twice', keys: 'Ctrl' };
+  for (const bubble of [
+    { kind: 'working', doing: 'theirs', original: null }, { kind: 'working', doing: 'undo', original: 'hello' },
+    reading, { ...reading, reply: { state: 'copied', text: 'sí', meaning: 'yes' } },
+    { kind: 'same', original: 'ok', to: 'English' }, { kind: 'ask', chat: 'Ana', wholeApp: false, first: ['German'] },
+    { kind: 'written', from: 'English', to: 'German', original: 'hello', undo },
+    { kind: 'offer', why: 'changed', mine: false, text: 'hola' },
+    { kind: 'note', code: 'key', detail: '', fix: true }, { kind: 'note', code: 'nothing', detail: '', fix: false },
+  ]) {
+    show(bubble);
+    asked.length = 0;
+    const corner = box().querySelectorAll<HTMLButtonElement>('#bubble > div > .corner > button');
+    expect([...corner].map((b) => b.title), bubble.kind).toEqual(['Settings', 'Close']);
+    expect(box().querySelectorAll('.icon-close')).toHaveLength(1);
+    corner.forEach((b) => b.click());
+    expect(commands()).toEqual(['show_settings', 'bubble_close']);
+  }
+});
+
 test('the model on this PC offers no reply', () => {
   show({ ...reading, canReply: false });
   expect(button('Write a reply and copy it')).toBeUndefined();
