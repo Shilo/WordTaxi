@@ -30,6 +30,8 @@ const HOLD: u32 = 500;
 const BOUNCE: u32 = 40;
 /// Keys on Japanese keyboards that switch between two states. Windows counts one of the two as down.
 const SWITCHES: RangeInclusive<u16> = 0xF0..=0xF6;
+/// By then Windows knows that a key is down, which it can tell us about a moment earlier.
+const KNOWN: u32 = 200;
 
 /// The longest time from one tap to the next. People who need more time have told Windows so.
 pub fn longest_gap() -> u32 {
@@ -147,7 +149,8 @@ pub struct Presses {
     write: Trigger,
     /// The longest time from one tap to the next.
     gap: u32,
-    held: Vec<VIRTUAL_KEY>,
+    /// The keys that are down, and since when.
+    held: Vec<(VIRTUAL_KEY, u32)>,
     alone: Progress,
     together: Progress,
     /// The key of a hold that has already counted, while it stays down.
@@ -164,7 +167,7 @@ impl Presses {
             read,
             write,
             gap: longest_gap(),
-            held,
+            held: held.into_iter().map(|k| (k, now)).collect(),
             alone: Progress::default(),
             together: Progress::default(),
             used: None,
@@ -205,7 +208,7 @@ impl Presses {
     }
 
     pub fn is_held(&self, key: VIRTUAL_KEY) -> bool {
-        self.held.contains(&key)
+        self.held.iter().any(|(k, _)| *k == key)
     }
 
     /// A key went down or up, wherever.
@@ -222,11 +225,11 @@ impl Presses {
                 self.end_alone();
             }
             if !SWITCHES.contains(&key.0) {
-                self.held.push(key);
+                self.held.push((key, time));
             }
             return None;
         }
-        self.held.retain(|k| *k != key);
+        self.held.retain(|(k, _)| *k != key);
         self.used.take_if(|k| *k == key);
         let was = self.alone.down.take_if(|d| d.keys == keys && !old)?;
         match time.wrapping_sub(was.since) {
@@ -308,8 +311,12 @@ impl Presses {
 
     /// To call at least every `wait`, after all keys that Windows has for us.
     pub fn look(&mut self, now: u32, is_down: impl Fn(VIRTUAL_KEY) -> bool) -> Option<Asked> {
-        self.held.retain(|k| is_down(*k)); // Windows doesn't always tell, while it is locked for example
-        self.used.take_if(|k| !self.held.contains(k));
+        // Windows doesn't always tell that a key was let go, while it is locked for example.
+        self.held
+            .retain(|(k, since)| now.wrapping_sub(*since) < KNOWN || is_down(*k));
+        if self.used.is_some_and(|k| !self.is_held(k)) {
+            self.used = None;
+        }
         if let Some(down) = self.together.down
             && let Keys::Together(shortcut) = down.keys
             && !is_down(VIRTUAL_KEY(shortcut.key as u16))
@@ -660,6 +667,16 @@ mod tests {
         p.look(900, |_| false);
         p.tap(VK_CONTROL, 1000, 80);
         assert_eq!(p.tap(VK_CONTROL, 1200, 80), BOTH);
+    }
+
+    #[test]
+    fn a_key_that_windows_does_not_know_yet_stays_held() {
+        let mut p = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
+        p.key(VK_CONTROL, true, 1000);
+        assert_eq!(p.look(1010, |_| false), None);
+        p.key(VK_CONTROL, true, 1250); // it repeats
+        assert_eq!(p.look(1500, |_| true), BOTH);
+        assert!(!p.writes(VK_C));
     }
 
     #[test]

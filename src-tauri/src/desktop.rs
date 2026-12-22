@@ -226,6 +226,8 @@ struct Later {
 enum What {
     Start(Asked),
     Put(Write, String),
+    /// Put back what the user wrote. This is what is in the box now.
+    Undo(Draft),
 }
 
 /// What the taxi is beside.
@@ -528,7 +530,7 @@ impl Worker {
                 .front
                 .as_ref()
                 .is_some_and(|f| !is_discord(&f.exe) && self.uia.shows_nothing(f.window)),
-            What::Put(write, _) => self.is_front(write.draft.window),
+            What::Put(Write { draft, .. }, _) | What::Undo(draft) => self.is_front(draft.window),
         };
         if self.keys_are_down() && needs_keys() {
             return;
@@ -536,6 +538,7 @@ impl Worker {
         match self.later.take().map(|l| l.what) {
             Some(What::Start(asked)) => self.act(asked),
             Some(What::Put(write, translation)) => self.write(write, &translation),
+            Some(What::Undo(draft)) => self.put_back(draft),
             None => {}
         }
     }
@@ -694,7 +697,7 @@ impl Worker {
         if self.waiting.as_ref().is_some_and(reading) {
             self.waiting = None;
         }
-        self.later.take_if(|l| matches!(l.what, What::Start(_)));
+        self.later.take_if(|l| !matches!(l.what, What::Put(..)));
         if matches!(self.shown, Some(Shown::Offer { .. })) {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         } else {
@@ -899,15 +902,15 @@ impl Worker {
             }
         };
         self.aim(now.rect, true);
-        if let Some(undo) = self.undo.clone()
+        if let Some(undo) = &self.undo
             && self.uia.same_box(&undo.draft, &now)
             && undo.draft.text == now.text
         {
-            match self.put(&now, &undo.original) {
-                Ok(()) => self.undo = None,
-                // Still there for another try, as long as the text in the box stays the same.
-                Err(why) => self.offer(why, now, true, undo.original),
-            }
+            self.later = Some(Later {
+                since: Instant::now(),
+                what: What::Undo(now),
+            });
+            self.go_on();
             return Ok(());
         }
         if now.text.chars().count() > LONGEST {
@@ -930,6 +933,17 @@ impl Worker {
             None => self.ask_language(write),
         }
         Ok(())
+    }
+
+    fn put_back(&mut self, draft: Draft) {
+        let Some(original) = self.undo.as_ref().map(|u| u.original.clone()) else {
+            return; // edited since they asked for it
+        };
+        match self.put(&draft, &original) {
+            Ok(()) => self.undo = None,
+            // Still there for another try, as long as the text in the box stays the same.
+            Err(why) => self.offer(why, draft, true, original),
+        }
     }
 
     fn ask_language(&mut self, write: Write) {
@@ -1182,7 +1196,9 @@ impl Worker {
             w.since.elapsed() > Duration::from_millis(300)
                 && !matches!(&w.task, Task::Write(w) if !self.is_front(w.draft.window))
         };
-        let held = |l: &Later| l.since.elapsed() > Duration::from_millis(300);
+        let held = |l: &Later| {
+            l.since.elapsed() > Duration::from_millis(300) && !matches!(l.what, What::Undo(_))
+        };
         let slow = self.waiting.as_ref().is_some_and(slow) || self.later.as_ref().is_some_and(held);
         if self.shown.is_none() && slow {
             self.show(Shown::Working, Bubble::Working);
