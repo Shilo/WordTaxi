@@ -96,7 +96,7 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
     with_window("home", &folder, |page, files| {
         // There is no key, so the window opens and says so, with the button that fixes it.
         page.named("The API key is missing.");
-        page.named("Change Alt+W");
+        page.named("Change Ctrl");
         let both: IUIAutomationSelectionItemPattern = page.usable(
             "Keep it, and add the translation under it",
             UIA_SelectionItemPatternId,

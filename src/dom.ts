@@ -21,6 +21,7 @@ const icons = {
   close: 'M4 4l8 8M12 4l-8 8',
   down: 'M4 6l4 4 4-4',
   back: 'M13 8H3M7 4L3 8l4 4',
+  pen: 'M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2ZM9.2 4.6l2.2 2.2',
   out: 'M6 4h6v6M12 4L4 12',
   tick: 'M3.5 8.5l3 3 6-7',
   // A filled circle with the "!" left open.
@@ -40,6 +41,11 @@ export function icon(name: keyof typeof icons) {
 
 /** Keeps someone's words in their own direction, such as Hebrew, inside a sentence in English. */
 export const apart = (text: string) => `\u2068${text}\u2069`;
+
+export type Way = 'twice' | 'hold' | 'once';
+/** What the user does to get a translation. */
+export interface Gesture { way: Way; keys: string }
+export const ways: Record<Way, string> = { twice: 'Double-tap', hold: 'Hold', once: 'Press' };
 
 export const keys = (shortcut: string) =>
   h('span', { class: 'keys' }, ...shortcut.split('+').flatMap((k, i) => [i > 0 && '+', h('kbd', {}, k)]));

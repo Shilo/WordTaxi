@@ -2,6 +2,7 @@
 
 use crate::{
     languages,
+    presses::Gesture,
     translate::{Engine, signin::Account},
     windows_list::is_discord,
 };
@@ -27,8 +28,11 @@ use windows::{
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub my_language: String,
-    pub read_shortcut: String,
-    pub write_shortcut: String,
+    /// How to ask for a translation of a message, and of what you typed.
+    pub read: Gesture,
+    pub write: Gesture,
+    /// Show the taxi beside what the shortcut would translate.
+    pub taxi: bool,
     /// Send my text and the translation under it, instead of only the translation.
     pub keep_both: bool,
     pub engine: Option<Engine>,
@@ -43,8 +47,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             my_language: languages::of_windows().unwrap_or("English").into(),
-            read_shortcut: "Alt+W".into(),
-            write_shortcut: "Alt+T".into(),
+            read: Gesture::default(),
+            write: Gesture::default(),
+            taxi: true,
             keep_both: false,
             engine: None,
             models: HashMap::new(),

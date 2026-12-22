@@ -3,7 +3,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 type Commands = Record<string, (input: any) => unknown>;
 let commands: Commands;
-let changed: () => void;
+const events: Record<string, (event?: unknown) => void> = {};
+const changed = () => events.changed();
 const asked: [string, any][] = [];
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -12,11 +13,12 @@ vi.mock('@tauri-apps/api/core', () => ({
     return structuredClone(await commands[name]?.(input));
   },
 }));
-vi.mock('@tauri-apps/api/event', () => ({ listen: async (_: string, heard: () => void) => { changed = heard; } }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, heard: () => void) => { events[name] = heard; } }));
 
+const ctrl = { way: 'twice', keys: 'Ctrl' };
 const models = { deepseek: [{ id: 'flash', name: 'Flash' }, { id: 'pro', name: 'V4 Pro' }], claude: [{ id: 'opus', name: 'Opus' }], opencode: [] };
 const view = (more: object = {}, settings: object = {}) => ({
-  settings: { myLanguage: 'English', readShortcut: 'Alt+W', writeShortcut: 'Alt+T', keepBoth: false, engine: null, models: {}, apps: ['discord'], ...settings },
+  settings: { myLanguage: 'English', read: ctrl, write: ctrl, taxi: true, keepBoth: false, engine: null, models: {}, apps: ['discord'], ...settings },
   languages: ['English', 'Hebrew'], models, keys: [], account: null, saved: [], plans: [], installed: false,
   downloading: null, installFailure: null, taken: [], problem: null, ...more,
 });
@@ -37,7 +39,10 @@ const text = () => document.getElementById('settings')!.textContent!;
 const at = (id: string) => document.getElementById(id) as HTMLButtonElement & HTMLInputElement;
 const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === name);
 const part = (id: string) => document.querySelector(`[aria-labelledby="${id}-name"]`)!;
-const keyDown = (init: object) => dispatchEvent(Object.assign(new KeyboardEvent('keydown', { cancelable: true }), init));
+const key = (type: string, init: object) => dispatchEvent(Object.assign(new KeyboardEvent(type, { cancelable: true }), init));
+const keyDown = (init: object) => key('keydown', init);
+const pick = (id: string) => { at(id).checked = true; at(id).dispatchEvent(new Event('change')); };
+const saved = () => asked.filter(([name]) => name === 'save').map(([, input]) => input.new);
 /** A promise to finish by hand. */
 function later<T>() {
   let done!: (value: T) => void, fail!: (error: unknown) => void;
@@ -146,22 +151,107 @@ test('says when a download changed the translator', async () => {
   expect(text()).toContain('Ready. WordTaxi now uses This PC.');
 });
 
+/** A window that is set up, and saves like the app does. */
+const openHome = (settings: object = {}, more: Commands = {}) => {
+  let now: any = view({}, { engine: 'local', ...settings });
+  return open(now, { view: () => now, save: ({ new: s }) => (now = view({}, s)), ...more });
+};
+
 test('records the letter on the key, wherever it is', async () => {
-  await open(view({}, { engine: 'local' }), { save: ({ new: s }) => view({}, s) });
-  at('readShortcut').click();
-  expect(document.getElementById('spoken')!.textContent).toContain('Press the new keys');
+  await openHome();
+  at('read-keys').click();
+  expect(document.getElementById('spoken')!.textContent).toBe('Press a key, or Esc to cancel.');
   keyDown({ key: 'z', code: 'KeyW', keyCode: 90, altKey: true }); // Z on a French keyboard
   await settle();
-  expect(asked.at(-1)![1].new.readShortcut).toBe('Alt+Z');
+  expect(saved()).toMatchObject([{ read: { way: 'twice', keys: 'Alt+Z' }, write: ctrl }]);
+  expect(at('read-keys').textContent).toBe('Alt+Z');
+});
+
+test('records Ctrl or Shift alone, but not on the way to another key', async () => {
+  await openHome();
+  at('write-keys').click();
+  keyDown({ key: 'Shift', shiftKey: true });
+  key('keyup', { key: 'Shift' });
+  await settle();
+  expect(saved().at(-1).write.keys).toBe('Shift');
+  at('write-keys').click();
+  keyDown({ key: 'Control', ctrlKey: true });
+  keyDown({ key: 'e', code: 'KeyE', keyCode: 69, ctrlKey: true });
+  key('keyup', { key: 'Control' });
+  await settle();
+  expect(saved().map((s) => s.write.keys)).toEqual(['Shift', 'Ctrl+E']);
+});
+
+test('keys that do not fit change nothing, and it goes on asking', async () => {
+  await openHome({}, { save: () => { throw problem('onlyalone'); } });
+  pick('read-once');
+  await settle();
+  expect(text()).toContain('This key alone is a part of other shortcuts.');
+  expect(text()).toContain('Press the keys, or Esc to cancel.');
+  expect(at('read-once').checked).toBe(true);
+  keyDown({ key: 'Escape', code: 'Escape', keyCode: 27 });
+  await settle();
+  expect(at('read-twice').checked).toBe(true);
+  expect(text()).not.toContain('This key alone');
+});
+
+test('two shortcuts that clash get a way out', async () => {
+  const ctrlE = { way: 'twice', keys: 'Ctrl+E' };
+  let now: any = view({}, { engine: 'local', read: ctrlE, write: ctrlE });
+  await open(now, {
+    view: () => now,
+    save: ({ new: s }) => {
+      if (s.read.keys === s.write.keys && s.read.way !== s.write.way && [s.read.way, s.write.way].includes('once')) throw problem('clash');
+      return (now = view({}, s));
+    },
+  });
+  pick('read-once');
+  await settle();
+  expect(text()).toContain('One press would act before you can double-tap the keys for “Translate what you typed”.');
+  button('Hold them instead')!.click();
+  await settle();
+  expect(now.settings).toMatchObject({ read: { way: 'hold', keys: 'Ctrl+E' }, write: ctrlE });
+  pick('write-once');
+  await settle();
+  button('Double-tap them instead')!.click();
+  await settle();
+  expect(now.settings.write).toEqual(ctrlE);
+});
+
+test('says what decides while both are the same, and resets', async () => {
+  await openHome({ read: { way: 'hold', keys: 'Ctrl' } });
+  expect(text()).not.toContain('Same for both');
+  button('Reset')!.click();
+  await settle();
+  expect(text()).toContain('Same for both');
+  expect(button('Reset')).toBeUndefined();
+});
+
+test('the sample chat follows the app, and is off while new keys are chosen', async () => {
+  await openHome();
+  const on = () => asked.filter(([name]) => name === 'try_shortcuts').map(([, input]) => input.on);
+  at('try').click();
+  expect(on()).toEqual([true]);
+  events.tried({ payload: { read: true, write: true, typed: true } });
+  expect(at('reply').value).toBe('dale, nos vemos a las 8');
+  events.tried({ payload: { read: true, write: true, typed: true } });
+  expect(at('reply').value).toBe('sure, see you at 8');
+  events.tried({ payload: { read: true, write: false, typed: true } });
+  expect(text()).toContain('Now point at the message first.');
+  at('read-keys').click();
+  expect(on()).toEqual([true, false]);
+  keyDown({ key: 'Escape', code: 'Escape', keyCode: 27 });
+  at('change').click();
+  expect(on()).toEqual([true, false, true, false]);
 });
 
 test('nothing gets lost while a shortcut is recorded', async () => {
   const next = await open(view({ keys: ['deepseek'] }, { engine: 'deepseek' }));
-  at('readShortcut').click();
+  at('read-keys').click();
   next(view({ keys: ['deepseek'], problem: problem('credit') }, { engine: 'deepseek' }));
   changed();
   await settle();
-  expect(at('readShortcut').textContent).toBe('Cancel');
+  expect(at('read-keys').textContent).toBe('Cancel');
   keyDown({ key: 'Escape', code: 'Escape', keyCode: 27 });
   await settle();
   expect(text()).toContain('out of credit');

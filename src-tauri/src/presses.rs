@@ -1,17 +1,15 @@
 //! Tells a double-tap, a hold and a single press apart, and gets the keys from Windows.
 
-use crate::keys::Shortcut;
+use crate::keys::{MINE, Shortcut};
 use serde::{Deserialize, Serialize};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM},
         UI::{
             Input::{
-                GetRawInputData, HRAWINPUT,
-                KeyboardAndMouse::{GetDoubleClickTime, VIRTUAL_KEY},
-                RAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICE_FLAGS, RAWINPUTHEADER, RID_INPUT,
-                RIDEV_INPUTSINK, RIDEV_REMOVE, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE,
-                RegisterRawInputDevices,
+                GetRawInputData, HRAWINPUT, KeyboardAndMouse::*, RAWINPUT, RAWINPUTDEVICE,
+                RAWINPUTDEVICE_FLAGS, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIDEV_REMOVE,
+                RIM_TYPEKEYBOARD, RIM_TYPEMOUSE, RegisterRawInputDevices,
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DestroyWindow, HWND_MESSAGE, RI_KEY_BREAK, RI_MOUSE_BUTTON_1_DOWN,
@@ -24,8 +22,6 @@ use windows::{
     core::{Result, w},
 };
 
-/// Marks the keys that this app presses.
-pub const MINE: usize = 0x574F5244;
 /// The longest that a tap can take, and the shortest hold, in milliseconds.
 const TAP: u32 = 300;
 const HOLD: u32 = 500;
@@ -55,8 +51,49 @@ pub struct Trigger {
     pub keys: Keys,
 }
 
+/// The same as it is saved and shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Gesture {
+    pub way: Way,
+    pub keys: String,
+}
+
+impl Default for Gesture {
+    fn default() -> Self {
+        Self {
+            way: Way::Twice,
+            keys: "Ctrl".into(),
+        }
+    }
+}
+
+impl Gesture {
+    /// The error is a code that the settings window explains.
+    pub fn trigger(&self) -> std::result::Result<Trigger, &'static str> {
+        let keys = match self.keys.as_str() {
+            // One press of it is a part of every other shortcut.
+            "Ctrl" | "Shift" if self.way == Way::Once => return Err("onlyalone"),
+            "Ctrl" => Keys::Alone(VK_CONTROL),
+            "Shift" => Keys::Alone(VK_SHIFT),
+            text => Keys::Together(Shortcut::parse(text)?),
+        };
+        Ok(Trigger {
+            way: self.way,
+            keys,
+        })
+    }
+}
+
+impl Trigger {
+    /// Whether one of the two would already act on the first press of the other.
+    pub fn clashes(self, other: Self) -> bool {
+        let once = self.way == Way::Once || other.way == Way::Once;
+        self.keys == other.keys && self.way != other.way && once
+    }
+}
+
 /// Which jobs the user asked for. Both, if both have the same trigger.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Asked {
     pub read: bool,
     pub write: bool,
@@ -105,13 +142,14 @@ pub struct Presses {
 }
 
 impl Presses {
-    pub fn new(read: Trigger, write: Trigger, now: u32) -> Self {
+    /// `held` are the keys that are already down.
+    pub fn new(read: Trigger, write: Trigger, held: Vec<VIRTUAL_KEY>, now: u32) -> Self {
         Self {
             read,
             write,
             // People who need more time have told Windows so.
             gap: unsafe { GetDoubleClickTime() }.max(400),
-            held: Vec::new(),
+            held,
             alone: Progress::default(),
             together: Progress::default(),
             from: now,
@@ -125,11 +163,6 @@ impl Presses {
             .any(|t| matches!(t.keys, Keys::Alone(_)))
     }
 
-    /// Both jobs have the same trigger, so something else must decide.
-    pub fn same(&self) -> bool {
-        self.read == self.write
-    }
-
     fn asked(&self, keys: Keys, way: Way) -> Option<Asked> {
         let now = Trigger { way, keys };
         let asked = Asked {
@@ -139,9 +172,8 @@ impl Presses {
         (asked.read || asked.write).then_some(asked)
     }
 
-    /// Forgets every key, and what is still on its way from before now.
+    /// Forgets every tap and hold, and what is still on its way from before now.
     pub fn forget(&mut self, now: u32) {
-        self.held.clear();
         self.alone = Progress::default();
         self.together = Progress::default();
         self.from = now;
@@ -153,16 +185,13 @@ impl Presses {
 
     /// A key went down or up, wherever.
     pub fn key(&mut self, key: VIRTUAL_KEY, down: bool, time: u32) -> Option<Asked> {
-        if self.is_old(time) {
-            return None;
-        }
         let keys = Keys::Alone(key);
+        let old = self.is_old(time);
         if down {
             if self.held.contains(&key) {
                 return None; // it repeats while it is held
             }
-            let watched = self.read.keys == keys || self.write.keys == keys;
-            if watched && self.held.is_empty() {
+            if self.is_mine(key) && self.held.is_empty() && !old {
                 self.alone.start(keys, time, self.gap);
             } else {
                 self.alone = Progress::default();
@@ -171,7 +200,7 @@ impl Presses {
             return None;
         }
         self.held.retain(|k| *k != key);
-        let was = self.alone.down.take_if(|d| d.keys == keys)?;
+        let was = self.alone.down.take_if(|d| d.keys == keys && !old)?;
         match time.wrapping_sub(was.since) {
             HOLD.. => self.asked(keys, Way::Hold),
             0..=TAP if was.second => self.asked(keys, Way::Twice),
@@ -183,18 +212,55 @@ impl Presses {
         }
     }
 
+    /// Whether this is Ctrl or Shift, and one of the shortcuts is that key alone.
+    pub fn is_mine(&self, key: VIRTUAL_KEY) -> bool {
+        [self.read.keys, self.write.keys].contains(&Keys::Alone(key))
+    }
+
+    /// Whether this key changes the text in a text box, with the keys that are held now.
+    pub fn writes(&self, key: VIRTUAL_KEY) -> bool {
+        let with = |k: &VIRTUAL_KEY| self.held.contains(k);
+        if [VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN].iter().any(with) {
+            return key == VK_V && with(&VK_CONTROL);
+        }
+        let keys = [
+            VK_BACK..=VK_BACK,
+            VK_RETURN..=VK_RETURN,
+            VK_SPACE..=VK_SPACE,
+            VK_DELETE..=VK_DELETE,
+            VK_0..=VK_Z,
+            VK_NUMPAD0..=VK_DIVIDE,
+            VK_OEM_1..=VK_OEM_102,
+            VK_PROCESSKEY..=VK_PACKET,
+        ];
+        keys.iter()
+            .any(|range| (range.start().0..=range.end().0).contains(&key.0))
+    }
+
+    /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
+    pub fn others(&self) -> Vec<VIRTUAL_KEY> {
+        let other = |t: Trigger| match t.keys {
+            Keys::Together(shortcut) => Some(VIRTUAL_KEY(shortcut.key as u16)),
+            Keys::Alone(_) => None,
+        };
+        [self.read, self.write]
+            .into_iter()
+            .filter_map(other)
+            .collect()
+    }
+
     /// A click or a turn of the wheel: Ctrl was for that.
     pub fn clicked(&mut self) {
         self.alone = Progress::default();
     }
 
-    /// Windows says that one of the shortcuts was pressed.
-    pub fn shortcut(&mut self, shortcut: Shortcut, time: u32) -> Option<Asked> {
+    /// Windows says that the shortcut of one of the jobs was pressed.
+    pub fn shortcut(&mut self, reads: bool, time: u32) -> Option<Asked> {
         self.alone = Progress::default();
         if self.is_old(time) {
             return None;
         }
-        let keys = Keys::Together(shortcut);
+        let keys = if reads { self.read } else { self.write }.keys;
         let once = self.asked(keys, Way::Once);
         if once.is_some() {
             return once;
@@ -211,10 +277,10 @@ impl Presses {
     }
 
     /// To call at least every `wait`, after all keys that Windows has for us.
-    pub fn look(&mut self, now: u32, is_down: impl Fn(u32) -> bool) -> Option<Asked> {
+    pub fn look(&mut self, now: u32, is_down: impl Fn(VIRTUAL_KEY) -> bool) -> Option<Asked> {
         if let Some(down) = self.together.down
             && let Keys::Together(shortcut) = down.keys
-            && !is_down(shortcut.key)
+            && !is_down(VIRTUAL_KEY(shortcut.key as u16))
         {
             self.together.down = None; // Windows doesn't say when a shortcut is let go
         }
@@ -236,9 +302,10 @@ impl Presses {
         [alone, together].into_iter().flatten().min()
     }
 
-    /// A click would matter now.
-    pub fn in_progress(&self) -> bool {
-        self.alone.down.is_some() || self.alone.tapped.is_some()
+    /// Whether a click would end a double-tap or a hold now.
+    pub fn in_progress(&self, now: u32) -> bool {
+        let recent = |(_, began)| now.wrapping_sub(began) <= self.gap;
+        self.alone.down.is_some() || self.alone.tapped.is_some_and(recent)
     }
 }
 
@@ -283,12 +350,14 @@ impl Watcher {
         })
     }
 
-    /// Starts or stops watching the keyboard. Says whether it is as asked.
-    pub fn keyboard(&mut self, on: bool) -> bool {
+    pub fn keyboard(&mut self, on: bool) {
         if self.keyboard != on && self.register(6, on) {
             self.keyboard = on;
         }
-        self.keyboard == on
+    }
+
+    pub fn has_keyboard(&self) -> bool {
+        self.keyboard
     }
 
     pub fn mouse(&mut self, on: bool) {
@@ -362,7 +431,6 @@ pub fn input(message: LPARAM) -> Option<Input> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_C, VK_CONTROL, VK_SHIFT, VK_V};
 
     const CTRL: Keys = Keys::Alone(VK_CONTROL);
     const BOTH: Option<Asked> = asked(true, true);
@@ -377,7 +445,7 @@ mod tests {
         let [read, write] = [read, write].map(|(way, keys)| Trigger { way, keys });
         Presses {
             gap: 500,
-            ..Presses::new(read, write, 0)
+            ..Presses::new(read, write, Vec::new(), 0)
         }
     }
 
@@ -511,31 +579,32 @@ mod tests {
     #[test]
     fn shortcuts_that_windows_knows_work_all_three_ways() {
         let (e, keys_e) = together("Ctrl+E");
-        let (r, keys_r) = together("Alt+R");
+        let (_, keys_r) = together("Alt+R");
+        let (e_reads, r_writes) = (true, false);
         let mut p = presses((Way::Once, keys_e), (Way::Twice, keys_r));
         assert!(!p.must_watch());
-        assert_eq!(p.shortcut(e, 1000), READ);
-        assert_eq!(p.shortcut(e, 1100), READ, "each press counts");
-        assert_eq!(p.shortcut(r, 2000), None);
-        assert_eq!(p.shortcut(e, 2100), READ);
-        assert_eq!(p.shortcut(r, 2200), WRITE);
+        assert_eq!(p.shortcut(e_reads, 1000), READ);
+        assert_eq!(p.shortcut(e_reads, 1100), READ, "each press counts");
+        assert_eq!(p.shortcut(r_writes, 2000), None);
+        assert_eq!(p.shortcut(e_reads, 2100), READ);
+        assert_eq!(p.shortcut(r_writes, 2200), WRITE);
         assert_eq!(
-            p.shortcut(r, 2300),
+            p.shortcut(r_writes, 2300),
             None,
             "a third press is a new first one"
         );
-        assert_eq!(p.shortcut(r, 2900), None, "too late");
+        assert_eq!(p.shortcut(r_writes, 2900), None, "too late");
 
         let mut p = presses((Way::Hold, keys_e), (Way::Twice, keys_e));
-        assert_eq!(p.shortcut(e, 1000), None);
+        assert_eq!(p.shortcut(e_reads, 1000), None);
         assert!(p.wait(1000).unwrap() <= 50);
-        assert_eq!(p.look(1300, |key| key == e.key), None);
-        assert_eq!(p.look(1500, |key| key == e.key), READ);
-        assert_eq!(p.shortcut(e, 3000), None);
+        assert_eq!(p.look(1300, |key| u32::from(key.0) == e.key), None);
+        assert_eq!(p.look(1500, |key| u32::from(key.0) == e.key), READ);
+        assert_eq!(p.shortcut(e_reads, 3000), None);
         assert_eq!(p.look(3050, |_| false), None);
         assert_eq!(p.look(3600, |_| true), None, "it was let go in between");
-        assert_eq!(p.shortcut(e, 4000), None);
-        assert_eq!(p.shortcut(e, 4200), WRITE);
+        assert_eq!(p.shortcut(e_reads, 4000), None);
+        assert_eq!(p.shortcut(e_reads, 4200), WRITE);
         assert_eq!(p.look(4800, |_| true), None, "it already did something");
     }
 
@@ -547,10 +616,10 @@ mod tests {
         assert!(p.must_watch());
         p.key(VK_CONTROL, true, 1000);
         p.key(key, true, 1100);
-        assert_eq!(p.shortcut(e, 1100), None);
+        assert_eq!(p.shortcut(false, 1100), None);
         p.key(key, false, 1150);
         p.key(key, true, 1300);
-        assert_eq!(p.shortcut(e, 1300), WRITE);
+        assert_eq!(p.shortcut(false, 1300), WRITE);
         assert_eq!(p.look(1900, |_| true), None, "Ctrl was for Ctrl+E");
     }
 
@@ -563,5 +632,53 @@ mod tests {
         assert_eq!(p.tap(VK_CONTROL, 1400, 80), None);
         assert_eq!(p.tap(VK_CONTROL, 1550, 80), None);
         assert_eq!(p.tap(VK_CONTROL, 1700, 80), BOTH);
+    }
+
+    #[test]
+    fn a_key_that_stays_down_acts_only_once() {
+        let mut p = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
+        p.key(VK_CONTROL, true, 1000);
+        assert_eq!(p.look(1500, |_| true), BOTH);
+        p.forget(1600); // the bubble has come up
+        p.key(VK_CONTROL, true, 1700); // it repeats
+        assert_eq!(p.look(2300, |_| true), None);
+        p.key(VK_CONTROL, false, 2400);
+        p.key(VK_CONTROL, true, 3000);
+        assert_eq!(p.look(3500, |_| true), BOTH);
+        // Let go before that, but heard of only now.
+        p.forget(4000);
+        p.key(VK_CONTROL, false, 3900);
+        p.key(VK_CONTROL, true, 4100);
+        assert_eq!(p.look(4600, |_| true), BOTH);
+    }
+
+    #[test]
+    fn knows_which_keys_write() {
+        let mut p = twice_ctrl();
+        let f5 = VK_F5;
+        assert!(p.writes(VK_C) && p.writes(VK_BACK) && p.writes(VK_OEM_COMMA) && !p.writes(f5));
+        p.key(VK_SHIFT, true, 1000);
+        assert!(p.writes(VK_C) && !p.writes(VK_SHIFT));
+        p.key(VK_CONTROL, true, 1000);
+        assert!(p.writes(VK_V) && !p.writes(VK_C));
+    }
+
+    #[test]
+    fn a_shortcut_can_do_one_thing_or_wait_for_more() {
+        let trigger = |way, keys: &str| {
+            Gesture {
+                way,
+                keys: keys.into(),
+            }
+            .trigger()
+        };
+        assert_eq!(Gesture::default().trigger().unwrap(), twice_ctrl().read);
+        assert_eq!(trigger(Way::Once, "Ctrl"), Err("onlyalone"));
+        assert_eq!(trigger(Way::Twice, "Ctrl+C"), Err("editing"));
+        let [once, twice, hold] =
+            [Way::Once, Way::Twice, Way::Hold].map(|w| trigger(w, "F8").unwrap());
+        assert!(once.clashes(twice) && hold.clashes(once));
+        assert!(!twice.clashes(hold) && !once.clashes(once));
+        assert!(!once.clashes(trigger(Way::Hold, "F9").unwrap()));
     }
 }

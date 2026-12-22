@@ -23,7 +23,7 @@ use windows::{
             },
         },
     },
-    core::{Interface, Result},
+    core::{BSTR, Interface, Result},
 };
 
 pub struct Uia {
@@ -42,6 +42,14 @@ pub struct Found {
     pub element: Option<IUIAutomationElement>,
     /// Read off the screen, so a letter may be wrong.
     pub off_screen: bool,
+}
+
+/// A message under a resting pointer.
+pub struct Words {
+    pub rect: RECT,
+    /// None if it is a picture, for example.
+    pub words: Option<RECT>,
+    element: IUIAutomationElement,
 }
 
 /// What the user had typed when they pressed the shortcut.
@@ -226,19 +234,9 @@ impl Uia {
     pub fn message_at(&self, point: POINT) -> std::result::Result<Found, ReadError> {
         let leaf =
             unsafe { self.automation.ElementFromPoint(point) }.map_err(|_| ReadError::NoMessage)?;
-        let mut element = leaf.clone();
-        for _ in 0..30 {
-            let id = unsafe { element.CurrentAutomationId() }
-                .unwrap_or_default()
-                .to_string();
-            if message::discord_message(&id).is_some() {
-                let text = self.node(&element).as_ref().and_then(message::discord_text);
-                return self.found(text, element);
-            }
-            match unsafe { self.walker.GetParentElement(&element) } {
-                Ok(parent) => element = parent,
-                Err(_) => break,
-            }
+        if let Some((element, _)) = self.discord_message(&leaf) {
+            let text = self.node(&element).as_ref().and_then(message::discord_text);
+            return self.found(text, element);
         }
         // Discord's own controls and names are not messages. Other apps give the paragraph.
         let is_text = unsafe { leaf.CurrentControlType() } == Ok(UIA_TextControlTypeId);
@@ -248,6 +246,68 @@ impl Uia {
         let paragraph = self.paragraph(leaf);
         let text = self.node(&paragraph).as_ref().and_then(message::text);
         self.found(text, paragraph)
+    }
+
+    /// The Discord message that this is a part of, and its id.
+    fn discord_message(
+        &self,
+        leaf: &IUIAutomationElement,
+    ) -> Option<(IUIAutomationElement, String)> {
+        let mut element = leaf.clone();
+        for _ in 0..30 {
+            let id = unsafe { element.CurrentAutomationId() }
+                .unwrap_or_default()
+                .to_string();
+            if let Some(id) = message::discord_message(&id) {
+                return Some((element, id.to_string()));
+            }
+            element = unsafe { self.walker.GetParentElement(&element) }.ok()?;
+        }
+        None
+    }
+
+    /// Where the Discord message at this spot is, and where its words are, if it has any. It doesn't
+    /// look at what they say.
+    pub fn words_at(&self, window: HWND, point: POINT) -> Option<Words> {
+        if unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } != window {
+            return None;
+        }
+        let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
+        let (element, id) = self.discord_message(&leaf)?;
+        let rect = unsafe { element.CurrentBoundingRectangle() }.ok()?;
+        Some(Words {
+            words: self.words_in(&element, &id),
+            rect,
+            element,
+        })
+    }
+
+    fn words_in(&self, element: &IUIAutomationElement, id: &str) -> Option<RECT> {
+        unsafe {
+            let id = BSTR::from(format!("message-content-{id}")).into();
+            let is_content = self
+                .automation
+                .CreatePropertyCondition(UIA_AutomationIdPropertyId, &id)
+                .ok()?;
+            let is_text = self
+                .automation
+                .CreatePropertyCondition(UIA_ControlTypePropertyId, &UIA_TextControlTypeId.0.into())
+                .ok()?;
+            let content = element.FindFirst(TreeScope_Descendants, &is_content).ok()?;
+            let parts = content.FindAll(TreeScope_Descendants, &is_text).ok()?;
+            let parts = (0..parts.Length().ok()?).filter_map(|i| {
+                let rect = parts.GetElement(i).ok()?.CurrentBoundingRectangle().ok()?;
+                (rect.right > rect.left).then_some(rect)
+            });
+            // The last words: they end the lowest, and there the furthest to the right.
+            parts.max_by_key(|r| (r.bottom, r.right))
+        }
+    }
+
+    /// Whether these are no longer where they were.
+    pub fn words_moved(&self, words: &Words) -> bool {
+        unsafe { words.element.CurrentBoundingRectangle() }
+            .map_or(true, |r| !same_rect(r, words.rect))
     }
 
     fn found(

@@ -1,17 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { apart, h, icon, keys } from './dom';
+import { apart, h, icon, keys, type Gesture, type Way } from './dom';
 import { plainText, type Failure } from './text';
 
 type Engine = 'chatgpt' | 'local' | Service;
 type Service = 'deepseek' | 'claude' | 'opencode';
-type ShortcutName = 'readShortcut' | 'writeShortcut';
+type Job = 'read' | 'write';
 interface Model { id: string; name: string }
 interface Settings {
   myLanguage: string;
-  readShortcut: string;
-  writeShortcut: string;
+  read: Gesture;
+  write: Gesture;
+  taxi: boolean;
   keepBoth: boolean;
   engine: Engine | null;
   models: Partial<Record<Engine, string>>;
@@ -62,12 +63,15 @@ let service: Service | null = null;
 let typed: string | null = null;
 /** The ChatGPT account to sign in with. Empty means one that hasn't been used here. */
 let chosen: string | null = null;
-let listening: ShortcutName | null = null;
+/** The job that is getting new keys, and how they will be used. Nothing changes until they fit. */
+let listening: { job: Job; way: Way } | null = null;
+/** The user opened the sample chat, to try the shortcuts in this window. */
+let trying = false;
 let installing = false;
 /** A command that is running, and how to stop it. */
 let busy: { at: string; text: string; stop?: string } | null = null;
 /** What went well or wrong, shown where it happened. */
-let message: { at: string; what: string; todo?: string; detail?: string; bad?: boolean } | null = null;
+let message: { at: string; what: string; todo?: string; detail?: string; bad?: boolean; fix?: { text: string; act: () => void } } | null = null;
 /** Counts the answers that show everything, so that a late one never replaces a newer one. */
 let round = 0;
 /** Something changed while the page couldn't be drawn again. */
@@ -103,7 +107,7 @@ function fail(at: string, error: unknown) {
 }
 
 /** Runs a command, and shows at `at` that it is running and why it failed. */
-async function run<T>(at: string, command: string, input = {}, text = '', stop?: string): Promise<T | undefined> {
+async function run<T>(at: string, command: string, input = {}, text = '', stop?: string, failed?: (why: Failure) => void): Promise<T | undefined> {
   busy = { at, text, stop };
   message = null;
   round++;
@@ -116,6 +120,7 @@ async function run<T>(at: string, command: string, input = {}, text = '', stop?:
     // It may have failed halfway: signed out here, for example, but not at OpenAI.
     view = await invoke<View>('view');
     if ((error as Failure).code !== 'stopped') fail(at, error);
+    failed?.(error as Failure);
   } finally {
     busy = null;
     if (stop) focusLater('stop', from);
@@ -133,8 +138,8 @@ function focusLater(now: string, then: string) {
 }
 
 /** For commands that answer with everything there is to show. */
-async function change(at: string, command: string, input = {}, text = '', stop?: string): Promise<boolean> {
-  const answer = await run<View>(at, command, input, text, stop);
+async function change(at: string, command: string, input = {}, text = '', stop?: string, failed?: (why: Failure) => void): Promise<boolean> {
+  const answer = await run<View>(at, command, input, text, stop, failed);
   if (answer) {
     view = answer;
     if (answer.plans.length) plans = answer.plans;
@@ -145,8 +150,8 @@ async function change(at: string, command: string, input = {}, text = '', stop?:
 
 /** One after the other, because each sends all settings. */
 let saving = Promise.resolve(true);
-const save = (at: string, new_: Partial<Settings>) =>
-  (saving = saving.then(() => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } })));
+const save = (at: string, new_: Partial<Settings>, failed?: (why: Failure) => void) =>
+  (saving = saving.then(() => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } }, '', undefined, failed)));
 
 // ---- Small parts ----
 
@@ -180,9 +185,10 @@ function news(at: string): Content[] {
       busy.stop && h('button', { id: 'stop', class: 'plain', onclick: () => invoke(busy!.stop!) }, 'Cancel'))];
   }
   if (message?.at !== at) return [];
-  const { what, todo, detail, bad } = message;
+  const { what, todo, detail, bad, fix } = message;
   return [h('div', { class: 'news' }, icon(bad ? 'alert' : 'tick'),
-    h('div', {}, h('p', {}, what, todo && ` ${todo}`), details(detail)))];
+    h('div', {}, h('p', {}, what, todo && ` ${todo}`), details(detail)),
+    fix && button('fix-it', fix.text, fix.act))];
 }
 
 const languagePicker = () =>
@@ -213,12 +219,14 @@ function goHome() {
   service = null;
   typed = null;
   message = null;
+  trying = false;
 }
 
 /** Shows the translators, and maybe the box for a new key of the one in use. */
 function choose(newKey = false) {
   const { engine } = view.settings;
   choosing = true;
+  trying = false;
   message = null;
   service = isService(engine) ? engine : null;
   typed = newKey ? '' : null;
@@ -396,10 +404,10 @@ function translators() {
   }
   return [
     h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, 'Set up WordTaxi'), h('p', { class: 'soft' }, 'It translates your chats with two keys.'))),
+      h('div', {}, h('h1', { tabindex: -1 }, 'Set up WordTaxi'), h('p', { class: 'soft' }, 'It translates your chats when you double-tap Ctrl.'))),
     h('section', {}, h('h2', {}, 'Which language do you read?'), languagePicker(), ...news('language')),
     h('section', {}, h('h2', {}, 'Choose a translator'), list),
-    h('p', { class: 'soft' }, 'WordTaxi reads a message only when you press its keys. It never sends one for you.'),
+    h('p', { class: 'soft' }, 'WordTaxi reads a message only when you ask for it. It never sends one for you.'),
   ];
 }
 
@@ -429,18 +437,117 @@ function trouble({ code, detail }: Failure) {
       details(detail), ...(tried ? [] : news('problem'))));
 }
 
-function shortcut(name: ShortcutName, title: string, text: string) {
-  const value = view.settings[name];
-  const taken = view.taken.includes(value) && message?.at !== name;
-  const now = listening === name;
-  const set = h('button', { id: name, class: 'plain', disabled: busy !== null, 'aria-label': now ? 'Cancel' : `Change ${value}`,
-    onclick: () => (now ? stop() : listenFor(name)) }, now ? 'Cancel' : 'Change');
-  return h('div', { class: view.taken.includes(value) ? 'shortcut off' : 'shortcut' }, keys(value),
-    h('div', {}, h('b', {}, title), h('p', { class: 'soft' }, now ? 'Press the new keys, or Esc to cancel.' : text),
-      taken && h('div', { class: 'news' }, icon('alert'), h('p', {}, 'Another program uses these keys. Change them.')),
-      ...news(name)),
-    set);
+const jobs: Record<Job, { title: string; hint: string }> = {
+  read: { title: 'Read a message', hint: 'Point at it first.' },
+  write: { title: 'Translate what you typed', hint: 'Do it again to undo. You press Enter to send.' },
+};
+const wayNames: [Way, string][] = [['twice', 'Double-tap'], ['hold', 'Hold'], ['once', 'Press once']];
+const usual: Gesture = { way: 'twice', keys: 'Ctrl' };
+const isSame = (a: Gesture, b: Gesture) => a.way === b.way && a.keys === b.keys;
+const prompt = (way: Way) => `Press ${way === 'once' ? 'the keys' : 'a key'}, or Esc to cancel.`;
+
+function shortcut(job: Job) {
+  const { way, keys: value } = view.settings[job];
+  const { title, hint } = jobs[job];
+  const now = listening?.job === job ? listening : null;
+  const taken = view.taken.includes(value);
+  const change = h('button', { id: `${job}-keys`, class: 'plain change', disabled: busy !== null,
+    'aria-label': now ? 'Cancel' : `Change ${value}`, onclick: () => (now ? stop() : listenFor(job, way)) },
+  ...(now ? ['Cancel'] : [keys(value), icon('pen')]));
+  return h('div', { class: taken ? 'shortcut off' : 'shortcut' },
+    h('div', { class: 'head' },
+      h('div', {}, h('b', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : hint)),
+      change),
+    h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
+      ...wayNames.map(([id, name]) => h('label', {},
+        h('input', { id: `${job}-${id}`, type: 'radio', name: job, checked: id === (now?.way ?? way), disabled: busy !== null,
+          onchange: () => setShortcut(job, { way: id, keys: value }) }),
+        h('span', {}, name)))),
+    taken && !now && message?.at !== job && h('div', { class: 'news' }, icon('alert'), h('p', {}, 'Another program uses these keys. Change them.')),
+    ...news(job));
 }
+
+/** Codes for keys that can't be used this way. The user is still choosing, so it keeps listening. */
+const refusals = ['shortcut', 'onlyalone', 'typing', 'editing', 'altgr', 'altalone', 'closes', 'winkey', 'f12'];
+
+async function setShortcut(job: Job, gesture: Gesture) {
+  if (listening) stop();
+  let code = '';
+  await save(job, { [job]: gesture }, (failure) => { code = failure.code; });
+  if (refusals.includes(code)) listenFor(job, gesture.way, message);
+  else if (code === 'clash') clash(job, gesture);
+}
+
+/** One press can't share its keys, because it would act before the second tap. Offers a way out. */
+function clash(job: Job, wanted: Gesture) {
+  const other: Job = job === 'read' ? 'write' : 'read';
+  const single = wanted.way === 'once' ? job : other;
+  const kept = wanted.way === 'once' ? view.settings[other].way : wanted.way;
+  const way: Way = kept === 'hold' ? 'twice' : 'hold';
+  const does = way === 'hold' ? 'Hold them' : 'Double-tap them';
+  message = {
+    at: job, bad: true,
+    what: single === job ? `One press would act before you can ${kept === 'hold' ? 'hold' : 'double-tap'} the keys for “${jobs[other].title}”.`
+      : `“${jobs[other].title}” already acts on one press of these keys.`,
+    fix: {
+      text: single === job ? `${does} instead` : `${does} for “${jobs[other].title}”`,
+      act: () => save(job, { [job]: wanted, [single]: { way, keys: wanted.keys } }),
+    },
+  };
+  draw();
+}
+
+function underShortcuts() {
+  const { read, write } = view.settings;
+  const reset = () => save('shortcuts', { read: usual, write: usual });
+  return h('div', { class: 'under' },
+    isSame(read, write) && h('p', { class: 'soft' }, 'Same for both: it reads if you last moved the mouse, and translates if you last typed.'),
+    h('div', { class: 'line' },
+      link('try', trying ? 'Close the sample chat' : 'Try it here', () => { trying = !trying; draw(); }),
+      !(isSame(read, usual) && isSame(write, usual)) && link('reset', 'Reset', reset)),
+    ...news('shortcuts'));
+}
+
+// ---- The sample chat ----
+
+const reply = ['sure, see you at 8', 'dale, nos vemos a las 8'];
+let written = reply[0];
+let said = '';
+
+function tryIt() {
+  const box = h('input', { id: 'reply', type: 'text', value: written, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Your reply', oninput: () => { written = box.value; } });
+  return h('section', { class: 'sample', 'aria-label': 'Sample chat' },
+    h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: 'es' }, '¿jugamos a las 8?')),
+    box,
+    h('p', { id: 'said', class: 'soft', role: 'status' }, said || 'Point at the message or type in your reply. Then do your shortcut.'));
+}
+
+/** The app noticed a shortcut in this window. It decides here in the same way as in a chat. */
+function tried({ read, write, typed }: { read: boolean; write: boolean; typed: boolean }) {
+  const box = document.getElementById('reply') as HTMLInputElement | null;
+  if (!box) return;
+  const pointed = document.querySelector('#sample:hover') !== null;
+  const reads = read && (!write || (pointed && !(typed && written.trim())));
+  if (reads && !pointed) said = 'That works. Now point at the message first.';
+  else if (reads) said = 'That reads the message: “want to play at 8?”';
+  else if (!written.trim()) said = 'That works. Now type something first.';
+  else {
+    const back = written === reply[1];
+    said = back ? 'That puts your own words back.' : 'That translates what you typed.';
+    if (back || written === reply[0]) box.value = written = reply[back ? 0 : 1];
+  }
+  document.getElementById('said')!.textContent = said;
+}
+
+/** Whether the app was asked to tell about shortcuts in this window. */
+let told = false;
+function tellTrying() {
+  const now = trying && !listening && !choosing;
+  if (now !== told) void invoke('try_shortcuts', { on: now });
+  told = now;
+}
+
+const modifiers: Record<string, string> = { Control: 'Ctrl', Shift: 'Shift', Alt: 'Alt', AltGraph: 'Alt', Meta: 'Win' };
 
 /** Draws after the click that took the focus away, because drawing removes the button under it. */
 const later = () => setTimeout(() => {
@@ -449,24 +556,38 @@ const later = () => setTimeout(() => {
 }, 200);
 
 let stop = () => {};
-function listenFor(name: ShortcutName) {
+/** Waits for new keys. `why` says what was wrong with the last ones. */
+function listenFor(job: Job, way: Way, why: typeof message = null) {
   stop();
-  listening = name;
-  message = null;
+  listening = { job, way };
+  message = why;
   draw();
+  document.getElementById(`${job}-keys`)?.focus();
+  /** Ctrl, Shift, Alt or the Windows key, as long as nothing else is pressed with it. */
+  let alone = '';
+  const done = (keys: string) => void setShortcut(job, { way, keys });
   const heard = (e: KeyboardEvent) => {
-    if (['Alt', 'Control', 'Shift', 'Meta', 'Tab'].includes(e.key)) return;
-    if (e.key === 'Enter' || e.key === ' ') return; // presses Cancel
+    const modifier = modifiers[e.key];
+    if (modifier) {
+      if (!e.repeat) alone = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length > 1 ? '' : modifier;
+      return e.preventDefault();
+    }
+    alone = '';
+    const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Win'].filter(Boolean);
+    // To move on, or to press Cancel.
+    if (e.key === 'Tab' || (!parts.length && ['Enter', ' '].includes(e.key))) return;
     e.preventDefault();
-    stop();
-    if (e.key === 'Escape') return;
+    if (e.key === 'Escape') return stop();
     // The letter on the key, as Windows counts it. `code` is only its place on a US keyboard.
-    const letter = /^[A-Z0-9]$/.exec(String.fromCharCode(e.keyCode))?.[0] ?? (/^F\d+$/.test(e.code) ? e.code : '');
-    const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', letter];
-    void save(name, { [name]: parts.filter(Boolean).join('+') });
+    const letter = /^[A-Z0-9]$/.exec(String.fromCharCode(e.keyCode))?.[0] ?? (/^F\d+$/.test(e.code) ? e.code : '?');
+    done([...parts, letter].join('+'));
+  };
+  const letGo = (e: KeyboardEvent) => {
+    if (alone && modifiers[e.key] === alone) done(alone);
   };
   const quit = () => {
     removeEventListener('keydown', heard, true);
+    removeEventListener('keyup', letGo, true);
     removeEventListener('blur', left);
     page.removeEventListener('focusout', left);
     stop = () => {};
@@ -479,10 +600,12 @@ function listenFor(name: ShortcutName) {
   };
   stop = () => {
     quit();
+    message = null;
     draw();
     if (stale) void refresh();
   };
   addEventListener('keydown', heard, true);
+  addEventListener('keyup', letGo, true);
   addEventListener('blur', left);
   page.addEventListener('focusout', left);
 }
@@ -516,7 +639,7 @@ function apps() {
 }
 
 function home() {
-  const { engine, apps: works, keepBoth, writeShortcut } = view.settings;
+  const { engine, apps: works, keepBoth } = view.settings;
   const problem = view.problem;
   const model = modelOf(engine!)?.name;
   const where = works.length > 2 ? `your ${works.length} apps` : works.map(appName).join(' and ');
@@ -532,8 +655,9 @@ function home() {
       h('div', {}, h('h1', { tabindex: -1 }, 'WordTaxi'), h('p', { class: status ? 'state bad' : 'state' }, status || `Ready in ${where}`))),
     problem && trouble(problem),
     h('section', { class: problem || !works.length ? 'shortcuts off' : 'shortcuts', 'aria-label': 'Shortcuts' },
-      shortcut('readShortcut', 'Read a message', 'Point at it, then press.'),
-      shortcut('writeShortcut', 'Translate what you typed', 'Press again to undo. You press Enter to send.')),
+      shortcut('read'), shortcut('write')),
+    underShortcuts(),
+    trying && tryIt(),
     h('div', { class: 'rows' },
       row('Your language', languagePicker(), ...news('language')),
       row('Translator',
@@ -543,10 +667,16 @@ function home() {
         engine === 'chatgpt' && web('usage', 'Manage usage'),
         ...news('translator')),
       row('Your text',
-        h('div', { class: 'modes', role: 'radiogroup', 'aria-label': `What ${writeShortcut} does with your text` },
+        h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Your text' },
           mode(false, 'Replace it with the translation'), mode(true, `Keep it, and add the translation under it${works.some((a) => a !== 'discord') ? ' (only in Discord)' : ''}`)),
         ...news('mode')),
-      row('Works in', apps())),
+      row('Works in', apps()),
+      row('Taxi',
+        h('div', { class: 'modes' }, h('label', {},
+          h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null, onchange: () => save('taxi', { taxi: !view.settings.taxi }) }),
+          'Show a taxi beside what would be translated')),
+        h('p', { class: 'soft' }, 'Click it to translate, if you forget the keys. Outside Discord, it shows only beside your own text.'),
+        ...news('taxi'))),
   ];
 }
 
@@ -572,9 +702,10 @@ function draw() {
   if (moved) page.querySelector('h1')!.focus();
   else if (kept) document.getElementById(kept)?.focus();
   waiting = !moved && document.activeElement?.id !== kept ? kept : '';
-  const words = busy?.text || (listening ? 'Press the new keys, or Esc to cancel.'
+  const words = busy?.text || (listening ? `${message ? `${message.what} ${message.todo ?? ''} ` : ''}${prompt(listening.way)}`
     : message ? `${message.what} ${message.todo ?? ''}` : installing ? 'Downloading. You can close this window.' : '');
   if (spoken.textContent !== words) spoken.textContent = words;
+  tellTrying();
 }
 
 view = await invoke<View>('view');
@@ -582,6 +713,7 @@ draw();
 if (view.downloading !== null) void watchDownload();
 // After a translation, which may have shown that something is wrong, or a finished download.
 void listen('changed', refresh);
+void listen<Parameters<typeof tried>[0]>('tried', ({ payload }) => tried(payload));
 if (view.account !== null) {
   try {
     plans = await invoke<Model[]>('chatgpt_models');

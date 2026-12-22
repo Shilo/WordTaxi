@@ -8,10 +8,11 @@ export interface Failure {
 /** The first sentence says what happened, the rest what to do. */
 const failures: Record<string, string> = {
   // The two shortcuts
-  nomessage: 'Point at a message, then press the keys again.',
+  nothing: 'Point at a message, or type your own first.',
+  nomessage: 'Point at a message, then try again.',
   notext: 'This message has no text.',
   notextbox: 'Click in the box where you type your message first.',
-  nothingcopied: 'Click in the message you are typing, then press the keys again.',
+  nothingcopied: 'Click in the message you are typing, then try again.',
   clipboard: "WordTaxi can't use your clipboard right now. Copy something else, then try again.",
   nodraft: 'Type your message first.',
   composing: 'Finish the word you are typing first.',
@@ -45,8 +46,16 @@ const failures: Record<string, string> = {
   download: "The model isn't on this PC yet. Download it first.",
   disk: "Couldn't set up the model.",
   // Settings
-  shortcut: 'Use Alt or Ctrl together with a letter, a number or an F key.',
-  sameshortcut: 'The two shortcuts must differ.',
+  shortcut: 'Use a letter or a number with Ctrl or Alt, or an F key.',
+  onlyalone: 'This key alone is a part of other shortcuts. Press another one with it, like Ctrl and E.',
+  typing: 'This key is for typing. Press Ctrl or Alt with it, or take an F key.',
+  editing: 'You need these keys for copying and editing. Pick others.',
+  altgr: 'Ctrl with Alt types special letters on many keyboards. Pick others.',
+  altalone: 'Alt opens menus. Use Ctrl or Shift, or press another key with it.',
+  closes: 'These keys close the window. Pick others.',
+  winkey: 'The Windows key belongs to Windows. Pick another one.',
+  f12: 'Windows keeps F12 for itself. Pick another one.',
+  clash: 'The first press would already do the other job.',
   save: "Couldn't save.",
 };
 
@@ -54,7 +63,7 @@ const failures: Record<string, string> = {
 const explained = new Set(['credit', 'model', 'blocked', 'disk', 'save', 'other', 'copy']);
 
 /** Nothing went wrong: the user only has to do something first. */
-export const isHint = (code: string) => ['nomessage', 'notext', 'notextbox', 'nothingcopied', 'nodraft', 'composing', 'long'].includes(code);
+export const isHint = (code: string) => ['nothing', 'nomessage', 'notext', 'notextbox', 'nothingcopied', 'nodraft', 'composing', 'long'].includes(code);
 
 /** What happened and what to do about it. */
 export function plainText(code: string): [string, string] {

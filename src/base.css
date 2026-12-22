@@ -1,4 +1,4 @@
-/* WordTaxi's look. Taxi yellow means "press this": the two keys, and the one button to press next.
+/* WordTaxi's look. Taxi yellow means "press this": the keys, and the one button to press next.
    It is always a filled area with dark text, because on white it is too pale for text and lines. */
 :root {
   color-scheme: light dark;
@@ -26,7 +26,7 @@ body, h1, h2, h3, p { margin: 0 }
 
 button, select, input { font: inherit; color: inherit }
 button, select { cursor: pointer }
-.plain, .main, .black, select, input[type=password] {
+.plain, .main, .black, select, input[type=password], input[type=text] {
   min-height: 34px;
   padding: 5px 12px;
   border: 1px solid var(--edge);
