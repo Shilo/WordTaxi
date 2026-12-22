@@ -4,14 +4,22 @@
 mod hidden;
 
 use hidden::{Reader, until};
+use std::path::{Path, PathBuf};
 use windows::{Win32::UI::Accessibility::*, core::Interface};
-use wordtaxi::{store::Files, translate::Engine, uia::title};
+use wordtaxi::{
+    store::{Files, Settings},
+    translate::Engine,
+    uia::title,
+};
 
-#[test]
-#[ignore = "starts the app on a hidden desktop"]
-fn the_first_start_asks_how_to_translate_and_saves_it() {
-    let folder = std::env::temp_dir().join(format!("wordtaxi-window-{}", std::process::id()));
+fn new_folder(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("wordtaxi-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
+    folder
+}
+
+/// Starts the app, does `test` with its settings window and what it saves, and cleans up.
+fn with_window(name: &str, folder: &Path, test: impl FnOnce(&Page, &Files)) {
     let program = format!(
         "\"{}/target/release/wordtaxi.exe\"",
         env!("CARGO_MANIFEST_DIR")
@@ -22,28 +30,83 @@ fn the_first_start_asks_how_to_translate_and_saves_it() {
         ("WORDTAXI_FOLDER", folder_name),
         ("WEBVIEW2_USER_DATA_FOLDER", folder_name),
     ];
-    let app = hidden::start("window", &program, &own);
+    let app = hidden::start(name, &program, &own);
     let window = app.window("the settings window", |w| title(w) == "WordTaxi");
-    let reader = Reader::new(window);
-    let named = |name: &str| until(name, || reader.find(UIA_NamePropertyId, name));
-
-    // The page shows it a moment before it can be picked.
-    let choice: IUIAutomationSelectionItemPattern = until("the choice", || {
-        let choice = named("An API key DeepSeek, Claude or OpenCode.");
-        unsafe { choice.GetCurrentPattern(UIA_SelectionItemPatternId) }
-            .ok()?
-            .cast()
-            .ok()
-    });
-    unsafe { choice.Select() }.unwrap();
-
-    named("DeepSeek API key");
-    let files = Files::new(folder.clone());
-    until("the saved choice", || {
-        (files.settings().unwrap().engine == Some(Engine::Deepseek)).then_some(())
-    });
+    test(
+        &Page(Reader::new(window)),
+        &Files::new(folder.to_path_buf()),
+    );
     drop(app);
     until("the browser to let go of its files", || {
-        std::fs::remove_dir_all(&folder).ok()
+        std::fs::remove_dir_all(folder).ok()
+    });
+}
+
+struct Page(Reader);
+
+impl Page {
+    fn named(&self, name: &str) -> IUIAutomationElement {
+        until(name, || self.0.find(UIA_NamePropertyId, name))
+    }
+
+    /// The page shows a control a moment before it can be used.
+    fn usable<T: Interface>(&self, name: &str, pattern: UIA_PATTERN_ID) -> T {
+        until(name, || {
+            unsafe { self.named(name).GetCurrentPattern(pattern) }
+                .ok()?
+                .cast()
+                .ok()
+        })
+    }
+
+    fn press(&self, name: &str) {
+        let button: IUIAutomationInvokePattern = self.usable(name, UIA_InvokePatternId);
+        unsafe { button.Invoke() }.unwrap();
+    }
+}
+
+#[test]
+#[ignore = "starts the app on a hidden desktop"]
+fn the_first_start_asks_for_a_language_and_a_translator() {
+    let folder = new_folder("first");
+    with_window("first", &folder, |page, files| {
+        let language: IUIAutomationValuePattern = page.usable("Your language", UIA_ValuePatternId);
+        assert_eq!(
+            unsafe { language.CurrentValue() }.unwrap().to_string(),
+            Settings::default().my_language,
+            "it starts with the language of Windows"
+        );
+        page.press("Enter a key");
+        page.named("DeepSeek API key");
+        // Looking is not choosing.
+        assert_eq!(files.settings().unwrap().engine, None);
+    });
+}
+
+#[test]
+#[ignore = "starts the app on a hidden desktop"]
+fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
+    let folder = new_folder("home");
+    let files = Files::new(folder.clone());
+    let settings = Settings {
+        engine: Some(Engine::Deepseek),
+        ..Settings::default()
+    };
+    files.save_settings(&settings).unwrap();
+    with_window("home", &folder, |page, files| {
+        // There is no key, so the window opens and says so, with the button that fixes it.
+        page.named("The API key is missing.");
+        page.named("Change Alt+W");
+        let both: IUIAutomationSelectionItemPattern = page.usable(
+            "Keep it, and add the translation under it",
+            UIA_SelectionItemPatternId,
+        );
+        unsafe { both.Select() }.unwrap();
+        until("the saved choice", || {
+            files.settings().unwrap().keep_both.then_some(())
+        });
+        page.press("Add a key");
+        page.named("DeepSeek API key");
+        assert_eq!(files.settings().unwrap().engine, Some(Engine::Deepseek));
     });
 }

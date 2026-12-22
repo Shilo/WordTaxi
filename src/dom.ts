@@ -7,6 +7,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   ...children: Child[]
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
+  if (element instanceof HTMLButtonElement) element.type = 'button'; // never submits a form by accident
   for (const [name, value] of Object.entries(properties)) {
     if (value === undefined || value === false) continue;
     if (name.startsWith('on')) element.addEventListener(name.slice(2), value as EventListener);
@@ -16,4 +17,29 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-export const keys = (shortcut: string) => h('kbd', {}, shortcut.replaceAll('+', ' '));
+const icons = {
+  close: 'M4 4l8 8M12 4l-8 8',
+  down: 'M4 6l4 4 4-4',
+  back: 'M13 8H3M7 4L3 8l4 4',
+  out: 'M6 4h6v6M12 4L4 12',
+  tick: 'M3.5 8.5l3 3 6-7',
+  // A filled circle with the "!" left open.
+  alert: 'M8 .8a7.2 7.2 0 1 0 0 14.4A7.2 7.2 0 0 0 8 .8ZM7 4h2v5.2H7ZM7 10.6h2v2H7Z',
+};
+
+export function icon(name: keyof typeof icons) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('class', `icon icon-${name}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', icons[name]);
+  svg.append(path);
+  return svg;
+}
+
+/** Keeps someone's words in their own direction, such as Hebrew, inside a sentence in English. */
+export const apart = (text: string) => `\u2068${text}\u2069`;
+
+export const keys = (shortcut: string) =>
+  h('span', { class: 'keys' }, ...shortcut.split('+').flatMap((k, i) => [i > 0 && '+', h('kbd', {}, k)]));

@@ -45,14 +45,6 @@ fn default_model(models: &[Model]) -> Option<&Model> {
         .or(models.first())
 }
 
-/// Asks for one word, because an account can sign in and list models without being allowed to use them.
-pub async fn check(app: &App) -> Result<(), Failure> {
-    let model = app.settings().model(Engine::Chatgpt).to_string();
-    ask(app, &model, "Reply with only the word OK.", "OK")
-        .await
-        .map(drop)
-}
-
 pub async fn ask(app: &App, model: &str, system: &str, text: &str) -> Result<String, Failure> {
     let token = signin::access_token(app).await?;
     let body = json!({

@@ -383,7 +383,7 @@ fn both_shortcuts_work_with_real_keys() {
     let start = Instant::now();
     println!(
         "read: {} ({} ms)",
-        s.bubble_says("the reading", 12, "English"),
+        s.bubble_says("the reading", 12, "From "),
         start.elapsed().as_millis()
     );
     s.keys(&alt_w, 60);
@@ -399,14 +399,14 @@ fn both_shortcuts_work_with_real_keys() {
     println!("written: {theirs}");
     println!(
         "bubble: {}",
-        s.bubble_says("the bubble", 3, "puts your text back")
+        s.bubble_says("the bubble", 3, "to undo")
     );
     s.keys(&alt_t, 60);
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
 
     // Change the language with the mouse. The bubble must not end up with the focus.
     s.keys(&alt_t, 60);
-    s.bubble_says("the bubble", 12, "puts your text back");
+    s.bubble_says("the bubble", 12, "to undo");
     s.click_in_bubble("Change the language");
     s.click_in_bubble("German");
     let german = s.draft_is("German", 12, |d| {

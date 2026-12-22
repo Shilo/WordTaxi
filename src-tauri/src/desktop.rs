@@ -15,7 +15,7 @@ use crate::{
 use serde::Serialize;
 use std::{
     collections::HashMap,
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter};
@@ -88,12 +88,15 @@ enum Bubble {
     /// The translation (or the user's own text) with a Copy button, when typing it wasn't safe.
     Offer {
         why: &'static str,
-        to: String,
+        /// It is the user's own text.
+        mine: bool,
         text: String,
     },
     Note {
         code: &'static str,
         detail: String,
+        /// The settings window can fix it.
+        fix: bool,
     },
 }
 
@@ -138,14 +141,25 @@ impl Desktop {
     }
 }
 
-/// Whether no other program has taken this shortcut.
-pub fn is_free(shortcut: Shortcut) -> bool {
+/// The shortcuts this app has at the moment. Locked while any are taken, given back or tried.
+static HELD: Mutex<Vec<Shortcut>> = Mutex::new(Vec::new());
+
+fn held() -> MutexGuard<'static, Vec<Shortcut>> {
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether another program has this shortcut.
+pub fn is_taken(shortcut: Shortcut) -> bool {
+    let held = held();
+    if held.contains(&shortcut) {
+        return false;
+    }
     unsafe {
         let free = RegisterHotKey(None, 9, shortcut.modifiers, shortcut.key).is_ok();
         if free {
             let _ = UnregisterHotKey(None, 9);
         }
-        free
+        !free
     }
 }
 
@@ -185,7 +199,8 @@ enum Shown {
         text: String,
     },
     Working,
-    Note(Instant),
+    /// Until when. One with a button has no end.
+    Note(Option<Instant>),
 }
 
 struct Worker {
@@ -303,6 +318,8 @@ impl Worker {
                 let Some(waiting) = self.waiting.take() else {
                     return;
                 };
+                // It may show whether the translator works.
+                let _ = self.handle.emit_to("settings", "changed", ());
                 match (waiting.task, result) {
                     (Task::Read { found, chat }, Ok(t)) => self.show_reading(found, &chat, t),
                     (Task::Write(write), Ok(t)) => self.write(write, &t.text),
@@ -399,9 +416,11 @@ impl Worker {
             Shortcut::parse(&settings.read_shortcut).zip(Shortcut::parse(&settings.write_shortcut));
         if let Some((read, write)) = parsed {
             // The settings window tells the user when another program already has one of them.
-            unsafe {
-                let _ = RegisterHotKey(None, READ, read.modifiers, read.key);
-                let _ = RegisterHotKey(None, WRITE, write.modifiers, write.key);
+            let mut held = held();
+            for (id, s) in [(READ, read), (WRITE, write)] {
+                if unsafe { RegisterHotKey(None, id, s.modifiers, s.key) }.is_ok() {
+                    held.push(s);
+                }
             }
             self.shortcuts = Some((read, write));
         }
@@ -409,6 +428,8 @@ impl Worker {
 
     fn release(&mut self) {
         if self.shortcuts.take().is_some() {
+            let mut held = held();
+            held.clear();
             unsafe {
                 let _ = UnregisterHotKey(None, READ);
                 let _ = UnregisterHotKey(None, WRITE);
@@ -570,7 +591,7 @@ impl Worker {
             match self.put(&now, &undo.original) {
                 Ok(()) => self.undo = None,
                 // Still there for another try, as long as the text in the box stays the same.
-                Err(why) => self.offer(why, now, undo.to, undo.original),
+                Err(why) => self.offer(why, now, true, undo.original),
             }
             return;
         }
@@ -663,12 +684,9 @@ impl Worker {
         };
         if let Err(why) = result {
             // After a half-finished write, the user's own words are what must not get lost.
-            let text = if why == Blocked::Unsure {
-                write.original
-            } else {
-                new
-            };
-            return self.offer(why, write.draft, write.to, text);
+            let mine = why == Blocked::Unsure;
+            let text = if mine { write.original } else { new };
+            return self.offer(why, write.draft, mine, text);
         }
         let settings = self.app.settings();
         let bubble = Bubble::Written {
@@ -721,7 +739,7 @@ impl Worker {
         self.uia.replace(draft, new, in_place, type_text)
     }
 
-    fn offer(&mut self, why: Blocked, draft: Draft, to: String, text: String) {
+    fn offer(&mut self, why: Blocked, draft: Draft, mine: bool, text: String) {
         let why = match why {
             Blocked::Changed => "changed",
             Blocked::Rich => "rich",
@@ -734,7 +752,7 @@ impl Worker {
             draft,
             text: text.clone(),
         };
-        self.show(shown, Bubble::Offer { why, to, text });
+        self.show(shown, Bubble::Offer { why, mine, text });
     }
 
     // ---- Asking the engine ----
@@ -761,7 +779,11 @@ impl Worker {
     }
 
     fn note(&mut self, code: &'static str, detail: String) {
-        self.show(Shown::Note(Instant::now()), Bubble::Note { code, detail });
+        let failure = Failure::with(code, detail);
+        let fix = failure.fixed_in_settings();
+        let end = (!fix).then(|| Instant::now() + Duration::from_secs(5));
+        let detail = failure.detail;
+        self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
     }
 
     /// The page draws it, then answers with `Fit`, and only then it appears.
@@ -855,7 +877,7 @@ impl Worker {
             Some(Shown::Written(write) | Shown::Ask(write)) => {
                 !self.uia.same_text(&write.draft) || (write.draft.is_hidden() && touched)
             }
-            Some(Shown::Note(since)) => since.elapsed() > Duration::from_secs(5),
+            Some(Shown::Note(end)) => end.is_some_and(|e| Instant::now() > e),
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             Some(Shown::Working) | None => false,
         };
@@ -960,6 +982,29 @@ mod tests {
     fn the_bubble_goes_beside_what_it_is_about() {
         assert_eq!(position(at(50, 100), (300, 80), SCREEN, false), (50, 140));
         assert_eq!(position(at(50, 700), (300, 80), SCREEN, true), (50, 620));
+    }
+
+    #[test]
+    fn its_own_shortcuts_are_not_taken_by_another_program() {
+        let shortcut = Shortcut::parse("Ctrl+Alt+Shift+F11").unwrap();
+        let (ready, taken) = mpsc::channel();
+        let (done, end) = mpsc::channel::<()>();
+        let other = std::thread::spawn(move || {
+            let hot = unsafe { RegisterHotKey(None, 1, shortcut.modifiers, shortcut.key) };
+            ready.send(hot.is_ok()).unwrap();
+            let _ = end.recv(); // Windows frees it when this thread ends
+        });
+        assert!(
+            taken.recv().unwrap(),
+            "the shortcut was free before the test"
+        );
+        assert!(is_taken(shortcut));
+        held().push(shortcut);
+        assert!(!is_taken(shortcut));
+        held().clear();
+        drop(done);
+        other.join().unwrap();
+        assert!(!is_taken(shortcut));
     }
 
     #[test]

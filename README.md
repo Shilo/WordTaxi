@@ -32,9 +32,11 @@ Where the text is hidden:
 
 | | Cost | Your messages go to |
 | --- | --- | --- |
-| **My ChatGPT plan** (Plus or Pro) | Uses your plan's allowance | OpenAI |
-| **An API key** for DeepSeek, Claude or OpenCode | Pay as you go | That service |
-| **This PC** | Free, 1.4 GB download, 2 GB of memory | Nobody |
+| **This PC** | Free, 1.4 GB download, 2 GB of memory. Weaker with slang | Nobody |
+| **ChatGPT** Plus or Pro plan | Counts toward your plan's usage | OpenAI |
+| **API key** for DeepSeek, Claude or OpenCode | You pay for what you use | That service |
+
+You can change it at any time. The one in use stays until the new one has passed a test.
 
 A Claude subscription can't be used, because [Anthropic doesn't allow it in other apps](https://code.claude.com/docs/en/legal-and-compliance). OpenCode works with its pay-as-you-go credit, not with the Go subscription, which is [meant for coding agents](https://opencode.ai/docs/console/go).
 
@@ -81,4 +83,4 @@ Two more, for apps that hide their text:
 - [Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) by Tencent (Apache-2.0) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), downloaded when you pick **This PC**.
 - [QuickTranslate](https://github.com/sleax-dev/quicktranslate) (MIT) showed that Discord can be read this way.
 
-MIT license. How the design was chosen: [docs/research](docs/research/README.md).
+MIT license. How the design was chosen: [docs/research](docs/research/README.md). How it looks and sounds: [docs/brand.md](docs/brand.md).
