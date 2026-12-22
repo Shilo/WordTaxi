@@ -85,6 +85,11 @@ impl Gesture {
 }
 
 impl Trigger {
+    /// Whether Windows has no shortcut for this, so that the keys must be watched.
+    pub fn is_watched(self) -> bool {
+        matches!(self.keys, Keys::Alone(_))
+    }
+
     /// Whether one of the two would already act on the first press of the other.
     pub fn clashes(self, other: Self) -> bool {
         let once = self.way == Way::Once || other.way == Way::Once;
@@ -154,13 +159,6 @@ impl Presses {
             together: Progress::default(),
             from: now,
         }
-    }
-
-    /// Whether Windows has no shortcut for this, so that the keys must be watched.
-    pub fn must_watch(&self) -> bool {
-        [self.read, self.write]
-            .iter()
-            .any(|t| matches!(t.keys, Keys::Alone(_)))
     }
 
     fn asked(&self, keys: Keys, way: Way) -> Option<Asked> {
@@ -278,6 +276,7 @@ impl Presses {
 
     /// To call at least every `wait`, after all keys that Windows has for us.
     pub fn look(&mut self, now: u32, is_down: impl Fn(VIRTUAL_KEY) -> bool) -> Option<Asked> {
+        self.held.retain(|k| is_down(*k)); // Windows doesn't always tell, while it is locked for example
         if let Some(down) = self.together.down
             && let Keys::Together(shortcut) = down.keys
             && !is_down(VIRTUAL_KEY(shortcut.key as u16))
@@ -548,13 +547,13 @@ mod tests {
     #[test]
     fn a_hold_starts_while_the_key_is_down() {
         let mut p = presses((Way::Twice, CTRL), (Way::Hold, CTRL));
-        let up = |_| panic!("only for keys that are not watched");
+        let down = |_| true;
         p.key(VK_CONTROL, true, 1000);
         assert_eq!(p.wait(1100), Some(400));
         p.key(VK_CONTROL, true, 1300); // repeats
-        assert_eq!(p.look(1499, up), None);
-        assert_eq!(p.look(1500, up), WRITE);
-        assert_eq!(p.look(1600, up), None, "only once");
+        assert_eq!(p.look(1499, down), None);
+        assert_eq!(p.look(1500, down), WRITE);
+        assert_eq!(p.look(1600, down), None, "only once");
         assert_eq!(p.wait(1600), None);
         assert_eq!(p.key(VK_CONTROL, false, 3000), None);
         p.tap(VK_CONTROL, 4000, 80);
@@ -582,7 +581,7 @@ mod tests {
         let (_, keys_r) = together("Alt+R");
         let (e_reads, r_writes) = (true, false);
         let mut p = presses((Way::Once, keys_e), (Way::Twice, keys_r));
-        assert!(!p.must_watch());
+        assert!(!p.read.is_watched() && !p.write.is_watched());
         assert_eq!(p.shortcut(e_reads, 1000), READ);
         assert_eq!(p.shortcut(e_reads, 1100), READ, "each press counts");
         assert_eq!(p.shortcut(r_writes, 2000), None);
@@ -613,7 +612,7 @@ mod tests {
         let (e, keys) = together("Ctrl+E");
         let key = VIRTUAL_KEY(e.key as u16);
         let mut p = presses((Way::Hold, CTRL), (Way::Twice, keys));
-        assert!(p.must_watch());
+        assert!(p.read.is_watched());
         p.key(VK_CONTROL, true, 1000);
         p.key(key, true, 1100);
         assert_eq!(p.shortcut(false, 1100), None);
@@ -621,6 +620,15 @@ mod tests {
         p.key(key, true, 1300);
         assert_eq!(p.shortcut(false, 1300), WRITE);
         assert_eq!(p.look(1900, |_| true), None, "Ctrl was for Ctrl+E");
+    }
+
+    #[test]
+    fn a_key_that_got_stuck_does_not_stay_in_the_way() {
+        let mut p = twice_ctrl();
+        p.key(VK_MENU, true, 500); // let go just when another app came to the front
+        p.look(900, |_| false);
+        p.tap(VK_CONTROL, 1000, 80);
+        assert_eq!(p.tap(VK_CONTROL, 1200, 80), BOTH);
     }
 
     #[test]

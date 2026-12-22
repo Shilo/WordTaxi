@@ -666,9 +666,9 @@ impl Worker {
                 held.push(s);
             }
         }
-        let presses = Presses::new(read, write, keys::holding(), now());
-        self.watcher.keyboard(presses.must_watch());
-        self.presses = Some(presses);
+        self.watcher
+            .keyboard(read.is_watched() || write.is_watched());
+        self.presses = Some(Presses::new(read, write, keys::holding(), now()));
     }
 
     fn release(&mut self) {
