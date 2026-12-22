@@ -13,7 +13,7 @@ use crate::{
     store::chat_key,
     taxi::{self, Taxi},
     translate::{self, Direction, Failure, Translation},
-    uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, Words, same_rect},
+    uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, Words, is_over, same_rect},
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use serde::Serialize;
@@ -692,7 +692,12 @@ impl Worker {
 
     /// The error is a code for when there is nothing to read.
     fn press_read(&mut self) -> Result<(), &'static str> {
-        self.read_at(pointer())
+        let pointer = pointer();
+        let on_taxi = self.taxi.place().is_some_and(|t| inside(t, pointer, 0));
+        match self.target {
+            Some(Target::Message(_, spot)) if on_taxi => self.read_at(spot),
+            _ => self.read_at(pointer),
+        }
     }
 
     fn read_at(&mut self, pointer: POINT) -> Result<(), &'static str> {
@@ -1252,8 +1257,8 @@ impl Worker {
     fn next_target(&self, window: HWND, pointer: POINT) -> Option<Target> {
         let draft = || self.uia.draft(window).ok().map(Target::Draft);
         let message = || {
-            let words = self.uia.words_at(window, pointer)?;
-            Some(Target::Message(words, pointer))
+            let words = is_over(window, pointer).then(|| self.uia.words_at(pointer))?;
+            Some(Target::Message(words?, pointer))
         };
         if self.hands.typed() {
             draft().or_else(message)

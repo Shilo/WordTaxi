@@ -23,13 +23,15 @@ use windows::{
             },
         },
     },
-    core::{BSTR, Interface, Result},
+    core::{Interface, Result},
 };
 
 pub struct Uia {
     automation: IUIAutomation,
     walker: IUIAutomationTreeWalker,
     snapshot: IUIAutomationCacheRequest,
+    /// The same without any text.
+    places: IUIAutomationCacheRequest,
     /// Matches what a window with readable content has at least one of.
     content: IUIAutomationCondition,
 }
@@ -109,6 +111,12 @@ pub enum Blocked {
     Unsure,
 }
 
+/// Whether this window is the one that shows at this spot.
+pub fn is_over(window: HWND, point: POINT) -> bool {
+    let top = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+    top == window
+}
+
 pub fn same_rect(a: RECT, b: RECT) -> bool {
     (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
 }
@@ -163,19 +171,28 @@ impl Uia {
             limits.SetConnectionTimeout(1000)?;
             limits.SetTransactionTimeout(1500)?;
 
-            let snapshot = automation.CreateCacheRequest()?;
-            for property in [
+            let snapshot_of = |properties: &[UIA_PROPERTY_ID]| {
+                let request = automation.CreateCacheRequest()?;
+                for property in properties {
+                    request.AddProperty(*property)?;
+                }
+                request.SetTreeScope(TreeScope_Subtree)?;
+                request.SetTreeFilter(&automation.RawViewCondition()?)?;
+                request.SetAutomationElementMode(AutomationElementMode_None)?;
+                Ok::<_, windows::core::Error>(request)
+            };
+            let snapshot = snapshot_of(&[
                 UIA_ControlTypePropertyId,
                 UIA_AutomationIdPropertyId,
                 UIA_NamePropertyId,
                 UIA_BoundingRectanglePropertyId,
                 UIA_AriaRolePropertyId,
-            ] {
-                snapshot.AddProperty(property)?;
-            }
-            snapshot.SetTreeScope(TreeScope_Subtree)?;
-            snapshot.SetTreeFilter(&automation.RawViewCondition()?)?;
-            snapshot.SetAutomationElementMode(AutomationElementMode_None)?;
+            ])?;
+            let places = snapshot_of(&[
+                UIA_ControlTypePropertyId,
+                UIA_AutomationIdPropertyId,
+                UIA_BoundingRectanglePropertyId,
+            ])?;
 
             // Not buttons: a title bar has those even when there is nothing else.
             let kinds = [
@@ -196,6 +213,7 @@ impl Uia {
                 walker: automation.RawViewWalker()?,
                 automation,
                 snapshot,
+                places,
             })
         }
     }
@@ -218,7 +236,7 @@ impl Uia {
 
     /// The message at this spot, if the spot belongs to this window and not to one beside or over it.
     pub fn message_in(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
-        let inside = || unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } == window;
+        let inside = || is_over(window, point);
         if !inside() {
             return Err(ReadError::NoMessage);
         }
@@ -268,10 +286,7 @@ impl Uia {
 
     /// Where the Discord message at this spot is, and where its words are, if it has any. It doesn't
     /// look at what they say.
-    pub fn words_at(&self, window: HWND, point: POINT) -> Option<Words> {
-        if unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } != window {
-            return None;
-        }
+    pub fn words_at(&self, point: POINT) -> Option<Words> {
         let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
         let (element, id) = self.discord_message(&leaf)?;
         let rect = unsafe { element.CurrentBoundingRectangle() }.ok()?;
@@ -283,25 +298,27 @@ impl Uia {
     }
 
     fn words_in(&self, element: &IUIAutomationElement, id: &str) -> Option<RECT> {
-        unsafe {
-            let id = BSTR::from(format!("message-content-{id}")).into();
-            let is_content = self
-                .automation
-                .CreatePropertyCondition(UIA_AutomationIdPropertyId, &id)
-                .ok()?;
-            let is_text = self
-                .automation
-                .CreatePropertyCondition(UIA_ControlTypePropertyId, &UIA_TextControlTypeId.0.into())
-                .ok()?;
-            let content = element.FindFirst(TreeScope_Descendants, &is_content).ok()?;
-            let parts = content.FindAll(TreeScope_Descendants, &is_text).ok()?;
-            let parts = (0..parts.Length().ok()?).filter_map(|i| {
-                let rect = parts.GetElement(i).ok()?.CurrentBoundingRectangle().ok()?;
-                (rect.right > rect.left).then_some(rect)
-            });
-            // The last words: they end the lowest, and there the furthest to the right.
-            parts.max_by_key(|r| (r.bottom, r.right))
+        fn find(element: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
+            if unsafe { element.CachedAutomationId() }.is_ok_and(|i| i == id) {
+                return Some(element);
+            }
+            children_of(&element).find_map(|child| find(child, id))
         }
+        fn collect(element: &IUIAutomationElement, all: &mut Vec<RECT>) {
+            if unsafe { element.CachedControlType() } == Ok(UIA_TextControlTypeId) {
+                all.extend(unsafe { element.CachedBoundingRectangle() });
+            }
+            for child in children_of(element) {
+                collect(&child, all);
+            }
+        }
+        let root = unsafe { element.BuildUpdatedCache(&self.places) }.ok()?;
+        let content = find(root, &format!("message-content-{id}"))?;
+        let mut parts = Vec::new();
+        collect(&content, &mut parts);
+        // The last words: they end the lowest, and there the furthest to the right.
+        let parts = parts.into_iter().filter(|r| r.right > r.left);
+        parts.max_by_key(|r| (r.bottom, r.right))
     }
 
     /// Whether these are no longer where they were.
@@ -742,6 +759,14 @@ fn selection(pattern: &IUIAutomationTextPattern) -> Option<String> {
     }
 }
 
+fn children_of(element: &IUIAutomationElement) -> impl Iterator<Item = IUIAutomationElement> {
+    let list = unsafe { element.GetCachedChildren() }.ok();
+    let count = list
+        .as_ref()
+        .map_or(0, |l| unsafe { l.Length() }.unwrap_or(0));
+    (0..count).filter_map(move |i| unsafe { list.as_ref()?.GetElement(i) }.ok())
+}
+
 #[allow(non_upper_case_globals)]
 fn node_from_cache(element: &IUIAutomationElement) -> Node {
     unsafe {
@@ -754,12 +779,9 @@ fn node_from_cache(element: &IUIAutomationElement) -> Node {
             UIA_ListControlTypeId => Kind::List,
             _ => Kind::Other,
         };
-        let mut children = Vec::new();
-        if let Ok(list) = element.GetCachedChildren() {
-            for i in 0..list.Length().unwrap_or(0) {
-                children.extend(list.GetElement(i).ok().as_ref().map(node_from_cache));
-            }
-        }
+        let children = children_of(element)
+            .map(|child| node_from_cache(&child))
+            .collect();
         Node {
             kind,
             id: element.CachedAutomationId().unwrap_or_default().to_string(),

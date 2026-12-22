@@ -126,14 +126,17 @@ impl Browser {
     }
 
     fn message(&self, id: &str, x: i32) -> Result<String, ReadError> {
+        self.uia.message_at(self.spot(id, x)).map(|m| m.text)
+    }
+
+    /// Near the bottom of this message.
+    fn spot(&self, id: &str, x: i32) -> POINT {
         let item = self.find(UIA_AutomationIdPropertyId, id).expect(id);
         let r = unsafe { item.CurrentBoundingRectangle() }.unwrap();
-        self.uia
-            .message_at(POINT {
-                x: r.left + x,
-                y: r.bottom - 14,
-            })
-            .map(|m| m.text)
+        POINT {
+            x: r.left + x,
+            y: r.bottom - 14,
+        }
     }
 }
 
@@ -141,6 +144,15 @@ impl Browser {
 #[ignore = "opens a browser on a hidden desktop"]
 fn reads_the_message_under_the_pointer() {
     let b = Browser::open("read");
+    // The taxi goes beside the last word, wherever on the message the pointer is.
+    let words = b.uia.words_at(b.spot("chat-messages-1-0", 30)).unwrap();
+    let (message, last) = (words.rect, words.words.unwrap());
+    assert!(
+        last.left >= message.left && last.right < message.right - 100,
+        "{last:?} in {message:?}"
+    );
+    assert!(last.top >= message.top && last.bottom <= message.bottom);
+    assert!(!b.uia.words_moved(&words));
     let read = |id| b.message(id, 30);
     assert_eq!(
         read("chat-messages-1-0").as_deref(),
