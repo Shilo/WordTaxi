@@ -240,7 +240,12 @@ impl Uia {
         if !inside() {
             return Err(ReadError::NoMessage);
         }
-        let found = self.message_at(point);
+        // Browsers and Discord first guess what is there, and only know it a moment later.
+        let mut found = Err(ReadError::NoMessage);
+        wait_for(Duration::from_millis(100), || {
+            found = self.message_at(point);
+            !matches!(found, Err(ReadError::NoMessage))
+        });
         // Another window may have come over it in the meantime, and then it was that one's text.
         if inside() {
             found
