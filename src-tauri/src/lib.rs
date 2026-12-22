@@ -2,6 +2,7 @@ pub mod clipboard;
 pub mod desktop;
 pub mod draft;
 pub mod hands;
+mod icon;
 pub mod job;
 pub mod keys;
 pub mod languages;

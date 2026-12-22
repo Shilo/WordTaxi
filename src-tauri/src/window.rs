@@ -3,6 +3,7 @@
 use crate::{
     App,
     desktop::{self, Desktop, Event},
+    icon,
     languages::LANGUAGES,
     presses::{self, Gesture},
     store::{self, Settings},
@@ -12,7 +13,9 @@ use crate::{
 use serde::Serialize;
 use std::{collections::HashMap, sync::Arc, time::Instant};
 use tauri::{
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+    image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -20,8 +23,11 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 use windows::{
     Win32::{
-        Foundation::HWND,
-        UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},
+        Foundation::{HWND, LPARAM, WPARAM},
+        UI::WindowsAndMessaging::{
+            DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR, MessageBoxW,
+            SM_CXSMICON, SendMessageW, WM_SETICON,
+        },
     },
     core::{HSTRING, w},
 };
@@ -357,11 +363,31 @@ fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
         window.unminimize()?;
         return window.set_focus();
     }
-    WebviewWindowBuilder::new(handle, "settings", WebviewUrl::App("settings.html".into()))
-        .title("WordTaxi")
-        .inner_size(560.0, 720.0)
-        .min_inner_size(400.0, 420.0)
-        .build()?;
+    let window =
+        WebviewWindowBuilder::new(handle, "settings", WebviewUrl::App("settings.html".into()))
+            .title("WordTaxi")
+            .inner_size(560.0, 720.0)
+            .min_inner_size(400.0, 420.0)
+            .build()?;
+    let _ = give_icons(&window); // a blurry icon is no reason to go without the window
+    Ok(())
+}
+
+/// Without these, the title bar and the taskbar both shrink the drawing for 32 pixels, and blur it.
+fn give_icons(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> {
+    let hwnd = window.hwnd()?;
+    let scale = window.scale_factor()?;
+    for (place, size) in [(ICON_SMALL, 16.0), (ICON_BIG, 24.0)] {
+        // As a number, because the window's listener may run on any thread.
+        let icon = icon::load((size * scale).round() as i32)?.0 as isize;
+        let place = Some(WPARAM(place as usize));
+        unsafe { SendMessageW(hwnd, WM_SETICON, place, Some(LPARAM(icon))) };
+        window.on_window_event(move |event| {
+            if let WindowEvent::Destroyed = event {
+                let _ = unsafe { DestroyIcon(HICON(icon as *mut _)) };
+            }
+        });
+    }
     Ok(())
 }
 
@@ -408,8 +434,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let tray_size = unsafe { GetSystemMetrics(SM_CXSMICON) } as u32;
     TrayIconBuilder::new()
-        .icon(app.default_window_icon().ok_or("no icon")?.clone())
+        .icon(Image::from_app_icon_resource(tray_size)?)
         .tooltip("WordTaxi")
         .menu(&Menu::with_items(app, &[&settings, &quit])?)
         .show_menu_on_left_click(false)

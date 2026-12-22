@@ -5,7 +5,14 @@ mod hidden;
 
 use hidden::{Reader, until};
 use std::path::{Path, PathBuf};
-use windows::{Win32::UI::Accessibility::*, core::Interface};
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, WPARAM},
+        Graphics::Gdi::{BITMAP, DeleteObject, GetObjectW},
+        UI::{Accessibility::*, HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+    },
+    core::Interface,
+};
 use wordtaxi::{
     presses::{Gesture, Way},
     store::{Files, Settings},
@@ -34,7 +41,7 @@ fn with_window(name: &str, folder: &Path, test: impl FnOnce(&Page, &Files)) {
     let app = hidden::start(name, &program, &own);
     let window = app.window("the settings window", |w| title(w) == "WordTaxi");
     test(
-        &Page(Reader::new(window)),
+        &Page(Reader::new(window), window),
         &Files::new(folder.to_path_buf()),
     );
     drop(app);
@@ -43,7 +50,7 @@ fn with_window(name: &str, folder: &Path, test: impl FnOnce(&Page, &Files)) {
     });
 }
 
-struct Page(Reader);
+struct Page(Reader, HWND);
 
 impl Page {
     fn named(&self, name: &str) -> IUIAutomationElement {
@@ -68,6 +75,26 @@ impl Page {
         let _ = unsafe { option.Select() };
     }
 
+    /// How wide the icon is that the title bar or the taskbar gets, on a screen at 100%.
+    fn icon(&self, place: u32) -> i32 {
+        until("the window's icon", || unsafe {
+            let icon = SendMessageW(
+                self.1,
+                WM_GETICON,
+                Some(WPARAM(place as usize)),
+                Some(LPARAM(0)),
+            );
+            let mut parts = ICONINFO::default();
+            GetIconInfo(HICON(icon.0 as *mut _), &mut parts).ok()?;
+            let mut picture = BITMAP::default();
+            let room = Some((&raw mut picture).cast());
+            GetObjectW(parts.hbmColor.into(), size_of::<BITMAP>() as i32, room);
+            let _ = DeleteObject(parts.hbmColor.into());
+            let _ = DeleteObject(parts.hbmMask.into());
+            Some(picture.bmWidth * 96 / GetDpiForWindow(self.1) as i32)
+        })
+    }
+
     fn press(&self, name: &str) {
         let button: IUIAutomationInvokePattern = self.usable(name, UIA_InvokePatternId);
         let _ = unsafe { button.Invoke() }; // the same
@@ -85,6 +112,9 @@ fn the_first_start_asks_for_a_language_and_a_translator() {
             Settings::default().my_language,
             "it starts with the language of Windows"
         );
+        until("icons that Windows need not shrink", || {
+            (page.icon(ICON_SMALL) == 16 && page.icon(ICON_BIG) == 24).then_some(())
+        });
         page.press("Enter a key");
         page.named("DeepSeek API key");
         // Looking is not choosing.
