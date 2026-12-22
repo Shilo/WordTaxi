@@ -1,7 +1,7 @@
 //! Borrows a clipboard and gives it back. In a window station of its own, which has a clipboard of
 //! its own, so the user's is never touched. One test, because the station is for the whole program.
 
-use std::time::Duration;
+use std::{sync::mpsc::RecvTimeoutError, time::Duration};
 use windows::{
     Win32::{
         Foundation::{HANDLE, HWND},
@@ -10,7 +10,10 @@ use windows::{
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
             StationsAndDesktops::{CreateWindowStationW, SetProcessWindowStation},
         },
-        UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE},
+        UI::WindowsAndMessaging::{
+            CreateWindowExW, HWND_MESSAGE, MSG, PM_NOREMOVE, PeekMessageW, WINDOW_EX_STYLE,
+            WINDOW_STYLE,
+        },
     },
     core::{PCWSTR, w},
 };
@@ -38,6 +41,30 @@ fn fill(content: &[(u32, &[u8])]) {
             SetClipboardData(*format, Some(HANDLE(memory.0))).unwrap();
         }
     }
+}
+
+/// An app that copies something says so with one of its windows.
+fn window() -> HWND {
+    let none = WINDOW_STYLE(0);
+    let class = w!("STATIC");
+    let parent = Some(HWND_MESSAGE);
+    unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            class,
+            None,
+            none,
+            0,
+            0,
+            0,
+            0,
+            parent,
+            None,
+            None,
+            None,
+        )
+    }
+    .unwrap()
 }
 
 fn paste(format: u32) -> Option<Vec<u8>> {
@@ -143,8 +170,9 @@ fn gives_back_what_was_there() {
     drop(borrowed);
     has(TEXT, &units("last"));
 
-    // Another program has the clipboard right after something was put there, for longer than anyone
-    // waits. What it copies stays, and if it copies nothing, the user's comes back.
+    // A program, here even the chat app itself, has the clipboard right after something was put there,
+    // for longer than anyone waits. What it copies stays, and if it copies nothing, the user's comes
+    // back.
     // Without text among it, Windows doesn't count one more change at the end, which would give it away.
     let newer = (html, &b"<b>newer still</b>"[..]);
     for newer in [Some(newer), None] {
@@ -152,25 +180,18 @@ fn gives_back_what_was_there() {
         for _ in 0..20 {
             copy(&[(TEXT, &mine)]);
             let mut borrowed = Borrowed::new().unwrap();
+            let app = window();
+            let copied = borrowed.copied(app, limit, || unsafe {
+                OpenClipboard(Some(app)).unwrap();
+                fill(&[(TEXT, &units("draft"))]);
+                CloseClipboard().is_ok()
+            });
+            assert_eq!(copied.as_deref(), Some("draft"));
             let before = unsafe { GetClipboardSequenceNumber() };
             let (ready, go) = std::sync::mpsc::channel();
+            let (end, ended) = std::sync::mpsc::channel::<()>();
             let other = std::thread::spawn(move || unsafe {
-                let none = WINDOW_STYLE(0);
-                let own = CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    w!("STATIC"),
-                    None,
-                    none,
-                    0,
-                    0,
-                    0,
-                    0,
-                    Some(HWND_MESSAGE),
-                    None,
-                    None,
-                    None,
-                )
-                .unwrap();
+                let own = window();
                 ready.send(()).unwrap();
                 while GetClipboardSequenceNumber() == before || OpenClipboard(Some(own)).is_err() {
                     std::hint::spin_loop();
@@ -180,11 +201,19 @@ fn gives_back_what_was_there() {
                 }
                 std::thread::sleep(Duration::from_millis(400));
                 CloseClipboard().unwrap();
+                ready.send(()).unwrap();
+                // Windows knows who copied for as long as the window is there, and asks it things.
+                while ended.recv_timeout(Duration::from_millis(5)) == Err(RecvTimeoutError::Timeout)
+                {
+                    let _ = PeekMessageW(&mut MSG::default(), None, 0, 0, PM_NOREMOVE);
+                }
             });
             go.recv().unwrap();
             held = !borrowed.put("hola");
-            other.join().unwrap();
+            go.recv().unwrap();
             drop(borrowed);
+            drop(end);
+            other.join().unwrap();
             let (format, bytes) = newer.unwrap_or((TEXT, &mine));
             has(format, bytes);
             if held {

@@ -148,6 +148,8 @@ impl Borrowed {
         if !fill(&content, || self.may_replace()) {
             return false;
         }
+        // From here on, what the chat app copies is new.
+        self.owner = 0;
         self.unseen = Some(text.clone());
         let Some(there) = There::new() else {
             return false;
