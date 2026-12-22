@@ -8,6 +8,16 @@ Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and op
 | Type a message, **double-tap Ctrl** | Swaps your text for a translation, in the same box |
 | **Double-tap Ctrl** again | Puts your own text back |
 
+## Install
+
+Get the installer from the [latest release](https://github.com/Shilo/WordTaxi/releases/latest) and run it. It needs no administrator rights.
+
+The installer isn't signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+On the first start you pick your language and what translates for you. After that WordTaxi waits in the tray.
+
+## Use it
+
 You press Enter yourself. The app never sends anything.
 
 The first line in the bubble is what was translated, the message or your own text, so you can check that it was the right thing. Click it to see all of it and to copy it.

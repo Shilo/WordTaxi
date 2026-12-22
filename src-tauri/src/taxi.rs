@@ -1,5 +1,6 @@
 //! The small taxi beside what the shortcut would translate. A click on it does the same.
 
+use crate::icon;
 use std::mem::size_of;
 use windows::{
     Win32::{
@@ -17,9 +18,8 @@ use windows::{
 
 /// Comes to the thread that made the taxi, when the user clicks it.
 pub const CLICKED: u32 = WM_APP + 2;
-/// Before the screen's scale.
-const SIZE: f64 = 22.0;
-static ICON: &[u8] = include_bytes!("../icons/icon.ico");
+/// Before the screen's scale. The icon has a drawing for this size.
+const SIZE: f64 = 24.0;
 
 pub struct Taxi {
     window: HWND,
@@ -151,14 +151,7 @@ impl Picture {
             ..Default::default()
         };
         unsafe {
-            let icon = CreateIconFromResourceEx(
-                drawing(size),
-                true,
-                0x0003_0000,
-                size,
-                size,
-                LR_DEFAULTCOLOR,
-            )?;
+            let icon = icon::load(size)?;
             let canvas = CreateCompatibleDC(None);
             let mut pixels = std::ptr::null_mut();
             let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut pixels, None, 0);
@@ -190,29 +183,6 @@ impl Drop for Picture {
     }
 }
 
-/// The smallest drawing in the icon file that is big enough. The small ones have fewer details.
-fn drawing(size: i32) -> &'static [u8] {
-    let number = |at: usize, length: usize| {
-        let bytes = &ICON[at..at + length];
-        bytes.iter().rev().fold(0, |n, b| n << 8 | usize::from(*b))
-    };
-    // Six bytes, then sixteen for each drawing: its width (0 is 256), and where it is in the file.
-    let entries = (0..number(4, 2)).map(|i| 6 + 16 * i);
-    let width = |at: &usize| match number(*at, 1) {
-        0 => 256,
-        width => width,
-    };
-    let big_enough = |at: &usize| width(at) >= size as usize;
-    let at = entries
-        .clone()
-        .filter(big_enough)
-        .min_by_key(width)
-        .or_else(|| entries.max_by_key(width))
-        .expect("an icon file has drawings");
-    let start = number(at + 12, 4);
-    &ICON[start..start + number(at + 8, 4)]
-}
-
 /// After the last word of a message, or on the corner of the text box, inside the window.
 pub fn beside_words(words: RECT, window: RECT, size: i32) -> POINT {
     POINT {
@@ -234,19 +204,13 @@ mod tests {
 
     #[test]
     fn it_is_drawn_with_see_through_corners() {
-        for size in [16, 22, 33, 44, 66] {
+        for size in [16, 24, 30, 36, 48, 72] {
             let picture = Picture::new(size).unwrap();
             let alpha =
                 |x: i32, y: i32| unsafe { *picture.pixels.add((y * size + x) as usize) } >> 24;
             assert_eq!(alpha(0, 0), 0, "{size}");
             assert!(alpha(size / 2, size * 2 / 3) > 250, "{size}");
         }
-    }
-
-    #[test]
-    fn small_sizes_get_the_simple_drawing() {
-        assert!(drawing(16).len() < drawing(256).len());
-        assert_eq!(drawing(1000), drawing(256));
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 **Name:** WordTaxi, one word, capital W and T.
 
-**Icon:** a smiling taxi whose roof sign is a speech bubble. `icon.svg` has "A文" in the bubble and is for 40 px and more. `icon-small.svg` has an empty bubble and is for 32 px and less. At 16 px it has no smile either. `icon.ico` holds all sizes, with 32 px first, because Tauri uses the first one for the tray.
+**Icon:** a talking taxi that is also a speech bubble: the tail hangs from the car. It has no letters and no checkerboard, because both turn to noise in the taskbar. `icon.svg` is for 28 px and more. For 16, 20 and 24 px, `src-tauri/icons/make.mjs` has drawings made pixel by pixel. After a change to any of them, `npm run icons` makes `icon.ico`, `icon.png` and `icon-small.svg` again. Windows blurs what it has to shrink, so `icon.ico` has a drawing for each size the app shows at 100% to 350%.
 
 **Yellow means "press this".** It marks the keys of the two shortcuts while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border: on white it has a contrast of only 1.6.
 

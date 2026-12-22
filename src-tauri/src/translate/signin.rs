@@ -3,7 +3,10 @@
 
 use super::{Failure, chat::error_text};
 use crate::App;
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -205,16 +208,20 @@ fn authorize_url(
     url.into()
 }
 
-/// What the browser shows once it has come back.
-const GO_BACK: &str = concat!(
-    "<!doctype html><html lang=en><title>WordTaxi</title><style>",
-    ":root{color-scheme:light dark;background:light-dark(#f4f3f0,#171611);",
-    "color:light-dark(#1f1b12,#f4f2ec);font:17px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui}",
-    "body{display:grid;place-content:center;justify-items:center;min-height:90vh;margin:0}",
-    "svg{width:112px}h1{font-size:24px;margin:16px 0 0}p{margin:4px 0}</style>",
-    include_str!("../../icons/icon.svg"),
-    "<h1>Go back to WordTaxi</h1><p>You can close this tab.</p></html>"
-);
+/// What the browser shows once it has come back. The icon is also on its tab.
+fn go_back() -> String {
+    let icon = include_str!("../../icons/icon.svg");
+    format!(
+        "<!doctype html><html lang=en><title>WordTaxi</title>\
+         <link rel=icon href=\"data:image/svg+xml;base64,{}\"><style>\
+         :root{{color-scheme:light dark;background:light-dark(#f4f3f0,#171611);\
+         color:light-dark(#1f1b12,#f4f2ec);font:17px/1.5 'Segoe UI Variable Text','Segoe UI',system-ui}}\
+         body{{display:grid;place-content:center;justify-items:center;min-height:90vh;margin:0}}\
+         svg{{width:112px}}h1{{font-size:24px;margin:16px 0 0}}p{{margin:4px 0}}</style>{icon}\
+         <h1>Go back to WordTaxi</h1><p>You can close this tab.</p></html>",
+        STANDARD.encode(icon)
+    )
+}
 
 /// Waits for the browser to come back, and returns the query of the address it asked for.
 async fn callback(listener: &TcpListener) -> std::io::Result<HashMap<String, String>> {
@@ -226,8 +233,8 @@ async fn callback(listener: &TcpListener) -> std::io::Result<HashMap<String, Str
         let url = Url::parse(&format!("http://127.0.0.1{path}")).ok();
         let found = url.filter(|u| u.path() == "/auth/callback");
         let (status, page) = match &found {
-            Some(_) => ("200 OK", GO_BACK),
-            None => ("404 Not Found", ""),
+            Some(_) => ("200 OK", go_back()),
+            None => ("404 Not Found", String::new()),
         };
         let reply = format!(
             "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\n\

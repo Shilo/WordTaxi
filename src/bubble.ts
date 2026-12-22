@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import taxi from '../src-tauri/icons/icon-small.svg';
+import taxi from '../src-tauri/icons/icon.svg';
+import smallTaxi from '../src-tauri/icons/icon-small.svg';
 import { apart, h, icon, keys, ways, type Gesture } from './dom';
 import { failureText, isHint, offerText, type Failure } from './text';
 
@@ -53,9 +54,9 @@ function original(text: string) {
   return line;
 }
 
-/** The line with the taxi. */
+/** The line with the taxi. The small drawing is pixel for pixel, so it is only for screens at 100%. */
 const status = (look: string, ...content: Content[]) =>
-  h('div', { class: `status ${look}` }, h('img', { src: taxi, alt: '' }), ...content);
+  h('div', { class: `status ${look}` }, h('img', { src: taxi, srcset: `${smallTaxi} 1x, ${taxi} 1.25x`, alt: '' }), ...content);
 const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => unknown, word?: string) => {
   const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
   return button;

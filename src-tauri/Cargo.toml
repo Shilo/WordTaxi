@@ -1,6 +1,6 @@
 [package]
 name = "wordtaxi"
-version = "0.0.0"
+version = "0.1.0"
 description = "Read and write any language in your chat apps with a double-tap of Ctrl."
 edition = "2024"
 license = "MIT"

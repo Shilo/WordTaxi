@@ -1,6 +1,6 @@
 {
   "name": "wordtaxi",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Read and write any language in your chat apps with a double-tap of Ctrl.",
   "license": "MIT",
@@ -11,12 +11,14 @@
     "build:chat": "vite build --config test/chat/vite.config.ts",
     "check": "tsc --noEmit",
     "test": "vitest run",
+    "icons": "node src-tauri/icons/make.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@tauri-apps/cli": "2.13.1",
     "@types/node": "^25.9.13",
     "@types/react": "^19.0.0",
