@@ -5,6 +5,9 @@ import { Editable, Slate, withReact, type ReactEditor } from 'slate-react';
 
 type Message = { author?: string; reply?: string; picture?: boolean; text: React.ReactNode };
 
+/** Makes screen readers pause. */
+const pause = <span className="hidden">,</span>;
+
 const chats: Record<string, Message[]> = {
   Mateo: [
     { author: 'Mateo', text: 'jajaja no mames wey, esa pelea estuvo brutal' },
@@ -29,7 +32,61 @@ const chats: Record<string, Message[]> = {
     { author: 'Mateo', text: null, picture: true },
   ],
   Sam: [{ author: 'Sam', text: 'yo you on tonight?' }],
+  // Every kind of text that Discord has, with its own elements.
+  Ana: [
+    {
+      text: (
+        <>
+          hola <strong>muy <em>importante</em></strong> y <u>subrayado <strong>ya</strong></u> o <s>no</s>, usa <code className="inline">/ayuda</code> 2*3*4{'\n'}una línea que es tan larga que lo que sigue ya no cabe <a href="https://example.com/x"><span>aquí, en la línea siguiente</span></a>{'\n\n'}   fin
+          <span> <time aria-label="Today at 10:05"><span>(edited)</span></time></span>
+        </>
+      ),
+    },
+    {
+      text: (
+        <>
+          <h2><span>Reglas </span><strong>nuevas</strong>{pause}</h2>
+          <ul>
+            <li><span>uno</span>{pause}</li>
+            <li><span>dos</span>{pause}<ul><li><span>y medio</span>{pause}</li></ul></li>
+          </ul>
+          <ol start={9}><li><span>nueve</span>{pause}</li><li><span>diez</span>{pause}</li></ol>
+          <small><span>letra pequeña</span></small>
+        </>
+      ),
+    },
+    {
+      text: (
+        <>
+          <span>mira:</span>
+          <pre>
+            <code className="hljs"><span>fn</span> main() {'{'}{'\n\n'}{'}'}</code>
+            <button aria-label="Copy" />
+          </pre>
+          <div className="quote"><div /><blockquote><span>primera{'\n\n'}tercera </span><strong>ya</strong></blockquote></div>
+          <span>fin</span>
+        </>
+      ),
+    },
+  ],
+  // What other apps on the web are like.
+  Web: [],
 };
+
+const web = (
+  <ul className="web" aria-label="Messages">
+    {['uno', 'dos'].map((name) => (
+      <li key={name}>
+        <button>Mateo</button>
+        <div>
+          <div>{`hola ${name}, `}<b>muy</b> <i>bien</i></div>
+          <div>{`otra ${name}, `}<del>cosa</del> <img alt="👋" width="16" height="16" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>" /> <a href="https://example.com/y">aquí</a><br />y <span className="mono">x = 1</span></div>
+        </div>
+        <span>10:05</span>
+      </li>
+    ))}
+  </ul>
+);
 
 const empty: Descendant[] = [{ type: 'line', children: [{ text: '' }] } as Descendant];
 
@@ -74,6 +131,7 @@ function App() {
           </li>
         ))}
       </ol>
+      {chat === 'Web' && web}
       <Slate
         key={chat}
         editor={editor}

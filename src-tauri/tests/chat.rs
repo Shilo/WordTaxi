@@ -37,7 +37,7 @@ impl Browser {
         let url = format!("file:///{here}/../test/chat/index.html").replace('\\', "/");
         let command = format!(
             "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --app=\"{url}\" \
-             --user-data-dir=\"{profile}\" --no-first-run --window-size=640,620 \
+             --user-data-dir=\"{profile}\" --no-first-run --window-size=640,900 \
              --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion"
         );
         let hidden = hidden::start(name, &command, &[]);
@@ -121,7 +121,9 @@ impl Browser {
     }
 
     fn message(&self, id: &str, x: i32) -> Result<String, ReadError> {
-        self.uia.message_at(self.spot(id, x)).map(|m| m.text)
+        self.uia
+            .message_at(self.spot(id, x))
+            .map(|m| m.text.plain())
     }
 
     /// Near the bottom of this message.
@@ -176,6 +178,93 @@ fn reads_the_message_under_the_pointer() {
 
 #[test]
 #[ignore = "opens a browser on a hidden desktop"]
+fn reads_what_the_text_looks_like() {
+    let b = Browser::open("look");
+    b.click("chat-Ana");
+    until("the messages", || {
+        b.find(UIA_AutomationIdPropertyId, "chat-messages-1-2")
+            .filter(|_| {
+                b.find(UIA_AutomationIdPropertyId, "chat-messages-1-3")
+                    .is_none()
+            })
+    });
+    let read_at = |id: &str, spot: POINT| {
+        let start = Instant::now();
+        let found = b.uia.message_at(spot).map_err(|e| format!("{id}: {e:?}"));
+        println!("{id} in {} ms", start.elapsed().as_millis());
+        found.unwrap()
+    };
+    let read = |id: &str| read_at(id, b.spot(id, 30));
+    let first = read("chat-messages-1-0");
+    assert_eq!(
+        first.text.markdown(),
+        "hola **muy *importante*** y __subrayado **ya**__ o ~~no~~, usa `/ayuda` 2*3*4\n\
+         una línea que es tan larga que lo que sigue ya no cabe \
+         [aquí, en la línea siguiente](https://example.com/x)\n\n   fin"
+    );
+    assert_eq!(
+        read("chat-messages-1-1").text.markdown(),
+        "## Reglas **nuevas**\n◦ uno\n◦ dos\n  ■ y medio\n9. nueve\n10. diez\n-# letra pequeña"
+    );
+    assert_eq!(
+        read("chat-messages-1-2").text.markdown(),
+        "mira:\n```\nfn main() {\n\n}\n```\n> primera\n>\n> tercera **ya**\nfin"
+    );
+
+    // A part of it looks the same.
+    let page = b.find(UIA_AutomationIdPropertyId, "RootWebArea").unwrap();
+    let pattern: IUIAutomationTextPattern =
+        unsafe { page.GetCurrentPatternAs(UIA_TextPatternId) }.unwrap();
+    let all = unsafe { pattern.DocumentRange() }.unwrap();
+    let place = |words: &str| unsafe { all.FindText(&words.into(), false, false) }.expect(words);
+    let range = place("importante");
+    unsafe {
+        range
+            .MoveEndpointByRange(
+                TextPatternRangeEndpoint_End,
+                &place("usa"),
+                TextPatternRangeEndpoint_End,
+            )
+            .unwrap();
+        range.Select().unwrap();
+    }
+    let spot = b.spot("chat-messages-1-0", 30);
+    let found = until("the selection", || b.uia.selected_at(spot, Some(&first)));
+    println!("selected {:?}", unsafe { range.GetText(-1) });
+    assert!(
+        found
+            .text
+            .markdown()
+            .contains(" y __subrayado **ya**__ o ~~no~~, "),
+        "{}",
+        found.text.markdown()
+    );
+
+    // Other apps: only that message, with all of its paragraphs.
+    b.click("chat-Web");
+    for (part, name) in [
+        ("hola uno, ", "uno"),
+        ("otra uno, ", "uno"),
+        ("otra dos, ", "dos"),
+    ] {
+        let text = until(part, || b.find(UIA_NamePropertyId, part));
+        let r = unsafe { text.CurrentBoundingRectangle() }.unwrap();
+        let spot = POINT {
+            x: r.left + 20,
+            y: (r.top + r.bottom) / 2,
+        };
+        assert_eq!(
+            read_at(part, spot).text.markdown(),
+            format!(
+                "hola {name}, **muy** *bien*\n\n\
+                 otra {name}, ~~cosa~~ 👋 [aquí](https://example.com/y)\ny `x = 1`"
+            )
+        );
+    }
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
 fn reads_what_is_selected() {
     let b = Browser::open("select");
     let page = b.find(UIA_AutomationIdPropertyId, "RootWebArea").unwrap();
@@ -197,15 +286,15 @@ fn reads_what_is_selected() {
     };
     let selected = |id: &str| {
         let spot = b.spot(id, 30);
-        let message = b.uia.message_at(spot).ok().map(|m| m.rect);
-        b.uia.selected_at(spot, message)
+        b.uia
+            .selected_at(spot, b.uia.message_at(spot).ok().as_ref())
     };
     let (first, second) = ("chat-messages-1-0", "chat-messages-1-1");
     assert!(selected(first).is_none());
 
     unsafe { find("esa pelea").Select() }.unwrap();
     let found = until("the selection", || selected(first));
-    assert_eq!(found.text, "esa pelea");
+    assert_eq!(found.text.plain(), "esa pelea");
     until("the page to agree", || {
         b.find(UIA_NamePropertyId, "selected esa pelea")
     });
@@ -229,7 +318,7 @@ fn reads_what_is_selected() {
         y: found.rect.bottom,
     };
     let beside = b.uia.selected_at(beside, None);
-    assert_eq!(beside.unwrap().text, "esa pelea");
+    assert_eq!(beside.unwrap().text.plain(), "esa pelea");
 
     // Over two messages, from the middle of one to the middle of the other.
     let both = find("estuvo");
@@ -244,8 +333,9 @@ fn reads_what_is_selected() {
         both.Select().unwrap();
     }
     let found = until("both", || selected(second));
-    assert!(found.text.starts_with("estuvo brutal\n"), "{}", found.text);
-    assert!(found.text.ends_with("mañana"), "{}", found.text);
+    let text = found.text.plain();
+    assert!(text.starts_with("estuvo brutal\n"), "{text}");
+    assert!(text.ends_with("mañana"), "{text}");
     assert_eq!(selected(first).unwrap().text, found.text);
 
     // What they typed themselves is no message, even if it is selected.

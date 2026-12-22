@@ -230,11 +230,16 @@ async fn signs_in_refreshes_and_translates() {
     s.app
         .update_settings(|x| x.engine = Some(Engine::Chatgpt))
         .unwrap();
-    let found = translate::translate(&s.app, "jajaja no mames", "English", Direction::Theirs)
-        .await
-        .unwrap();
+    let found = translate::translate(
+        &s.app,
+        &"jajaja no mames".into(),
+        "English",
+        Direction::Theirs,
+    )
+    .await
+    .unwrap();
     assert_eq!(
-        (found.from, found.text.as_str()),
+        (found.from, found.text.plain().as_str()),
         (Some("Spanish"), "lol no way")
     );
 
@@ -364,7 +369,9 @@ async fn a_translator_that_works_takes_over_and_a_later_problem_is_remembered() 
         .unwrap();
     assert_eq!(s.app.settings().engine, Some(Engine::Chatgpt));
 
-    let ask = |text| translate::translate(&s.app, text, "English", Direction::Theirs);
+    let ask = async |text: &str| {
+        translate::translate(&s.app, &text.into(), "English", Direction::Theirs).await
+    };
     assert_eq!(ask("too much").await.unwrap_err().code, "planlimit");
     assert_eq!(s.app.problem().unwrap().code, "planlimit");
     ask("hola").await.unwrap();
@@ -396,7 +403,7 @@ async fn a_request_that_hangs_or_breaks_is_asked_again() {
     for (seconds, asked) in [(3..5, 2), (0..2, 4)] {
         let start = Instant::now();
         let direction = Direction::TheirsIn("Spanish");
-        let found = translate::translate(&s.app, "hola", "English", direction).await;
+        let found = translate::translate(&s.app, &"hola".into(), "English", direction).await;
         assert_eq!(found.unwrap().from, Some("Spanish"));
         let took = start.elapsed().as_secs();
         assert!(seconds.contains(&took), "{took} s");

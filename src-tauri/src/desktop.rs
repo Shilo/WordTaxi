@@ -8,6 +8,8 @@ use crate::{
     hands::{Hands, bumped},
     keys::{self, Press, Shortcut},
     languages,
+    marked::Marked,
+    message,
     place::{self, Size, Step, inside},
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
@@ -107,15 +109,15 @@ enum Bubble {
     Working {
         doing: Doing,
         /// What is being translated, once it is known.
-        original: Option<String>,
+        original: Option<Marked>,
         /// Where a message comes from. None for the user's own text.
         source: Option<Source>,
     },
     Read {
-        original: String,
+        original: Marked,
         from: Option<&'static str>,
         to: String,
-        text: String,
+        text: Marked,
         source: Source,
         /// After reading off the screen: whether the app would give what the user selects.
         can_select: bool,
@@ -124,7 +126,7 @@ enum Bubble {
     },
     /// The message is already in the user's language.
     Same {
-        original: String,
+        original: Marked,
         to: String,
         source: Source,
         can_select: bool,
@@ -138,7 +140,7 @@ enum Bubble {
     Written {
         from: String,
         to: String,
-        original: String,
+        original: Marked,
         /// What to do to undo it.
         undo: Gesture,
     },
@@ -248,11 +250,20 @@ enum Task {
 
 impl Task {
     /// The text to translate.
-    fn original(&self) -> Option<&str> {
+    fn original(&self) -> Option<Marked> {
         match self {
             Self::Look(_) => None,
-            Self::Read { found, .. } => Some(&found.text),
-            Self::Write(write) => Some(&write.original),
+            Self::Read { found, .. } => Some(found.text.clone()),
+            Self::Write(write) => Some(write.original.as_str().into()),
+        }
+    }
+
+    /// The same for the clipboard.
+    fn copied(&self) -> Option<String> {
+        match self {
+            Self::Look(_) => None,
+            Self::Read { found, .. } => Some(copied(found, &found.text)),
+            Self::Write(write) => Some(write.original.clone()),
         }
     }
 }
@@ -290,7 +301,7 @@ struct Reading {
     found: Found,
     chat: String,
     from: Option<&'static str>,
-    text: String,
+    text: Marked,
     /// It was in the user's language already.
     same: bool,
     reply: Option<Answer>,
@@ -780,7 +791,7 @@ impl Worker {
                     (Task::Write(write), Ok(t)) => {
                         self.later = Some(Later {
                             since: waiting.since,
-                            what: What::Put(write, t.text),
+                            what: What::Put(write, t.text.plain()),
                         });
                         self.go_on();
                     }
@@ -800,11 +811,11 @@ impl Worker {
             Event::PickTo(language) => self.pick_to(&language),
             Event::Copy => {
                 let (text, done) = match &self.shown {
-                    Some(Shown::Offer { text, .. }) => (text, true),
-                    Some(Shown::Read(reading)) => (&reading.text, false),
+                    Some(Shown::Offer { text, .. }) => (text.clone(), true),
+                    Some(Shown::Read(r)) => (copied(&r.found, &r.text), false),
                     _ => return,
                 };
-                match copy(text) {
+                match copy(&text) {
                     Ok(()) if done => self.hide(),
                     Ok(()) => {}
                     Err(failure) => self.note(failure.code, failure.detail),
@@ -812,7 +823,7 @@ impl Worker {
             }
             Event::CopyOriginal => {
                 if let Some(text) = self.original()
-                    && let Err(failure) = copy(text)
+                    && let Err(failure) = copy(&text)
                 {
                     self.note(failure.code, failure.detail);
                 }
@@ -1006,8 +1017,7 @@ impl Worker {
         let mut found = Err(ReadError::NoMessage);
         if !self.uia.shows_nothing(window) {
             found = self.uia.message_in(window, pointer);
-            let message = found.as_ref().ok().map(|f| f.rect);
-            if let Some(selected) = self.uia.selected_at(pointer, message)
+            if let Some(selected) = self.uia.selected_at(pointer, found.as_ref().ok())
                 && is_over(window, pointer)
             {
                 found = Ok(selected);
@@ -1085,7 +1095,8 @@ impl Worker {
         } else {
             Source::Screen
         };
-        let Some(text) = selected.or(seen.map(|(text, _)| text)) else {
+        let text = selected.or(seen.map(|(text, _)| text));
+        let Some(text) = text.and_then(|text| message::plain(&text)) else {
             self.hide();
             return self.missing(true, "nomessage", otherwise);
         };
@@ -1100,13 +1111,14 @@ impl Worker {
             source,
             text,
             rect,
-            element: None,
+            in_discord: false,
+            whole: None,
         };
         self.translate_message(found, window);
     }
 
     fn translate_message(&mut self, found: Found, window: HWND) {
-        if found.text.chars().count() > LONGEST {
+        if found.text.plain().chars().count() > LONGEST {
             return self.note("long", String::new());
         }
         let chat = self.chat_key(&draft::chat_name(&crate::uia::title(window)));
@@ -1135,8 +1147,8 @@ impl Worker {
         let usual = usual.map(String::as_str).filter(|l| *l != mine);
         let sure = doubt.is_none();
         let from = languages::settled(from, doubt.as_deref(), usual);
-        let same =
-            from == Some(mine) || (from.is_none() && languages::same_words(&text, &found.text));
+        let same_words = || languages::same_words(&text.plain(), &found.text.plain());
+        let same = from == Some(mine) || (from.is_none() && same_words());
         if !same
             && sure
             && let Some(from) = from
@@ -1195,7 +1207,7 @@ impl Worker {
             return;
         }
         reading.reply = Some(Answer::Busy);
-        let (text, from) = (reading.found.text.clone(), reading.from);
+        let (text, from) = (reading.found.text.plain(), reading.from);
         self.job += 1;
         self.draw_reading();
         let (app, desktop, job) = (self.app.clone(), self.desktop.clone(), self.job);
@@ -1390,7 +1402,7 @@ impl Worker {
     }
 
     fn translate(&mut self, write: Write) {
-        let (text, to) = (write.original.clone(), write.to.clone());
+        let (text, to) = (write.original.as_str().into(), write.to.clone());
         self.ask(Task::Write(write), text, to, Direction::Mine);
     }
 
@@ -1417,7 +1429,7 @@ impl Worker {
         let bubble = Bubble::Written {
             from: settings.language().to_string(),
             to: write.to.clone(),
-            original: write.original.clone(),
+            original: write.original.as_str().into(),
             undo: settings.write.clone(),
         };
         let written = Write {
@@ -1529,7 +1541,7 @@ impl Worker {
 
     // ---- Asking the engine ----
 
-    fn ask(&mut self, task: Task, text: String, to: String, direction: Direction) {
+    fn ask(&mut self, task: Task, text: Marked, to: String, direction: Direction) {
         let doing = match task {
             Task::Write(_) => Doing::Mine,
             _ => Doing::Theirs,
@@ -1590,7 +1602,7 @@ impl Worker {
         let task = self.waiting.as_ref().map(|w| &w.task);
         let bubble = Bubble::Working {
             doing,
-            original: task.and_then(Task::original).map(String::from),
+            original: task.and_then(Task::original),
             source: match task {
                 Some(Task::Read { found, .. }) => Some(found.source),
                 _ => None,
@@ -1599,16 +1611,16 @@ impl Worker {
         self.show(Shown::Working, bubble);
     }
 
-    /// What the bubble shows a translation of, or will.
-    fn original(&self) -> Option<&str> {
+    /// What the bubble shows a translation of, or will. For the clipboard.
+    fn original(&self) -> Option<String> {
         match (&self.shown, &self.later) {
-            (Some(Shown::Read(reading)), _) => Some(&reading.found.text),
-            (Some(Shown::Written(write)), _) => Some(&write.original),
+            (Some(Shown::Read(r)), _) => Some(copied(&r.found, &r.found.text)),
+            (Some(Shown::Written(write)), _) => Some(write.original.clone()),
             (Some(Shown::Working), Some(later)) => match &later.what {
-                What::Put(write, _) => Some(&write.original),
+                What::Put(write, _) => Some(write.original.clone()),
                 _ => None,
             },
-            (Some(Shown::Working), None) => self.waiting.as_ref()?.task.original(),
+            (Some(Shown::Working), None) => self.waiting.as_ref()?.task.copied(),
             _ => None,
         }
     }
@@ -1901,6 +1913,15 @@ impl Worker {
 fn press_in(window: HWND, what: Press) -> bool {
     let front = unsafe { GetForegroundWindow() };
     front == window && keys::press_keys(what)
+}
+
+/// The way that it is pasted best. Discord makes formatted text of Markdown again.
+fn copied(found: &Found, text: &Marked) -> String {
+    if found.in_discord {
+        text.markdown()
+    } else {
+        text.plain()
+    }
 }
 
 fn copy(text: &str) -> Result<(), Failure> {

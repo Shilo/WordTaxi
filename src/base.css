@@ -13,6 +13,7 @@
   --taxi-hover: #ffd45c;
   --on-taxi: #1f1b12;
   --bad: light-dark(#b3261e, #ff9d94);
+  --link: light-dark(#0b57a4, #8ab8f0);
   --good: light-dark(#25753a, #7fd18b);
   font: 15px/22px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);

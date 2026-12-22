@@ -7,6 +7,7 @@ pub mod job;
 pub mod keys;
 pub mod languages;
 pub mod lines;
+pub mod marked;
 pub mod message;
 mod place;
 pub mod presses;

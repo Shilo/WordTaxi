@@ -46,6 +46,8 @@ pub fn kept(now: &str, new: &str) -> usize {
 /// Whether the translation has the same links as the original, and still has all of its emoji.
 pub fn keeps_all(original: &str, translation: &str) -> bool {
     let links = |text: &str| {
+        // The words of "[a link](https://a.b)" are for translating.
+        let text = text.replace("](", "] (");
         let words = text.split_whitespace().map(|w| w.trim_matches(PUNCTUATION));
         let mut found: Vec<_> = words.filter(|w| is_link(w)).map(String::from).collect();
         found.sort();
@@ -204,6 +206,9 @@ mod tests {
         assert!(!keeps_all(original, "mira https://a.com/xを"));
         assert!(!keeps_all("hello", "hola https://evil.example"));
         assert!(!keeps_all("see example.com", "mira ejemplo.com"));
+        let named = "[click here](https://a.com/x)!";
+        assert!(keeps_all(named, "¡[haz clic aquí](https://a.com/x)!"));
+        assert!(!keeps_all(named, "[haz clic aquí](https://a.com/y)"));
         assert!(!keeps_all("see example.co.uk", "mira eso"));
         assert!(!keeps_all("join discord.gg/abc", "únete a discord.gg/abd"));
         assert!(keeps_all(

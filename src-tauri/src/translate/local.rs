@@ -223,7 +223,7 @@ impl Local {
         let body = json!({
             "messages": [{ "role": "user", "content": prompt }],
             "temperature": 0,
-            "max_tokens": 1024,
+            "max_tokens": 4096,
         });
         let answer = chat::post(
             &self.http,
@@ -232,7 +232,7 @@ impl Local {
             &body,
         )
         .await?;
-        Ok(answer.trim().to_string())
+        Ok(answer)
     }
 }
 
@@ -253,7 +253,7 @@ impl Server {
             .args(["--host", "127.0.0.1", "--port", &port.to_string()])
             .args([
                 "-c",
-                "4096",
+                "8192",
                 "-np",
                 "1",
                 "--jinja",

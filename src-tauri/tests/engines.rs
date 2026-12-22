@@ -21,7 +21,7 @@ async fn a_wrong_key_is_named_as_such() {
         let app = app(folder.clone(), engine);
         app.update_secrets(|s| drop(s.keys.insert(engine, "sk-not-a-real-key".into())))
             .unwrap();
-        let failure = translate::translate(&app, "hello", "Spanish", Direction::Mine)
+        let failure = translate::translate(&app, &"hello".into(), "Spanish", Direction::Mine)
             .await
             .unwrap_err();
         println!("{engine:?}: {failure:?}");
@@ -37,7 +37,7 @@ async fn the_local_model_translates_both_ways() {
     let folder = std::env::var_os("WORDTAXI_FOLDER").expect("WORDTAXI_FOLDER");
     let app = app(folder.into(), Engine::Local);
     if !app.local.installed() {
-        let missing = translate::translate(&app, "hello", "Spanish", Direction::Mine).await;
+        let missing = translate::translate(&app, &"hello".into(), "Spanish", Direction::Mine).await;
         assert_eq!(missing.unwrap_err().code, "download");
     }
     let start = Instant::now();
@@ -69,13 +69,13 @@ async fn the_local_model_translates_both_ways() {
         ),
     ] {
         let start = Instant::now();
-        let found = translate::translate(&app, text, to, direction)
+        let found = translate::translate(&app, &text.into(), to, direction)
             .await
             .unwrap();
         println!(
             "{:.2} s  {text} -> {found:?}",
             start.elapsed().as_secs_f32()
         );
-        assert_ne!(found.text, text);
+        assert_ne!(found.text.plain(), text);
     }
 }

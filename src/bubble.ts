@@ -4,6 +4,7 @@ import taxi from '../src-tauri/icons/icon.svg';
 import smallTaxi from '../src-tauri/icons/icon-small.svg';
 import type { WhisperKey } from 'whisper-i18n';
 import { apart, h, icon, keys, type Gesture } from './dom';
+import { formatted, outlined, plain, type Marked } from './marked';
 import { fill, inOrder, languageName, speak, subscribe, t, together } from './i18n';
 import { failureText, isHint, offerText, type Failure } from './text';
 
@@ -13,11 +14,11 @@ type Reply =
   | ({ state: 'failed' } & Failure);
 type Source = 'message' | 'selection' | 'screen';
 export type Bubble =
-  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: string | null; source: Source | null }
-  | { kind: 'read'; original: string; from: string | null; to: string; text: string; source: Source; canSelect: boolean; canReply: boolean; reply: Reply | null }
-  | { kind: 'same'; original: string; to: string; source: Source; canSelect: boolean }
+  | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: Marked | null; source: Source | null }
+  | { kind: 'read'; original: Marked; from: string | null; to: string; text: Marked; source: Source; canSelect: boolean; canReply: boolean; reply: Reply | null }
+  | { kind: 'same'; original: Marked; to: string; source: Source; canSelect: boolean }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
-  | { kind: 'written'; from: string; to: string; original: string; undo: Gesture }
+  | { kind: 'written'; from: string; to: string; original: Marked; undo: Gesture }
   | { kind: 'offer'; why: string; mine: boolean; text: string }
   | { kind: 'note'; code: string; detail: string; fix: boolean };
 type Content = Parameters<typeof h>[2];
@@ -78,14 +79,17 @@ function draw(...content: Content[]) {
 let opened: string | null = null;
 
 /** One line of what was translated, to see whether that is right. A click shows all of it, and a way to copy it. */
-const original = (text: string, source: Source | null = null) => keep(`${source}: ${text}`, () => {
+const original = (marked: Marked, source: Source | null = null) => keep(`${source}: ${JSON.stringify(marked)}`, () => {
+  const text = JSON.stringify(marked);
+  const all = h('span');
   const words = h('button', { class: 'words', onclick: () => { opened = opened === text ? null : text; update(); fit(); } },
-    source && h('b', {}, `${t(`bubble.${source}`)} `), h('span', {}, text), icon('down'));
+    source && h('b', {}, `${t(`bubble.${source}`)} `), all, icon('down'));
   const copy = copier(t('bubble.copyOriginal'), 'bubble_copy_original');
   const line = h('div', { class: 'original' }, words);
   const update = () => {
     const open = opened === text;
     line.classList.toggle('open', open);
+    all.replaceChildren(...(open ? formatted(marked) : [plain(marked)]));
     words.title = t(open ? 'bubble.showLess' : 'bubble.showAll');
     words.setAttribute('aria-expanded', String(open));
     if (open) line.append(copy);
@@ -95,10 +99,11 @@ const original = (text: string, source: Source | null = null) => keep(`${source}
   return line;
 });
 /** The translation. */
-const translated = (text: string) => keep(`text: ${text}`, () => h('p', { class: 'text main-text' }, text));
+const translated = (text: Marked) =>
+  keep(`text: ${JSON.stringify(text)}`, () => h('div', { class: 'text main-text' }, ...formatted(text)));
 /** Where the translation will be: gray lines as long as those of the original, so that the bubble has
  * about the right size from the start. */
-const expected = (text: string) => h('p', { class: 'text main-text expected', 'aria-hidden': 'true' }, h('span', {}, text));
+const expected = (text: Marked) => h('div', { class: 'text main-text expected', 'aria-hidden': 'true' }, ...outlined(text));
 
 const openSettings = () => invoke('show_settings');
 /** The line with the taxi, which also opens the settings. The small drawing is pixel for pixel, so it
@@ -216,7 +221,7 @@ function replied(reply: Reply): Content[] {
 }
 
 function show(bubble: Bubble) {
-  const now = 'original' in bubble ? bubble.original ?? '' : bubble.kind;
+  const now = 'original' in bubble ? JSON.stringify(bubble.original) : bubble.kind;
   if (now !== subject) {
     subject = now;
     box.classList.remove('wide');

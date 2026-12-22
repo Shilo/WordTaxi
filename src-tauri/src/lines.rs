@@ -114,7 +114,7 @@ fn line_of(mut words: Vec<Word>, size: f32) -> Option<Line> {
 }
 
 /// "10:05", "10:05PM", "9.41". The minutes are often misread.
-fn is_clock(text: &str) -> bool {
+pub fn is_clock(text: &str) -> bool {
     let text = text.to_lowercase();
     let half = text.strip_suffix("am").or_else(|| text.strip_suffix("pm"));
     let time = half.unwrap_or(&text).split_once([':', '.']);

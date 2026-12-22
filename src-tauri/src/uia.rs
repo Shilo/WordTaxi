@@ -4,6 +4,7 @@ use crate::{
     clipboard::Borrowed,
     draft,
     keys::Press,
+    marked::{self, Look, Mark, Marked, letters},
     message,
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
@@ -19,6 +20,7 @@ use windows::{
                 CoTaskMemFree,
             },
             Ole::SafeArrayDestroy,
+            Variant::VARIANT,
         },
         UI::{
             Accessibility::*,
@@ -28,7 +30,7 @@ use windows::{
             },
         },
     },
-    core::{Interface, Result},
+    core::{BSTR, IUnknown, Interface, Result},
 };
 
 pub struct Uia {
@@ -37,6 +39,10 @@ pub struct Uia {
     snapshot: IUIAutomationCacheRequest,
     /// The same without any text.
     places: IUIAutomationCacheRequest,
+    /// What a single element is.
+    role: IUIAutomationCacheRequest,
+    /// What the app answers if not all of a text looks the same.
+    mixed: IUnknown,
     /// Matches what a window with readable content has at least one of.
     content: IUIAutomationCondition,
 }
@@ -55,11 +61,21 @@ pub enum Source {
 
 /// A message under the pointer, or what the user selected.
 pub struct Found {
-    pub text: String,
+    pub text: Marked,
     pub rect: RECT,
-    /// None if it isn't a whole message that the app gave.
-    pub element: Option<IUIAutomationElement>,
     pub source: Source,
+    pub in_discord: bool,
+    /// None if it isn't a whole message that the app gave.
+    pub whole: Option<Whole>,
+}
+
+pub struct Whole {
+    element: IUIAutomationElement,
+    /// Where that was. It can be only the first of some paragraphs.
+    was: RECT,
+    /// Everything that the app counts as its text, and where that is.
+    text: Marked,
+    range: Option<IUIAutomationTextRange>,
 }
 
 /// A message under a resting pointer.
@@ -144,6 +160,16 @@ fn overlap(a: RECT, b: RECT) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
+/// The smallest place with both of these.
+fn joined(a: RECT, b: RECT) -> RECT {
+    RECT {
+        left: a.left.min(b.left),
+        top: a.top.min(b.top),
+        right: a.right.max(b.right),
+        bottom: a.bottom.max(b.bottom),
+    }
+}
+
 /// Waits for something the chat app does a moment after it is asked to.
 fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
     let start = Instant::now();
@@ -194,28 +220,35 @@ impl Uia {
             limits.SetConnectionTimeout(1000)?;
             limits.SetTransactionTimeout(1500)?;
 
-            let snapshot_of = |properties: &[UIA_PROPERTY_ID]| {
+            let snapshot_of = |properties: &[UIA_PROPERTY_ID], mode| {
                 let request = automation.CreateCacheRequest()?;
                 for property in properties {
                     request.AddProperty(*property)?;
                 }
                 request.SetTreeScope(TreeScope_Subtree)?;
                 request.SetTreeFilter(&automation.RawViewCondition()?)?;
-                request.SetAutomationElementMode(AutomationElementMode_None)?;
+                request.SetAutomationElementMode(mode)?;
                 Ok::<_, windows::core::Error>(request)
             };
-            let snapshot = snapshot_of(&[
+            let all = [
                 UIA_ControlTypePropertyId,
                 UIA_AutomationIdPropertyId,
                 UIA_NamePropertyId,
                 UIA_BoundingRectanglePropertyId,
                 UIA_AriaRolePropertyId,
-            ])?;
-            let places = snapshot_of(&[
+                UIA_LevelPropertyId,
+                UIA_ValueValuePropertyId,
+            ];
+            let snapshot = snapshot_of(&all, AutomationElementMode_Full)?;
+            let some = [
                 UIA_ControlTypePropertyId,
                 UIA_AutomationIdPropertyId,
                 UIA_BoundingRectanglePropertyId,
-            ])?;
+            ];
+            let places = snapshot_of(&some, AutomationElementMode_None)?;
+            let some = [UIA_ControlTypePropertyId, UIA_AriaRolePropertyId];
+            let role = snapshot_of(&some, AutomationElementMode_Full)?;
+            role.SetTreeScope(TreeScope_Element)?;
 
             // Not buttons: a title bar has those even when there is nothing else.
             let kinds = [
@@ -234,9 +267,11 @@ impl Uia {
             Ok(Self {
                 content,
                 walker: automation.RawViewWalker()?,
+                mixed: automation.ReservedMixedAttributeValue()?,
                 automation,
                 snapshot,
                 places,
+                role,
             })
         }
     }
@@ -280,18 +315,18 @@ impl Uia {
     pub fn message_at(&self, point: POINT) -> std::result::Result<Found, ReadError> {
         let leaf =
             unsafe { self.automation.ElementFromPoint(point) }.map_err(|_| ReadError::NoMessage)?;
-        if let Some((element, _)) = self.discord_message(&leaf) {
-            let text = self.node(&element).as_ref().and_then(message::discord_text);
-            return self.found(text, element);
+        if let Some((element, id)) = self.discord_message(&leaf) {
+            let content = self.snapshot(&element).and_then(|e| content_of(e, &id));
+            return self.found(&[content.ok_or(ReadError::NoText)?], element, true);
         }
         // Discord's own controls and names are not messages. Other apps give the paragraph.
         let is_text = unsafe { leaf.CurrentControlType() } == Ok(UIA_TextControlTypeId);
         if !is_text || self.is_discord(&leaf) {
             return Err(ReadError::NoMessage);
         }
-        let paragraph = self.paragraph(leaf);
-        let text = self.node(&paragraph).as_ref().and_then(message::text);
-        self.found(text, paragraph)
+        let parts = self.paragraphs(leaf);
+        let first = parts.first().ok_or(ReadError::NoMessage)?.clone();
+        self.found(&parts, first, false)
     }
 
     /// The Discord message that this is a part of, and its id.
@@ -326,12 +361,6 @@ impl Uia {
     }
 
     fn words_in(&self, element: &IUIAutomationElement, id: &str) -> Option<RECT> {
-        fn find(element: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
-            if unsafe { element.CachedAutomationId() }.is_ok_and(|i| i == id) {
-                return Some(element);
-            }
-            children_of(&element).find_map(|child| find(child, id))
-        }
         fn collect(element: &IUIAutomationElement, all: &mut Vec<RECT>) {
             if unsafe { element.CachedControlType() } == Ok(UIA_TextControlTypeId) {
                 all.extend(unsafe { element.CachedBoundingRectangle() });
@@ -341,7 +370,7 @@ impl Uia {
             }
         }
         let root = unsafe { element.BuildUpdatedCache(&self.places) }.ok()?;
-        let content = find(root, &format!("message-content-{id}"))?;
+        let content = content_of(root, id)?;
         let mut parts = Vec::new();
         collect(&content, &mut parts);
         // The last words: they end the lowest, and there the furthest to the right.
@@ -370,50 +399,226 @@ impl Uia {
         }
     }
 
+    /// What these say, one after the other. All of them are the message, or a part of it.
     fn found(
         &self,
-        text: Option<String>,
-        element: IUIAutomationElement,
+        parts: &[IUIAutomationElement],
+        message: IUIAutomationElement,
+        in_discord: bool,
     ) -> std::result::Result<Found, ReadError> {
-        let rect =
-            unsafe { element.CurrentBoundingRectangle() }.map_err(|_| ReadError::NoMessage)?;
+        let was =
+            unsafe { message.CurrentBoundingRectangle() }.map_err(|_| ReadError::NoMessage)?;
+        let mut nodes: Vec<Node> = parts.iter().map(node_from_cache).collect();
+        let rect = nodes.iter().skip(1).fold(was, |all, n| joined(all, n.area));
+        let node = match nodes.len() {
+            1 => nodes.remove(0),
+            _ => Node {
+                area: rect,
+                children: nodes,
+                ..Node::default()
+            },
+        };
+        let mut whole = message::text(&node, in_discord);
+        if whole.clone().tidy().is_none() {
+            return Err(ReadError::NoText);
+        }
+        let range = self.range_over(parts);
+        if let Some(range) = &range {
+            whole.add_looks(&self.looks(range, in_discord));
+        }
         Ok(Found {
-            text: text.ok_or(ReadError::NoText)?,
+            text: whole.clone().tidy().ok_or(ReadError::NoText)?,
             rect,
-            element: Some(element),
             source: Source::Message,
+            in_discord,
+            whole: Some(Whole {
+                element: message,
+                was,
+                text: whole,
+                range,
+            }),
         })
+    }
+
+    fn range_over(&self, parts: &[IUIAutomationElement]) -> Option<IUIAutomationTextRange> {
+        let (first, rest) = parts.split_first()?;
+        let range = self.range_of(first)?;
+        if let Some(last) = rest.last() {
+            let (last, end) = (self.range_of(last)?, TextPatternRangeEndpoint_End);
+            unsafe { range.MoveEndpointByRange(end, &last, end) }.ok()?;
+        }
+        Some(range)
+    }
+
+    /// Where the element is in the app's text, if the app has that. In browsers the whole page has it,
+    /// in simpler apps the element itself.
+    fn range_of(&self, element: &IUIAutomationElement) -> Option<IUIAutomationTextRange> {
+        let mut now = element.clone();
+        for i in 0..40 {
+            let pattern =
+                unsafe { now.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) };
+            match pattern {
+                Ok(pattern) if i == 0 => return unsafe { pattern.DocumentRange() }.ok(),
+                Ok(pattern) => return unsafe { pattern.RangeFromChild(element) }.ok(),
+                Err(_) => now = unsafe { self.walker.GetParentElement(&now) }.ok()?,
+            }
+        }
+        None
+    }
+
+    /// How the app says that this text looks. If it takes too long, only of the start.
+    fn looks(&self, range: &IUIAutomationTextRange, in_discord: bool) -> Vec<Look> {
+        const LIMIT: Duration = Duration::from_millis(200);
+        let start = Instant::now();
+        // The elements tell the rest in Discord.
+        let rest = [
+            UIA_FontWeightAttributeId,
+            UIA_IsItalicAttributeId,
+            UIA_StrikethroughStyleAttributeId,
+            UIA_FontNameAttributeId,
+        ];
+        let mut asked = vec![UIA_UnderlineStyleAttributeId, UIA_StyleIdAttributeId];
+        match in_discord {
+            true => asked.push(UIA_FontSizeAttributeId),
+            false => asked.extend(rest),
+        }
+        let mut same = Style::default();
+        asked.retain(|id| match self.ask(range, *id) {
+            Answer::Mixed => true,
+            Answer::Same(value) => {
+                same.set(*id, &value);
+                false
+            }
+            Answer::Nothing => false,
+        });
+        // A whole message in bold or in a small font is how this app shows all of them.
+        same.weight = 0;
+        same.is_code = false;
+        let mut styles = Vec::new();
+        let done = self.each_style(range, &asked, &same, |text, style| {
+            styles.push((text, style));
+            start.elapsed() < LIMIT
+        });
+        if done.is_err() {
+            // What it said until then is still right.
+        }
+        let sizes = styles.iter().filter(|(_, s)| !s.is_heading());
+        let size = sizes.map(|(_, s)| s.size).fold(0.0, f64::max);
+        let looks = styles.into_iter().map(|(text, style)| Look {
+            text,
+            marks: style.marks(),
+            kind: if style.style == StyleId_Quote.0 {
+                Some(marked::Kind::Quote)
+            } else if !style.is_heading() && style.size < size * 0.84 {
+                Some(marked::Kind::Small)
+            } else {
+                None
+            },
+        });
+        looks.collect()
+    }
+
+    /// Goes through the text in pieces that look the same, until `then` says no.
+    fn each_style(
+        &self,
+        range: &IUIAutomationTextRange,
+        asked: &[UIA_TEXTATTRIBUTE_ID],
+        same: &Style,
+        mut then: impl FnMut(String, Style) -> bool,
+    ) -> Result<()> {
+        let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
+        unsafe {
+            if asked.is_empty() {
+                then(range.GetText(-1)?.to_string(), same.clone());
+                return Ok(());
+            }
+            let now = range.Clone()?;
+            now.MoveEndpointByRange(end, range, start)?;
+            while now.MoveEndpointByUnit(end, TextUnit_Format, 1)? > 0 {
+                let is_last = now.CompareEndpoints(end, range, end)? >= 0;
+                if is_last {
+                    now.MoveEndpointByRange(end, range, end)?;
+                }
+                let mut style = same.clone();
+                for id in asked {
+                    let mut answer = self.ask(&now, *id);
+                    if matches!(answer, Answer::Mixed) {
+                        let first = now.Clone()?;
+                        first.MoveEndpointByRange(end, &now, start)?;
+                        first.MoveEndpointByUnit(end, TextUnit_Character, 1)?;
+                        answer = self.ask(&first, *id);
+                    }
+                    if let Answer::Same(value) = answer {
+                        style.set(*id, &value);
+                    }
+                }
+                if !then(now.GetText(-1)?.to_string(), style) || is_last {
+                    break;
+                }
+                now.MoveEndpointByRange(start, &now, end)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn ask(&self, range: &IUIAutomationTextRange, id: UIA_TEXTATTRIBUTE_ID) -> Answer {
+        let Ok(value) = (unsafe { range.GetAttributeValue(id) }) else {
+            return Answer::Nothing;
+        };
+        match IUnknown::try_from(&value) {
+            Ok(it) if it == self.mixed => Answer::Mixed,
+            Ok(_) => Answer::Nothing,
+            Err(_) => Answer::Same(value),
+        }
+    }
+
+    /// This part of the message with its marks, if it is one.
+    fn part(&self, whole: &Whole, selected: &IUIAutomationTextRange, text: &str) -> Option<Marked> {
+        let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
+        let range = whole.range.as_ref()?;
+        let before = unsafe {
+            let starts_in = range.CompareEndpoints(start, selected, start).ok()? <= 0;
+            let ends_in = range.CompareEndpoints(end, selected, end).ok()? >= 0;
+            if !starts_in || !ends_in {
+                return None;
+            }
+            let before = range.Clone().ok()?;
+            before.MoveEndpointByRange(end, selected, start).ok()?;
+            before.GetText(-1).ok()?.to_string()
+        };
+        whole.text.part(letters(&before).count(), text)
     }
 
     /// What the user has selected at this spot. Not if they point at a `message` that it isn't in,
     /// because then they mean that one, and not in a text box, because that is their own. Without a
     /// message it has to be right there: a selection elsewhere may be old and private.
-    pub fn selected_at(&self, point: POINT, message: Option<RECT>) -> Option<Found> {
+    pub fn selected_at(&self, point: POINT, message: Option<&Found>) -> Option<Found> {
         let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
         // The whole page knows it, or in simpler apps the text itself.
         let mut element = Some(leaf);
         for _ in 0..40 {
             let now = element?;
-            if let Some((text, rects, around)) = self.selected_in(&now) {
+            if let Some((range, text, rects)) = self.selected_in(&now) {
                 let near = RECT {
                     left: point.x - NEAR,
                     top: point.y - NEAR,
                     right: point.x + NEAR,
                     bottom: point.y + NEAR,
                 };
-                let place = message.unwrap_or(near);
+                let place = message.map_or(near, |m| m.rect);
                 let (first, rest) = rects.split_first()?;
-                let ok = rects.iter().any(|r| overlap(*r, place)) && !self.is_typed(around);
-                return ok.then(|| Found {
-                    text,
-                    rect: rest.iter().fold(*first, |all, r| RECT {
-                        left: all.left.min(r.left),
-                        top: all.top.min(r.top),
-                        right: all.right.max(r.right),
-                        bottom: all.bottom.max(r.bottom),
-                    }),
-                    element: None,
+                let around = unsafe { range.GetEnclosingElement() }.ok()?;
+                if !rects.iter().any(|r| overlap(*r, place)) || self.is_typed(around) {
+                    return None;
+                }
+                let whole = message.and_then(|m| m.whole.as_ref());
+                let part = whole.and_then(|w| self.part(w, &range, &text));
+                return Some(Found {
+                    text: part.or_else(|| message::plain(&text))?,
+                    rect: rest.iter().fold(*first, |all, r| joined(all, *r)),
                     source: Source::Selection,
+                    in_discord: message.is_some_and(|m| m.in_discord),
+                    whole: None,
                 });
             }
             element = unsafe { self.walker.GetParentElement(&now) }.ok();
@@ -421,23 +626,21 @@ impl Uia {
         None
     }
 
-    /// The text, where the parts of it are that can be seen, and what it is a part of.
+    /// Where it is in the text, what it says, and where the parts of it are that can be seen.
     fn selected_in(
         &self,
         element: &IUIAutomationElement,
-    ) -> Option<(String, Vec<RECT>, IUIAutomationElement)> {
+    ) -> Option<(IUIAutomationTextRange, String, Vec<RECT>)> {
         unsafe {
             let pattern: IUIAutomationTextPattern =
                 element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
             let all = pattern.GetSelection().ok()?;
             (0..all.Length().ok()?).find_map(|i| {
                 let range = all.GetElement(i).ok()?;
-                let text = message::tidy(&range.GetText(-1).ok()?.to_string())?;
-                Some((
-                    text,
-                    self.rects_of(&range)?,
-                    range.GetEnclosingElement().ok()?,
-                ))
+                let text = range.GetText(-1).ok()?.to_string();
+                message::plain(&text)?;
+                let rects = self.rects_of(&range)?;
+                Some((range, text, rects))
             })
         }
     }
@@ -478,35 +681,92 @@ impl Uia {
         is_discord(&exe_of(process as u32))
     }
 
-    /// The largest element around a piece of text that holds nothing but text and links.
-    fn paragraph(&self, leaf: IUIAutomationElement) -> IUIAutomationElement {
-        let mut best = leaf;
-        for _ in 0..4 {
-            let Ok(parent) = (unsafe { self.walker.GetParentElement(&best) }) else {
+    /// The largest element around a piece of text that holds only one text: a paragraph with what is
+    /// in it, or the paragraphs of an entry in a list of messages. In snapshots.
+    fn paragraphs(&self, leaf: IUIAutomationElement) -> Vec<IUIAutomationElement> {
+        let mut around = Vec::new();
+        let mut in_entry = 0;
+        let mut now = leaf.clone();
+        for _ in 0..14 {
+            let Ok(parent) = (unsafe { self.walker.GetParentElementBuildCache(&now, &self.role) })
+            else {
                 break;
             };
-            let Some(node) = self.node(&parent) else {
-                break;
-            };
-            let inline = |n: &Node| matches!(n.kind, Kind::Text | Kind::Link);
-            if !node.children.iter().all(inline) {
+            let kind = unsafe { parent.CachedControlType() }.unwrap_or_default();
+            let role = unsafe { parent.CachedAriaRole() }
+                .unwrap_or_default()
+                .to_string();
+            if kind == UIA_DocumentControlTypeId || role.ends_with("cell") {
                 break;
             }
-            best = parent;
+            around.push(parent.clone());
+            if kind == UIA_ListItemControlTypeId || role == "row" {
+                in_entry = around.len();
+            }
+            now = parent;
+        }
+        let mut now = leaf.clone();
+        let mut best = vec![self.snapshot(&leaf).unwrap_or(leaf)];
+        for (i, parent) in around.into_iter().enumerate() {
+            let Some(root) = self.snapshot(&parent) else {
+                break;
+            };
+            let node = node_from_cache(&root);
+            if node.is_text() && node.parts().count() < 2 {
+                now = parent;
+                continue;
+            }
+            if node.is_text() && (node.is_line() || node.kind == Kind::List) {
+                best = vec![root];
+                now = parent;
+                continue;
+            }
+            // Beside the paragraph there can be others of the same message, but beside an entry only
+            // other messages.
+            if i < in_entry && node.kind != Kind::List {
+                let mut all: Vec<_> = children_of(&root).collect();
+                if let Some(place) = all.iter().position(|c| self.same_element(c, &now)) {
+                    let mut run = node.paragraphs(place);
+                    if run.start < place && self.is_name(&all[run.start], &node.children[run.start])
+                    {
+                        run.start += 1;
+                    }
+                    if run.len() > 1 {
+                        best = all.drain(run).collect();
+                    }
+                }
+            }
+            break;
         }
         best
     }
 
+    /// Whether this looks like a name above a message: all in bold, but not as a part of the text.
+    fn is_name(&self, element: &IUIAutomationElement, node: &Node) -> bool {
+        let range = self.range_of(element).filter(|_| !node.has_marks());
+        let weight = range.map(|r| self.ask(&r, UIA_FontWeightAttributeId));
+        matches!(weight, Some(Answer::Same(w)) if i32::try_from(&w).is_ok_and(|w| w >= 600))
+    }
+
+    fn snapshot(&self, element: &IUIAutomationElement) -> Option<IUIAutomationElement> {
+        unsafe { element.BuildUpdatedCache(&self.snapshot) }.ok()
+    }
+
     fn node(&self, element: &IUIAutomationElement) -> Option<Node> {
-        let root = unsafe { element.BuildUpdatedCache(&self.snapshot) }.ok()?;
-        Some(node_from_cache(&root))
+        Some(node_from_cache(&self.snapshot(element)?))
     }
 
     /// Where the message is now, or else where it was: new messages push the older ones up.
     pub fn place_of_message(&self, found: &Found) -> RECT {
-        let now = found.element.as_ref().and_then(|e| {
-            let now = unsafe { e.CurrentBoundingRectangle() }.ok()?;
-            (now.bottom > now.top).then_some(now)
+        let now = found.whole.as_ref().and_then(|w| {
+            let now = unsafe { w.element.CurrentBoundingRectangle() }.ok()?;
+            let (right, down) = (now.left - w.was.left, now.top - w.was.top);
+            (now.bottom > now.top).then_some(RECT {
+                left: found.rect.left + right,
+                top: found.rect.top + down,
+                right: found.rect.right + right,
+                bottom: found.rect.bottom + down,
+            })
         });
         now.unwrap_or(found.rect)
     }
@@ -1009,6 +1269,74 @@ fn after(all: &IUIAutomationTextRange, text: &str) -> Option<IUIAutomationTextRa
     }
 }
 
+enum Answer {
+    Same(VARIANT),
+    Mixed,
+    Nothing,
+}
+
+/// How a piece of text looks.
+#[derive(Clone, Default)]
+struct Style {
+    weight: i32,
+    size: f64,
+    /// Windows' number for headings, quotes and so on.
+    style: i32,
+    is_italic: bool,
+    is_underlined: bool,
+    is_struck: bool,
+    is_code: bool,
+}
+
+impl Style {
+    #[allow(non_upper_case_globals)]
+    fn set(&mut self, id: UIA_TEXTATTRIBUTE_ID, value: &VARIANT) {
+        let number = || i32::try_from(value).unwrap_or_default();
+        match id {
+            UIA_FontWeightAttributeId => self.weight = number(),
+            UIA_FontSizeAttributeId => self.size = f64::try_from(value).unwrap_or_default(),
+            UIA_StyleIdAttributeId => self.style = number(),
+            UIA_IsItalicAttributeId => self.is_italic = bool::try_from(value).unwrap_or_default(),
+            UIA_UnderlineStyleAttributeId => self.is_underlined = number() != 0,
+            UIA_StrikethroughStyleAttributeId => self.is_struck = number() != 0,
+            UIA_FontNameAttributeId => {
+                let name = BSTR::try_from(value).unwrap_or_default().to_string();
+                let name = name.to_lowercase();
+                let fonts = ["mono", "consolas", "courier", "menlo", "monaco", "cascadia"];
+                self.is_code = fonts.iter().any(|f| name.contains(f));
+            }
+            _ => {}
+        }
+    }
+
+    fn is_heading(&self) -> bool {
+        (StyleId_Heading1.0..=StyleId_Heading9.0).contains(&self.style)
+    }
+
+    fn marks(&self) -> Vec<Mark> {
+        let all = [
+            (self.weight >= 600, Mark::Bold),
+            (self.is_italic, Mark::Italic),
+            (self.is_underlined, Mark::Underline),
+            (self.is_struck, Mark::Strike),
+            (self.is_code, Mark::Code),
+        ];
+        let has = all.into_iter().filter(|(has, _)| *has);
+        has.map(|(_, mark)| mark).collect()
+    }
+}
+
+/// What the author wrote, in a snapshot of a Discord message.
+fn content_of(message: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
+    fn find(element: IUIAutomationElement, id: &str) -> Option<IUIAutomationElement> {
+        if unsafe { element.CachedAutomationId() }.is_ok_and(|i| i == id) {
+            return Some(element);
+        }
+        children_of(&element).find_map(|child| find(child, id))
+    }
+    find(message, &format!("message-content-{id}"))
+}
+
 fn children_of(element: &IUIAutomationElement) -> impl Iterator<Item = IUIAutomationElement> {
     let list = unsafe { element.GetCachedChildren() }.ok();
     let count = list
@@ -1020,26 +1348,39 @@ fn children_of(element: &IUIAutomationElement) -> impl Iterator<Item = IUIAutoma
 #[allow(non_upper_case_globals)]
 fn node_from_cache(element: &IUIAutomationElement) -> Node {
     unsafe {
-        let rect = element.CachedBoundingRectangle().unwrap_or_default();
-        let kind = match element.CachedControlType().unwrap_or_default() {
-            UIA_TextControlTypeId => Kind::Text,
-            UIA_ButtonControlTypeId => Kind::Button,
-            UIA_ImageControlTypeId => Kind::Image,
-            UIA_HyperlinkControlTypeId => Kind::Link,
-            UIA_ListControlTypeId => Kind::List,
+        let value = |id| element.GetCachedPropertyValue(id);
+        let role = element.CachedAriaRole().unwrap_or_default().to_string();
+        let kind = match (
+            role.as_str(),
+            element.CachedControlType().unwrap_or_default(),
+        ) {
+            ("heading", _) => {
+                let level = value(UIA_LevelPropertyId).and_then(|v| i32::try_from(&v));
+                Kind::Heading(level.unwrap_or_default())
+            }
+            ("strong", _) => Kind::Marked(Mark::Bold),
+            ("emphasis", _) => Kind::Marked(Mark::Italic),
+            ("insertion", _) => Kind::Marked(Mark::Underline),
+            ("deletion", _) => Kind::Marked(Mark::Strike),
+            ("code", _) => Kind::Code,
+            ("time", _) => Kind::Time,
+            (_, UIA_TextControlTypeId) => Kind::Text,
+            (_, UIA_ButtonControlTypeId) => Kind::Button,
+            (_, UIA_ImageControlTypeId) => Kind::Image,
+            (_, UIA_HyperlinkControlTypeId) => Kind::Link,
+            (_, UIA_ListControlTypeId) => Kind::List,
+            (_, UIA_ListItemControlTypeId) => Kind::Item,
             _ => Kind::Other,
         };
-        let children = children_of(element)
-            .map(|child| node_from_cache(&child))
-            .collect();
+        let address = value(UIA_ValueValuePropertyId).and_then(|v| BSTR::try_from(&v));
+        let address = address.ok().filter(|_| kind == Kind::Link);
+        let children = children_of(element).map(|child| node_from_cache(&child));
         Node {
             kind,
-            id: element.CachedAutomationId().unwrap_or_default().to_string(),
             name: element.CachedName().unwrap_or_default().to_string(),
-            is_time: element.CachedAriaRole().is_ok_and(|r| r == "time"),
-            top: rect.top,
-            bottom: rect.bottom,
-            children,
+            address: address.unwrap_or_default().to_string(),
+            area: element.CachedBoundingRectangle().unwrap_or_default(),
+            children: children.collect(),
         }
     }
 }

@@ -26,28 +26,42 @@ html { background: transparent; overflow: hidden }
 .text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; white-space: pre-wrap }
 #bubble > div > .main-text { flex: 1 1 auto; min-height: 23px }
 /* Not at once: most translations are there sooner, and then the lines would only flash. */
-.expected span {
+.expected { animation: appear .3s .3s backwards }
+.expected .line { border-color: transparent; background: none }
+.bar {
   border-radius: 4px;
   background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 12px no-repeat;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   color: transparent;
   user-select: none;
-  animation: appear .3s .3s backwards;
 }
 @keyframes appear { from { opacity: 0 } }
+
+/* A line of someone's text, the way it looks where they wrote it. Under a sign like "•", what goes on
+   in the next line starts where the words do. */
+.line { display: block; padding-inline-start: var(--point, 0px); text-indent: calc(-1 * var(--point, 0px)); white-space: pre-wrap }
+.line b, .h1, .h2, .h3 { font-weight: 600 }
+.h1 { font-size: 1.3em }
+.h2 { font-size: 1.15em }
+.small { color: var(--soft); font-size: .82em }
+.quote { padding-inline-start: calc(10px + var(--point, 0px)); border-inline-start: 3px solid var(--edge) }
+.line code, .code { background: var(--hover); font-family: Consolas, monospace; font-size: .92em }
+.line code { direction: ltr; unicode-bidi: isolate; padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone }
+.code { padding-inline: 8px }
+.link { color: var(--link) }
 
 /* What was translated, small, because they mostly want what is under it */
 .original { position: relative; min-width: 0; margin: -3px -6px -2px }
 .words { display: flex; align-items: start; gap: 4px; width: 100%; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 13px; line-height: 20px; text-align: start }
 .words:hover { background: var(--hover) }
 .words:active { transform: none }
-.words span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
-.words b { font-weight: 600; white-space: pre }
+.words > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
+.words > b { font-weight: 600; white-space: pre }
 .words .icon { margin-top: 2px }
 .open .words { min-height: 50px }
-.wide .open .words span { max-height: 200px }
-.open .words span { max-height: 140px; overscroll-behavior: contain; margin-inline-end: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.wide .open .words > span { max-height: 200px }
+.open .words > span { max-height: 140px; overscroll-behavior: contain; margin-inline-end: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
 .open .words .icon { transform: rotate(180deg) }
 /* Right under the arrow, however long the text is */
 .original .tool { position: absolute; inset-inline-end: 0; top: 23px }

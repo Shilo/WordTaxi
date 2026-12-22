@@ -14,7 +14,14 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, heard: (e
 
 const box = () => document.getElementById('bubble')!;
 const button = (label: string) => [...box().querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label);
-const show = (bubble: object) => events.bubble({ payload: { number: 1, ...bubble } });
+const plain = (text: string) => text.split('\n').map((line) => ({ kind: 'text', runs: line ? [{ text: line }] : [] }));
+/** Text without marks can be given as it is. */
+const show = (bubble: Record<string, unknown>) => {
+  const now: Record<string, unknown> = { number: 1, ...bubble };
+  if (typeof now.original === 'string') now.original = plain(now.original);
+  if (typeof now.text === 'string' && now.kind === 'read') now.text = plain(now.text);
+  events.bubble({ payload: now });
+};
 const reading = { kind: 'read', original: 'jaja ni de broma', from: 'Spanish', to: 'English', text: 'lol no way', source: 'message', canSelect: true, canReply: true, reply: null };
 const commands = () => asked.map(([name]) => name).filter((name) => name !== 'bubble_fit');
 
@@ -197,10 +204,35 @@ test('what they are reading stays in place when the rest arrives', () => {
   expect(box().querySelectorAll('.words, .text, .corner')).toHaveLength(4); // the reply is a text too
 });
 
+test('text looks the way its author wrote it', () => {
+  const marked = [
+    { kind: 'h1', runs: [{ text: 'Reglas ' }, { text: 'nuevas', marks: ['b', 'i'] }] },
+    { kind: 'text', runs: [] },
+    { kind: 'text', runs: [{ text: '  • ver ' }, { text: 'aquí', marks: ['u'], link: 'https://example.com/<b>' }] },
+    { kind: 'code', runs: [{ text: '  <b>x</b>  y' }] },
+    { kind: 'quote', runs: [{ text: 'no', marks: ['s'] }, { text: '/ayuda', marks: ['code'] }] },
+  ];
+  show({ ...reading, original: marked, text: marked });
+  const closed = box().querySelector('.words > span')!;
+  expect(closed.innerHTML, 'one line, without marks').toBe('Reglas nuevas\n\n  • ver aquí\n  &lt;b&gt;x&lt;/b&gt;  y\nno/ayuda');
+  box().querySelector<HTMLButtonElement>('.words')!.click();
+  for (const text of [closed, box().querySelector('.main-text')!]) {
+    expect([...text.children].map((line) => line.className)).toEqual(['line h1', 'line', 'line', 'line code', 'line quote']);
+    expect([...text.children].map((line) => line.innerHTML)).toEqual([
+      'Reglas <b><i>nuevas</i></b>',
+      '<br>',
+      '  • ver <span class="link" title="https://example.com/<b>"><u>aquí</u></span>',
+      '  &lt;b&gt;x&lt;/b&gt;  y',
+      '<s>no</s><code>/ayuda</code>',
+    ]);
+    expect(text.querySelector('a')).toBeNull();
+  }
+});
+
 test('it keeps room for the translation of a message, but not for that of your own text', () => {
   show({ kind: 'working', doing: 'theirs', original: 'jaja ni\n\nde broma', source: 'message' });
   const lines = box().querySelector('.expected')!;
-  expect(lines.textContent).toBe('jaja ni\n\nde broma');
+  expect([...lines.children].map((line) => line.textContent)).toEqual(['jaja ni', '', 'de broma']);
   expect(lines.getAttribute('aria-hidden')).toBe('true');
   for (const doing of ['mine', 'undo']) {
     show({ kind: 'working', doing, original: 'no way', source: null });
