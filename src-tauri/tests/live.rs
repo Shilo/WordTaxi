@@ -1,7 +1,7 @@
 //! The finished app with real key presses, in a real browser window and in a GTK window like Gajim's
 //! on the visible desktop.
 //!
-//! It takes over the keyboard and mouse for about two minutes, so it only starts when nobody has
+//! It takes over the keyboard and mouse for about three minutes, so it only starts when nobody has
 //! touched the computer for a while, and stops at the first real key, click or mouse move.
 //! Needs Edge, `npm run build:chat`, `npx tauri build --no-bundle`, a folder with the local model in
 //! WORDTAXI_FOLDER, and GTK_PYTHON as in gtk.rs.
@@ -187,6 +187,15 @@ impl Screen {
         self.keys(&[VK_CONTROL], 60);
     }
 
+    /// Ctrl+C, with this between the two keys.
+    fn copy_after(&self, wait: impl FnOnce()) {
+        self.in_front();
+        press(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0));
+        wait();
+        self.keys(&[VK_C], 20);
+        press(VK_CONTROL, 0, KEYEVENTF_KEYUP);
+    }
+
     /// Like the user would: the app ignores what `keys::type_text` types, because it does that itself.
     fn letters(&self, text: &str) {
         self.in_front();
@@ -215,6 +224,12 @@ impl Screen {
         unsafe { IsWindowVisible(window) }
             .as_bool()
             .then_some(window)
+    }
+
+    fn bubble_goes(&self) {
+        until("the bubble gone", 3, || {
+            self.bubble().is_none().then_some(())
+        });
     }
 
     fn no_bubble_for(&self, seconds: u64, why: &str) {
@@ -487,7 +502,7 @@ fn both_shortcuts_work_with_real_keys() {
         start.elapsed().as_millis()
     );
     s.double_tap();
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
 
     // Translate a draft, and take it back.
     let mine = "yeah tomorrow works, same time?";
@@ -512,7 +527,7 @@ fn both_shortcuts_work_with_real_keys() {
     println!("after the wheel: {reading}");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
     s.double_tap();
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
 
     // Change the language with the mouse. The bubble must not end up with the focus.
     s.double_tap();
@@ -551,7 +566,7 @@ fn both_shortcuts_work_with_real_keys() {
     // Go to another window: the bubble with the private text must not follow, and is back later.
     let taskbar = unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }.unwrap();
     let _ = unsafe { SetForegroundWindow(taskbar) };
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
     let _ = unsafe { SetForegroundWindow(s.chat) };
     s.in_front();
     s.bubble_says("the offer again", 3, "Copy");
@@ -655,26 +670,19 @@ fn a_hold_and_the_taxi_work_too() {
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
 
     // Held for Ctrl+C after all: a reading that is there goes away, and one on its way never comes.
-    let copy_after = |wait: &dyn Fn()| {
-        press(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0));
-        wait();
-        s.keys(&[VK_C], 20);
-        press(VK_CONTROL, 0, KEYEVENTF_KEYUP);
-        until("the reading taken back", 1, || {
-            s.bubble().is_none().then_some(())
-        });
-    };
     s.message("chat-Sam");
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
     s.message("chat-messages-1-0");
-    copy_after(&|| drop(s.bubble_says("the reading", 12, "From ")));
-    copy_after(&|| pause(600)); // it counts after 500
+    s.copy_after(|| drop(s.bubble_says("the reading", 12, "From ")));
+    s.bubble_goes();
+    s.copy_after(|| pause(600)); // it counts after 500
+    s.bubble_goes();
     s.no_bubble_for(4, "the hold was for Ctrl+C");
     s.draft_is("my own text", 1, |d| d == format!("\"{mine}\""));
 
     // The taxi beside a message.
     s.message("chat-Sam");
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
     s.message("chat-messages-1-0");
     let start = Instant::now();
     let place = taxi();
@@ -686,7 +694,7 @@ fn a_hold_and_the_taxi_work_too() {
 
     // And on the text box, once they type.
     s.message("chat-Sam");
-    until("the bubble gone", 3, || s.bubble().is_none().then_some(()));
+    s.bubble_goes();
     s.write("where are you now");
     let text_box = s.find(UIA_NamePropertyId, "Message @Mateo").unwrap();
     let text_box = unsafe { text_box.CurrentBoundingRectangle() }.unwrap();
@@ -715,7 +723,43 @@ fn a_hold_and_the_taxi_work_too() {
     println!("load: {still:.1}% at rest, {moving:.1}% of a core with {each} mouse moves a second");
 }
 
-/// The same in a window that shows Windows nothing but a picture.
+/// Nothing can be typed while Ctrl is down, so undoing waits until the user lets go.
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn a_hold_undoes_too() {
+    take_over();
+    let mut pointer = POINT::default();
+    let _restore = unsafe {
+        let _ = GetCursorPos(&mut pointer);
+        Restore(pointer, GetForegroundWindow())
+    };
+    let _app = start_app("msedge", "@Mateo", |s| s.write.way = Way::Hold);
+    let (s, _edge) = open_browser();
+    let mine = "yeah tomorrow works, same time?";
+    s.write(mine);
+    s.keys(&[VK_CONTROL], 900);
+    let theirs = s.draft_is("the translation", 12, |d| {
+        !d.contains("tomorrow") && d.len() > 4
+    });
+    println!("written: {theirs}");
+    s.bubble_says("the bubble", 3, "to undo");
+    let still_theirs = || drop(s.draft_is("still the translation", 1, |d| d == theirs));
+
+    // Held for Ctrl+C after all.
+    s.copy_after(|| pause(1000));
+    pause(1500);
+    still_theirs();
+
+    // For longer than the app would wait right before typing.
+    press(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0));
+    pause(3000);
+    still_theirs();
+    press(VK_CONTROL, 0, KEYEVENTF_KEYUP);
+    s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
+    until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
+}
+
+/// Both shortcuts in a window that shows Windows nothing but a picture.
 #[test]
 #[ignore = "takes over the keyboard and mouse"]
 fn both_shortcuts_work_where_the_text_is_hidden() {
