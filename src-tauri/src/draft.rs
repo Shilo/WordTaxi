@@ -31,6 +31,18 @@ pub fn is_plain(text: &str) -> bool {
     true
 }
 
+/// How much of the text can stay when it becomes `new`: all of it if a translation is added below,
+/// or else the first lines that are the same.
+pub fn kept(now: &str, new: &str) -> usize {
+    let (now, new) = (now.as_bytes(), new.as_bytes());
+    let same = now.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let ends_line = |text: &[u8]| text.get(same).is_none_or(|c| *c == b'\n');
+    if ends_line(now) && ends_line(new) {
+        return same;
+    }
+    now[..same].iter().rposition(|c| *c == b'\n').unwrap_or(0)
+}
+
 /// Whether the translation has the same links as the original, and still has all of its emoji.
 pub fn keeps_all(original: &str, translation: &str) -> bool {
     let links = |text: &str| {
@@ -82,11 +94,20 @@ fn is_emoji(c: char) -> bool {
 
 /// The text box's content as the user sees it. Editors add invisible marks and a final line break.
 pub fn visible(raw: &str) -> String {
+    lines(raw).trim_end_matches('\n').to_string()
+}
+
+/// The same with the line breaks at the end.
+pub fn lines(raw: &str) -> String {
     raw.replace("\r\n", "\n")
         .replace('\r', "\n")
         .replace(['\u{feff}', '\u{200b}'], "")
-        .trim_end_matches('\n')
         .replace('\u{a0}', " ")
+}
+
+/// How often the right arrow has to be pressed to pass this.
+pub fn steps(text: &str) -> i32 {
+    text.graphemes(true).count() as i32
 }
 
 /// The part of a window title that names the chat: "(3) Discord | @Mateo" → "@Mateo".
@@ -152,6 +173,24 @@ mod tests {
             "a \u{fffc} b",
         ] {
             assert!(!is_plain(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_what_changes_is_typed() {
+        for (now, new, stays) in [
+            ("Hello.", "Hello.\nHallo.", "Hello."),
+            ("Hello.\nHallo.", "Hello.", "Hello."),
+            ("Hello.\nHallo.", "Hello.\nHola.", "Hello."),
+            ("a\n\nb", "a\n\nb\nc\n\nd", "a\n\nb"),
+            ("ok\nsee you", "ok\nbis dann", "ok"),
+            ("Hello.", "Hallo.", ""),
+            ("ok", "okay", ""),
+            ("é", "è", ""), // the same first byte
+            ("a\né", "a\nè", "a"),
+            ("same", "same", "same"),
+        ] {
+            assert_eq!(&now[..kept(now, new)], stays, "{now:?} {new:?}");
         }
     }
 

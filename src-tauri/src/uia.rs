@@ -571,11 +571,14 @@ impl Uia {
                 .is_some_and(|now| now != draft.text)
     }
 
-    /// Replaces the whole draft by selecting it and typing over it. Writing the value directly would
-    /// change what is shown, but the chat app would still send the old text.
+    /// Turns the draft into `new` by selecting what changes and typing over it. Its first lines stay
+    /// untouched if they are the same, so adding a translation below never types the user's own text
+    /// again. Writing the value directly would change what is shown, but the chat app would still send
+    /// the old text.
     ///
     /// `in_place` says whether the keyboard still goes to the draft's box. It is asked right before
-    /// selecting, which would pull the focus back, and once more right before typing.
+    /// selecting, which would pull the focus back, and once more right before typing. `type_text` gets
+    /// nothing if what is selected has to go.
     pub fn replace(
         &self,
         draft: &Draft,
@@ -589,24 +592,45 @@ impl Uia {
         if !self.same_text(draft) || composing(element) {
             return Err(Blocked::Changed);
         }
-        if !draft::is_plain(&draft.text) || self.has_objects(element) {
-            return Err(Blocked::Rich);
-        }
         let pattern: IUIAutomationTextPattern =
             unsafe { element.GetCurrentPatternAs(UIA_TextPatternId) }
                 .map_err(|_| Blocked::Changed)?;
         let all = unsafe { pattern.DocumentRange() }.map_err(|_| Blocked::Changed)?;
+        let mut kept = draft::kept(&draft.text, new);
+        let adds = kept == draft.text.len();
+        let place = match after(&all, &draft.text[..kept]) {
+            Some(place) => place,
+            // Better not at all than by typing the user's own text again.
+            None if adds => return Err(Blocked::Fixed),
+            None => {
+                kept = 0;
+                all.clone()
+            }
+        };
+        let (stays, goes) = draft.text.split_at(kept);
+        let retypes = !goes.is_empty() && kept < new.len();
+        if !draft::is_plain(&draft.text) || (retypes && self.has_objects(element)) {
+            return Err(Blocked::Rich);
+        }
         if !in_place() {
             return Err(Blocked::Changed);
         }
-        unsafe { all.Select() }.map_err(|_| Blocked::Changed)?;
-        // The app selects a moment later. Typing before that would add to the draft instead.
-        let selected = wait_for(Duration::from_millis(400), || {
-            selection(&pattern).as_deref() == Some(&draft.text)
-        });
-        let blocked = if !selected || !in_place() {
+        let selected =
+            || selection(&pattern, &all).is_some_and(|(b, now)| b == stays && now == goes);
+        // Mostly the cursor is at the end already.
+        if !selected() {
+            unsafe { place.Select() }.map_err(|_| Blocked::Changed)?;
+            // The app selects a moment later. Typing before that would land somewhere else.
+            wait_for(Duration::from_millis(400), selected);
+            if kept > 0 {
+                // Discord's editor looks at its selection only ten times a second. A letter makes it
+                // look, but a line break or Delete goes to where the cursor was before.
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
+        let blocked = if !selected() || !in_place() {
             Blocked::Changed
-        } else if !type_text(new) {
+        } else if !type_text(&new[kept..]) {
             Blocked::Unsure
         } else {
             let expected = draft::visible(new);
@@ -634,8 +658,8 @@ impl Uia {
         Err(blocked)
     }
 
-    /// The same for a hidden draft: copies it to see that it is unchanged, pastes over it, and copies
-    /// again to see that it worked. A paste never sends, even with line breaks.
+    /// The same for a hidden draft: copies it to see that it is unchanged, pastes over it or at its
+    /// end, and copies again to see that it worked. A paste never sends, even with line breaks.
     pub fn replace_hidden(
         &self,
         draft: &Draft,
@@ -652,15 +676,27 @@ impl Uia {
         let mut clipboard = Borrowed::new().ok_or(Blocked::Clipboard)?;
         let copy = |clipboard: &mut Borrowed, how: Press| {
             let copied = clipboard.copied(COPYING, || press(how));
-            copied.map(|raw| draft::visible(&raw))
+            copied.map(|raw| draft::lines(&raw))
         };
-        if copy(&mut clipboard, Press::CopyAll).as_deref() != Some(&draft.text) || !in_place() {
+        // This leaves the cursor at the end.
+        let now = copy(&mut clipboard, Press::CopyAll).unwrap_or_default();
+        if draft::visible(&now) != draft.text || !in_place() {
             return Err(Blocked::Changed);
         }
-        if !clipboard.put(new) {
+        // Only what is missing at the end, if the rest can stay.
+        let added = new.strip_prefix(&now).filter(|_| {
+            let kept = draft::kept(&draft.text, new);
+            kept == draft.text.len()
+        });
+        if !clipboard.put(added.unwrap_or(new)) {
             return Err(Blocked::Clipboard);
         }
-        if !press(Press::PasteAll) {
+        let (paste, look) = match added {
+            // Pasting late does no harm here, as long as nothing is selected.
+            Some(_) => (Press::Paste, Press::CopyAll),
+            None => (Press::PasteAll, Press::CopyAllSelected),
+        };
+        if !press(paste) {
             return Err(Blocked::Unsure);
         }
         let expected = draft::visible(new);
@@ -675,12 +711,14 @@ impl Uia {
                 selected = false;
                 return true;
             }
-            now = copy(&mut clipboard, Press::CopyAllSelected);
+            now = copy(&mut clipboard, look).map(|now| draft::visible(&now));
             // GTK pastes only once it gets the clipboard, which another program can hold up for a
             // second. Without a selection by then, it would add to the draft instead.
-            selected = now.as_ref().is_none_or(|now| *now == draft.text);
-            if !selected {
-                press(Press::Unselect);
+            if added.is_none() {
+                selected = now.as_ref().is_none_or(|now| *now == draft.text);
+                if !selected {
+                    press(Press::Unselect);
+                }
             }
             now.as_deref() == Some(&expected)
         });
@@ -772,11 +810,50 @@ fn composing(element: &IUIAutomationElement) -> bool {
     }
 }
 
-fn selection(pattern: &IUIAutomationTextPattern) -> Option<String> {
+/// What is before the selection, and what is selected.
+fn selection(
+    pattern: &IUIAutomationTextPattern,
+    all: &IUIAutomationTextRange,
+) -> Option<(String, String)> {
     unsafe {
-        let ranges = pattern.GetSelection().ok()?;
-        let raw = ranges.GetElement(0).ok()?.GetText(-1).ok()?;
-        Some(draft::visible(&raw.to_string()))
+        let now = pattern.GetSelection().ok()?.GetElement(0).ok()?;
+        let before = all.Clone().ok()?;
+        before
+            .MoveEndpointByRange(
+                TextPatternRangeEndpoint_End,
+                &now,
+                TextPatternRangeEndpoint_Start,
+            )
+            .ok()?;
+        let text = |range: &IUIAutomationTextRange| Some(range.GetText(-1).ok()?.to_string());
+        Some((draft::lines(&text(&before)?), draft::visible(&text(&now)?)))
+    }
+}
+
+/// From right after this text, which `all` starts with, to the end.
+fn after(all: &IUIAutomationTextRange, text: &str) -> Option<IUIAutomationTextRange> {
+    let (start, end) = (TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End);
+    unsafe {
+        let rest = all.Clone().ok()?;
+        if text.is_empty() {
+            return Some(rest);
+        }
+        let before = all.Clone().ok()?;
+        before.MoveEndpointByRange(end, all, start).ok()?;
+        // Apps count invisible marks too, and some characters differently.
+        for _ in 0..8 {
+            let now = draft::lines(&before.GetText(-1).ok()?.to_string());
+            if now == text {
+                rest.MoveEndpointByRange(start, &before, end).ok()?;
+                return Some(rest);
+            }
+            let missing = draft::steps(text) - draft::steps(&now);
+            if missing == 0 || before.MoveEndpointByUnit(end, TextUnit_Character, missing) == Ok(0)
+            {
+                return None;
+            }
+        }
+        None
     }
 }
 

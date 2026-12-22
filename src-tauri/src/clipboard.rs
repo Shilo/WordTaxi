@@ -1,7 +1,10 @@
 //! Borrows the user's clipboard for a moment and gives it back.
 
 use crate::windows_list::process_of;
-use std::time::{Duration, Instant};
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use windows::{
     Win32::{
         Foundation::{GlobalFree, HANDLE, HGLOBAL},
@@ -66,6 +69,7 @@ impl Borrowed {
 
     /// The text that the chat app copies when `press` tells it to. None if it copies none in time.
     pub fn copied(&mut self, limit: Duration, press: impl FnOnce() -> bool) -> Option<String> {
+        wait_until_noticed();
         let before = number();
         if !press() {
             return None;
@@ -91,12 +95,13 @@ impl Borrowed {
         None
     }
 
-    /// Puts text there for the chat app to paste.
+    /// Puts text there for the chat app to paste, which it can do right after this.
     pub fn put(&mut self, text: &str) -> bool {
         let text = text.replace('\n', "\r\n");
         let units = text.encode_utf16().chain([0]);
         let done = fill(&[(TEXT, units.flat_map(u16::to_le_bytes).collect())]);
         self.settle();
+        wait_until_noticed();
         done
     }
 
@@ -113,6 +118,21 @@ impl Drop for Borrowed {
         if number() == self.number || (self.owner != 0 && owner() == self.owner) {
             fill(&self.kept);
         }
+    }
+}
+
+/// GTK hears of a change to the clipboard a moment later. Until then, it takes what it copied last for
+/// what is there: it would paste the user's own draft instead of the translation, or get stuck for half
+/// a minute when it copies again. Mostly this takes less than 30 ms.
+const NOTICING: Duration = Duration::from_millis(150);
+
+/// When this program last changed the clipboard.
+static CHANGED: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn wait_until_noticed() {
+    let since = CHANGED.lock().unwrap().map(|at| at.elapsed());
+    if let Some(left) = since.and_then(|since| NOTICING.checked_sub(since)) {
+        std::thread::sleep(left);
     }
 }
 
@@ -195,6 +215,7 @@ fn fill(content: &[(u32, Vec<u8>)]) -> bool {
     if unsafe { EmptyClipboard() }.is_err() {
         return false;
     }
+    *CHANGED.lock().unwrap() = Some(Instant::now());
     if content.is_empty() {
         return true;
     }

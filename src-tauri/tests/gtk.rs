@@ -155,9 +155,8 @@ fn swaps_a_draft_that_windows_cannot_see() {
     assert_eq!(chat.holds(), own);
 
     // Another program has the clipboard when GTK wants to paste, so it pastes late.
-    let both = format!("{own}\nhola");
     let slow = |what: Press| {
-        if what == Press::PasteAll {
+        if [Press::Paste, Press::PasteAll].contains(&what) {
             let (busy, now) = std::sync::mpsc::channel();
             std::thread::spawn(move || unsafe {
                 OpenClipboard(None).unwrap();
@@ -169,10 +168,35 @@ fn swaps_a_draft_that_windows_cannot_see() {
         }
         chat.press(what)
     };
-    let start = Instant::now();
-    let result = chat.uia.replace_hidden(&mine, &both, || true, slow);
-    println!("replaced late in {} ms", start.elapsed().as_millis());
-    assert_eq!((result, chat.holds()), (Ok(()), both.clone()));
+    let both = format!("{own}\nhola");
+    let late = [
+        (own, "hola", true),
+        ("hola", own, false),
+        (own, &both, true),
+        (&both, own, false),
+    ];
+    // Many times right after each other, because GTK notices a new clipboard only a moment later.
+    let mut quick = [(own, both.as_str(), false), (&both, own, false)].repeat(8);
+    quick.pop();
+    for (now, new, late) in late.into_iter().chain(quick) {
+        let draft = mine.with_text(now.into());
+        let start = Instant::now();
+        let pressed = Cell::new(Vec::new());
+        let result = chat.uia.replace_hidden(
+            &draft,
+            new,
+            || true,
+            |what| {
+                pressed.set([pressed.take(), vec![what]].concat());
+                if late { slow(what) } else { chat.press(what) }
+            },
+        );
+        let time = start.elapsed().as_millis();
+        println!("replaced in {time} ms, late: {late}");
+        assert_eq!((result, chat.holds()), (Ok(()), new.into()));
+        let adds = !pressed.take().contains(&Press::PasteAll);
+        assert_eq!(adds, new == both, "typed the user's own text again");
+    }
     chat.write("x");
     assert_eq!(chat.holds(), both + "x");
 

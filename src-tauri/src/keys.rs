@@ -5,9 +5,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetLastInputInfo, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD,
     KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     LASTINPUTINFO, MAPVK_VK_TO_VSC, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_F4, VK_F12, VK_LCONTROL, VK_LMENU,
-    VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN,
-    VK_SHIFT, VK_V, VK_X, VK_Z,
+    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_DELETE, VK_F1, VK_F4, VK_F12, VK_LCONTROL,
+    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT,
+    VK_RWIN, VK_SHIFT, VK_V, VK_X, VK_Z,
 };
 
 /// Marks what this app types, so that it doesn't take that for the user's keys.
@@ -158,6 +158,8 @@ pub enum Press {
     /// Goes to the end of what is selected.
     Unselect,
     CopySelected,
+    /// What is selected.
+    Delete,
     /// Over what is selected.
     Paste,
     /// Over the whole text.
@@ -172,6 +174,7 @@ impl Press {
             Self::CopyAllSelected => (&[VK_A, VK_C], &[]),
             Self::Unselect => (&[], &[VK_RIGHT]),
             Self::CopySelected => (&[VK_C], &[]),
+            Self::Delete => (&[], &[VK_DELETE]),
             Self::Paste => (&[VK_V], &[]),
             Self::PasteAll => (&[VK_A, VK_V], &[]),
         }
@@ -183,13 +186,13 @@ impl Press {
 pub fn press_keys(what: Press) -> bool {
     let (with_ctrl, after) = what.keys();
     let stroke = |key: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| {
-        let arrow = if key == VK_RIGHT {
+        let far = if [VK_RIGHT, VK_DELETE].contains(&key) {
             KEYEVENTF_EXTENDEDKEY.0
         } else {
             0
         };
         // Some programs go by the place on the keyboard instead of the key's name.
-        press(key, place_of(key), KEYBD_EVENT_FLAGS(flags.0 | arrow))
+        press(key, place_of(key), KEYBD_EVENT_FLAGS(flags.0 | far))
     };
     let down = KEYBD_EVENT_FLAGS(0);
     let tap = |key: &VIRTUAL_KEY| [stroke(*key, down), stroke(*key, KEYEVENTF_KEYUP)];

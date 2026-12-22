@@ -1290,7 +1290,7 @@ impl Worker {
         self.show(Shown::Written(written), bubble);
     }
 
-    /// Types over the draft, if the user is still exactly where they were.
+    /// Turns the draft into this, if the user is still exactly where they were.
     fn put(&mut self, draft: &Draft, new: &str) -> Result<(), Blocked> {
         let result = self.put_now(draft, new);
         self.settle();
@@ -1327,6 +1327,7 @@ impl Worker {
             clipboard = Some(Borrowed::new().ok_or(Blocked::Clipboard)?);
         }
         let type_text = |text: &str| match &mut clipboard {
+            _ if text.is_empty() => keys::press_keys(Press::Delete),
             Some(clipboard) => clipboard.put(text) && keys::press_keys(Press::Paste),
             None => keys::type_text(text),
         };

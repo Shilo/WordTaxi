@@ -8,10 +8,7 @@ mod hidden;
 use hidden::{Reader, until};
 use std::time::Duration;
 use windows::{
-    Win32::{
-        Foundation::{LPARAM, WPARAM},
-        UI::{Accessibility::*, WindowsAndMessaging::*},
-    },
+    Win32::UI::{Accessibility::*, WindowsAndMessaging::*},
     core::w,
 };
 use wordtaxi::uia::{DraftError, Uia, title};
@@ -47,13 +44,7 @@ fn swaps_drafts_in_every_kind_of_box() {
         std::thread::sleep(Duration::from_millis(150));
         element
     };
-    // Characters go straight to the page, because key presses need the visible desktop.
-    let post = |text: &str| {
-        for unit in text.encode_utf16() {
-            unsafe { PostMessageW(Some(page), WM_CHAR, WPARAM(unit.into()), LPARAM(1)) }.unwrap();
-        }
-        true
-    };
+    let post = |text: &str| hidden::type_in(page, text);
 
     for id in ["area", "named", "bare"] {
         let element = focused(id);
@@ -66,6 +57,18 @@ fn swaps_drafts_in_every_kind_of_box() {
         let theirs = "sí, mañana 😂 草";
         assert_eq!(uia.replace(&mine, theirs, || true, post), Ok(()), "{id}");
         assert_eq!(uia.current_text(&mine).as_deref(), Some(theirs), "{id}");
+
+        // Below it, another one instead, and away again. What is above is never typed.
+        let below = [format!("{theirs}\nhello"), format!("{theirs}\nciao\na te")];
+        for to in [&below[0], &below[1], &theirs.to_string(), &below[1]] {
+            let now = draft().unwrap();
+            let add = |text: &str| {
+                assert!(to.ends_with(text) && text.len() <= to.len() - theirs.len());
+                post(text)
+            };
+            assert_eq!(uia.replace(&now, to, || true, add), Ok(()), "{id} {to}");
+            assert_eq!(uia.current_text(&now).as_ref(), Some(to), "{id}");
+        }
     }
 
     // Nothing can be typed in this one.

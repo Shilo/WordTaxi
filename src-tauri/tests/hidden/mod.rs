@@ -6,16 +6,26 @@
 use std::time::{Duration, Instant};
 use windows::{
     Win32::{
-        Foundation::{HANDLE, HWND, LPARAM},
+        Foundation::{HANDLE, HWND, LPARAM, WPARAM},
         System::{
             Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
+            DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard},
             StationsAndDesktops::*,
             SystemInformation::GetTickCount,
             Threading::{
-                CREATE_UNICODE_ENVIRONMENT, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW,
+                AttachThreadInput, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentThreadId,
+                PROCESS_INFORMATION, STARTUPINFOW,
             },
         },
-        UI::Accessibility::*,
+        UI::{
+            Accessibility::*,
+            Input::KeyboardAndMouse::{
+                SetKeyboardState, VIRTUAL_KEY, VK_DELETE, VK_PACKET, VK_RETURN, VK_SHIFT,
+            },
+            WindowsAndMessaging::{
+                GetWindowThreadProcessId, SendMessageW, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
+            },
+        },
     },
     core::{BOOL, BSTR, HSTRING, PWSTR},
 };
@@ -52,6 +62,11 @@ pub fn use_own_clipboard() {
     unsafe {
         let own = CreateWindowStationW(None, 0, ALL, None).unwrap();
         SetProcessWindowStation(own).unwrap();
+        // It is the same one for every test, and can outlive them.
+        assert_ne!(station(), "WinSta0", "this is the user's clipboard");
+        OpenClipboard(None).unwrap();
+        EmptyClipboard().unwrap();
+        CloseClipboard().unwrap();
     }
 }
 
@@ -175,6 +190,39 @@ impl Reader {
             self.root.FindFirst(TreeScope_Subtree, &condition).ok()
         }
     }
+}
+
+/// Types in a browser there. The keys go straight to the page, because `keys` needs the visible
+/// desktop. A line break is Shift+Enter, and no text at all is the Delete key.
+pub fn type_in(page: HWND, text: &str) -> bool {
+    let key = |key: VIRTUAL_KEY, shift: bool, letter: Option<u16>| {
+        // The page asks Windows which keys are down, and would hear about the real keyboard.
+        let mut state = [0; 256];
+        state[VK_SHIFT.0 as usize] = if shift { 0x80 } else { 0 };
+        unsafe { SetKeyboardState(&state) }.unwrap();
+        // What Windows sends for each key that `keys` presses.
+        let letter = letter.map(|l| (WM_CHAR, l, 1));
+        let down = Some((WM_KEYDOWN, key.0, 1));
+        let up = Some((WM_KEYUP, key.0, 0xC000_0001));
+        for (message, what, how) in [down, letter, up].into_iter().flatten() {
+            let (what, how) = (WPARAM(what.into()), LPARAM(how));
+            unsafe { SendMessageW(page, message, Some(what), Some(how)) };
+        }
+    };
+    let (here, there) = unsafe { (GetCurrentThreadId(), GetWindowThreadProcessId(page, None)) };
+    unsafe { AttachThreadInput(here, there, true) }.unwrap();
+    if text.is_empty() {
+        key(VK_DELETE, false, None);
+    }
+    for unit in text.encode_utf16() {
+        if unit == u16::from(b'\n') {
+            key(VK_RETURN, true, Some(b'\r'.into()));
+        } else {
+            key(VK_PACKET, false, Some(unit));
+        }
+    }
+    unsafe { AttachThreadInput(here, there, false) }.unwrap();
+    true
 }
 
 /// Waits until nobody has used the

@@ -12,7 +12,7 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, POINT, WPARAM},
+        Foundation::{HWND, POINT},
         UI::{Accessibility::*, WindowsAndMessaging::*},
     },
     core::{Interface, w},
@@ -75,13 +75,8 @@ impl Browser {
         self.uia.draft_in(self.window, self.text_box(chat))
     }
 
-    /// Characters go straight to the page, because key presses need the visible desktop.
     fn post(&self, text: &str) -> bool {
-        for unit in text.encode_utf16() {
-            unsafe { PostMessageW(Some(self.page), WM_CHAR, WPARAM(unit.into()), LPARAM(1)) }
-                .unwrap();
-        }
-        true
+        hidden::type_in(self.page, text)
     }
 
     fn write(&self, chat: &str, text: &str) -> Draft {
@@ -194,6 +189,63 @@ fn swaps_the_draft_and_puts_it_back() {
     let now = b.draft("Mateo").unwrap();
     assert_eq!(b.uia.replace(&now, mine, || true, |t| b.post(t)), Ok(()));
     b.would_send(mine);
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn adds_below_without_touching_the_draft() {
+    let b = Browser::open("add");
+    let turn = |to: &str, typed: &str| {
+        let draft = b.draft("Mateo").unwrap();
+        let sent = Cell::new(String::new());
+        let result = b.uia.replace(
+            &draft,
+            to,
+            || true,
+            |t| {
+                sent.set(t.to_string());
+                b.post(t)
+            },
+        );
+        let shown = b.uia.current_text(&draft);
+        assert_eq!(
+            (result, sent.take().as_str()),
+            (Ok(()), typed),
+            "to {to:?}: {shown:?}"
+        );
+        b.would_send(to);
+    };
+    let mine = "yeah 😂 é 草\ntomorrow works, same time?";
+    b.write("Mateo", "yeah 😂 é 草");
+    b.post("\n");
+    b.post("tomorrow works, same time?");
+    b.would_send(mine);
+
+    // Only the translation is typed, and undoing only takes that away.
+    let (german, spanish) = ("\nja 😂\nmorgen geht", "\nsí 😂\nmañana puedo");
+    // Again right away, because the editor notices a new selection only a moment later.
+    for _ in 0..3 {
+        turn(&format!("{mine}{german}"), german);
+        turn(&format!("{mine}{spanish}"), spanish);
+        turn(mine, "");
+    }
+
+    // Wherever the cursor is.
+    let text = b.text_box("Mateo");
+    let pattern: IUIAutomationTextPattern =
+        unsafe { text.GetCurrentPatternAs(UIA_TextPatternId) }.unwrap();
+    let start = unsafe { pattern.DocumentRange() }.unwrap();
+    unsafe {
+        start
+            .MoveEndpointByRange(
+                TextPatternRangeEndpoint_End,
+                &start,
+                TextPatternRangeEndpoint_Start,
+            )
+            .unwrap();
+        start.Select().unwrap();
+    }
+    turn(&format!("{mine}{german}"), german);
 }
 
 #[test]
