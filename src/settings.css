@@ -1,0 +1,49 @@
+@import './base.css';
+
+body { background: var(--page) }
+main { max-width: 620px; margin: 0 auto; padding: 20px }
+h2 { font-size: 16px; margin: 0 0 10px }
+section { margin-top: 24px }
+small, .small { color: var(--soft-ink); font-size: 13px }
+.small { margin: 0 }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.how li { display: grid; grid-template-columns: 74px 1fr; align-items: baseline }
+.how kbd { justify-self: start; background: var(--taxi); color: var(--on-taxi) }
+
+.card { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin-top: 8px }
+.card.picked { border-color: var(--main) }
+.card label { cursor: pointer }
+.card > label { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 12px 14px }
+.card small { display: block }
+.details { display: grid; gap: 10px; padding: 0 14px 14px 44px }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+.row input { flex: 1 1 200px }
+input[type=radio] { accent-color: var(--main); width: 17px; height: 17px; margin: 2px 0 0 }
+input[type=password], select, .plain, .main, .black { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); padding: 6px 11px; min-height: 36px }
+.main { border-color: var(--taxi); background: var(--taxi); color: var(--on-taxi); font-weight: 600 }
+.black { border-color: transparent; background: light-dark(#000, #fff); color: light-dark(#fff, #000); font-weight: 600 }
+.plain:hover { background: var(--hover) }
+.link { border: 0; background: none; color: var(--main); padding: 4px 2px; text-decoration: underline; text-underline-offset: 2px }
+button:disabled { opacity: .55; cursor: default }
+progress { width: 100%; accent-color: var(--main) }
+.status { margin: 0; overflow-wrap: anywhere }
+.bad { color: var(--bad) }
+.status small { display: block; margin-top: 3px }
+
+.field { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line) }
+.field > span { font-weight: 600 }
+.field > select, .field > button { justify-self: start }
+.field > small { grid-column: 2 }
+.choices { display: grid; gap: 6px }
+.choices label { display: grid; grid-template-columns: 20px 1fr; gap: 10px; cursor: pointer }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center }
+.chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); padding-left: 10px }
+.chip button { border: 0; background: none; padding: 5px 9px }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; max-width: 400px; padding: 20px }
+dialog::backdrop { background: #0008 }
+@media (max-width: 460px) {
+  .field { grid-template-columns: 1fr }
+  .field > small { grid-column: 1 }
+  .details { padding-left: 14px }
+}

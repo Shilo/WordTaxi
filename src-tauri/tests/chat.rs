@@ -1,0 +1,328 @@
+//! Reads and replaces text in a real browser with the kind of text box Discord uses, on a hidden
+//! desktop: it needs no focus, shows nothing and leaves the user's keyboard and mouse alone.
+//!
+//! Needs Edge and `npm run build:chat`. Run with `cargo test --test chat -- --ignored`.
+
+mod hidden;
+
+use hidden::{Hidden, Reader, until};
+use std::{
+    cell::Cell,
+    time::{Duration, Instant},
+};
+use windows::{
+    Win32::{
+        Foundation::{HWND, LPARAM, POINT, WPARAM},
+        UI::{Accessibility::*, WindowsAndMessaging::*},
+    },
+    core::{Interface, w},
+};
+use wordtaxi::uia::{Blocked, Draft, DraftError, ReadError, Uia, title};
+
+struct Browser {
+    uia: Uia,
+    window: HWND,
+    page: HWND,
+    reader: Reader,
+    _hidden: Hidden,
+}
+
+impl Browser {
+    fn open(name: &str) -> Self {
+        let here = env!("CARGO_MANIFEST_DIR");
+        let script = std::path::Path::new(here).join("target/chat/chat.js");
+        assert!(script.exists(), "run `npm run build:chat` first");
+        let profile = format!("{here}/target/edge-{name}");
+        let _ = std::fs::remove_dir_all(&profile);
+        let url = format!("file:///{here}/../test/chat/index.html").replace('\\', "/");
+        let command = format!(
+            "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --app=\"{url}\" \
+             --user-data-dir=\"{profile}\" --no-first-run --window-size=640,620 \
+             --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion"
+        );
+        let hidden = hidden::start(name, &command, &[]);
+        let window = hidden.window("the browser", |w| title(w).starts_with("Discord | "));
+        let page = until("the page", || {
+            unsafe { FindWindowExW(Some(window), None, w!("Chrome_RenderWidgetHostHWND"), None) }
+                .ok()
+        });
+        let uia = Uia::new().unwrap();
+        uia.wake(window);
+        let browser = Self {
+            uia,
+            window,
+            page,
+            reader: Reader::new(window),
+            _hidden: hidden,
+        };
+        until("the messages", || {
+            browser.find(UIA_AutomationIdPropertyId, "chat-messages-1-0")
+        });
+        browser
+    }
+
+    fn find(&self, property: UIA_PROPERTY_ID, value: &str) -> Option<IUIAutomationElement> {
+        self.reader.find(property, value)
+    }
+
+    fn text_box(&self, chat: &str) -> IUIAutomationElement {
+        until("text box", || {
+            self.find(UIA_NamePropertyId, &format!("Message @{chat}"))
+        })
+    }
+
+    fn draft(&self, chat: &str) -> Result<Draft, DraftError> {
+        self.uia.draft_in(self.window, self.text_box(chat))
+    }
+
+    /// Characters go straight to the page, because key presses need the visible desktop.
+    fn post(&self, text: &str) -> bool {
+        for unit in text.encode_utf16() {
+            unsafe { PostMessageW(Some(self.page), WM_CHAR, WPARAM(unit.into()), LPARAM(1)) }
+                .unwrap();
+        }
+        true
+    }
+
+    fn write(&self, chat: &str, text: &str) -> Draft {
+        let text_box = self.text_box(chat);
+        unsafe { text_box.SetFocus() }.unwrap();
+        // On a busy computer the page takes a while, and loses what comes before that.
+        until("focus", || {
+            unsafe { text_box.CurrentHasKeyboardFocus() }
+                .is_ok_and(|b| b.as_bool())
+                .then_some(())
+        });
+        std::thread::sleep(Duration::from_millis(150));
+        self.post(text);
+        until("typed text", || {
+            self.draft(chat).ok().filter(|d| d.text.ends_with(text))
+        })
+    }
+
+    fn click(&self, id: &str) {
+        let button = self.find(UIA_AutomationIdPropertyId, id).expect(id);
+        let invoke: IUIAutomationInvokePattern =
+            unsafe { button.GetCurrentPattern(UIA_InvokePatternId) }
+                .unwrap()
+                .cast()
+                .unwrap();
+        unsafe { invoke.Invoke() }.unwrap();
+    }
+
+    /// What the page would send, which can differ from what it shows.
+    #[track_caller]
+    fn would_send(&self, text: &str) {
+        let expected = format!("\"{text}\"").replace('\n', "\\n");
+        let start = Instant::now();
+        while self.find(UIA_NamePropertyId, &expected).is_none() {
+            let shown = self.draft("Mateo").map(|d| d.text);
+            assert!(
+                start.elapsed() < Duration::from_secs(8),
+                "page would not send {expected}; the box has {shown:?}"
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    fn message(&self, id: &str, x: i32) -> Result<String, ReadError> {
+        let item = self.find(UIA_AutomationIdPropertyId, id).expect(id);
+        let r = unsafe { item.CurrentBoundingRectangle() }.unwrap();
+        self.uia
+            .message_at(POINT {
+                x: r.left + x,
+                y: r.bottom - 14,
+            })
+            .map(|m| m.text)
+    }
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn reads_the_message_under_the_pointer() {
+    let b = Browser::open("read");
+    let read = |id| b.message(id, 30);
+    assert_eq!(
+        read("chat-messages-1-0").as_deref(),
+        Ok("jajaja no mames wey, esa pelea estuvo brutal")
+    );
+    assert_eq!(
+        read("chat-messages-1-1").as_deref(),
+        Ok("oye @Yuki ¿la repetimos mañana?\ntrae a https://example.com/x:wave:")
+    );
+    assert_eq!(
+        read("chat-messages-1-2").as_deref(),
+        Ok("una cita\n◦ uno\n◦ dos")
+    );
+    assert_eq!(read("chat-messages-1-3").as_deref(), Ok("草 それはやばいw"));
+    assert_eq!(read("chat-messages-1-4"), Err(ReadError::NoText));
+    assert_eq!(
+        b.message("chat-messages-1-0", -20),
+        Err(ReadError::NoMessage)
+    );
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn swaps_the_draft_and_puts_it_back() {
+    let b = Browser::open("swap");
+    assert_eq!(b.draft("Mateo").err(), Some(DraftError::Empty));
+
+    let mine = "yeah tomorrow works, same time?";
+    let theirs = "sí, mañana puedo, ¿a la misma hora? 😂 草";
+    let draft = b.write("Mateo", mine);
+    let start = Instant::now();
+    assert_eq!(
+        b.uia.replace(&draft, theirs, || true, |t| b.post(t)),
+        Ok(())
+    );
+    println!("replaced in {} ms", start.elapsed().as_millis());
+    b.would_send(theirs);
+
+    let now = b.draft("Mateo").unwrap();
+    assert_eq!(b.uia.replace(&now, mine, || true, |t| b.post(t)), Ok(()));
+    b.would_send(mine);
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn types_nothing_when_something_changed() {
+    let b = Browser::open("interrupt");
+    let never = |_: &str| -> bool { panic!("typed into a changed draft") };
+
+    // The user kept typing.
+    let old = b.write("Mateo", "hello");
+    let longer = b.write("Mateo", " there");
+    assert_eq!(
+        b.uia.replace(&old, "hola", || true, never),
+        Err(Blocked::Changed)
+    );
+    b.would_send("hello there");
+
+    // The user went to another chat, which has its own draft.
+    b.click("chat-Sam");
+    let sam = b.write("Sam", "yo sam");
+    assert!(
+        !b.uia.is_gone(&longer),
+        "another chat says nothing about this one"
+    );
+    assert_eq!(
+        b.uia.replace(&longer, "hola", || true, never),
+        Err(Blocked::Changed)
+    );
+    b.would_send("yo sam");
+
+    // The user went to another chat with the very same draft.
+    b.click("chat-Mateo");
+    // The window's title, which holds the chat's name, follows a moment after the page.
+    let here = until("Mateo's draft", || {
+        b.draft("Mateo")
+            .ok()
+            .filter(|d| d.text == "hello there" && d.chat == longer.chat)
+    });
+    assert_eq!(
+        b.uia.replace(&sam, "hola", || true, never),
+        Err(Blocked::Changed)
+    );
+    b.would_send("hello there");
+
+    assert!(b.uia.is_gone(&here.with_text("hola".into())) && !b.uia.is_gone(&here));
+
+    // Another box in the same chat, with the same text, is not the same draft.
+    unsafe { b.text_box("Mateo").SetFocus() }.unwrap();
+    let note = b.find(UIA_NamePropertyId, "Note").unwrap();
+    let note = b.uia.draft_in(b.window, note).unwrap();
+    assert_eq!(note.text, here.text);
+    assert!(b.uia.same_box(&here, &b.draft("Mateo").unwrap()));
+    assert!(!b.uia.same_box(&here, &note));
+
+    // The search box is not for messages.
+    let search = b.find(UIA_NamePropertyId, "Search").unwrap();
+    assert_eq!(
+        b.uia.draft_in(b.window, search).err(),
+        Some(DraftError::NoTextBox)
+    );
+
+    // Mentions and emoji would be lost.
+    let mention = b.write("Mateo", " @Yuki");
+    assert_eq!(
+        b.uia.replace(&mention, "hola", || true, never),
+        Err(Blocked::Rich)
+    );
+    b.would_send("hello there @Yuki");
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn keeps_the_draft_when_typing_is_refused() {
+    let b = Browser::open("refuse");
+    b.write("Mateo", "hello there");
+    let never = |_: &str| -> bool { panic!("typed without the focus") };
+    // Says that the focus is in the box so many times, and then that it isn't.
+    let left = |times: Cell<u32>| move || times.replace(times.get().saturating_sub(1)) > 0;
+
+    // Refused before and after the text is selected. The next key must not wipe the draft.
+    for (times, text) in [(0, "hello there!"), (1, "hello there!!")] {
+        let here = b.draft("Mateo").unwrap();
+        assert_eq!(
+            b.uia.replace(&here, "hola", left(Cell::new(times)), never),
+            Err(Blocked::Changed)
+        );
+        std::thread::sleep(Duration::from_millis(300));
+        b.post("!");
+        b.would_send(text);
+    }
+
+    // Windows refused the key presses.
+    let here = b.draft("Mateo").unwrap();
+    assert_eq!(
+        b.uia.replace(&here, "hola", || true, |_| false),
+        Err(Blocked::Unsure)
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    b.post("!");
+    b.would_send("hello there!!!");
+
+    // The focus went to another box while the text was being selected, and it stays there.
+    let here = b.draft("Mateo").unwrap();
+    let elsewhere = b.find(UIA_NamePropertyId, "Search").unwrap();
+    let first = Cell::new(true);
+    let leave = || {
+        if first.replace(false) {
+            return true;
+        }
+        unsafe { elsewhere.SetFocus() }.unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        false
+    };
+    assert_eq!(
+        b.uia.replace(&here, "hola", leave, never),
+        Err(Blocked::Changed)
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    b.post("x");
+    std::thread::sleep(Duration::from_millis(300));
+    b.would_send("hello there!!!");
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn notices_a_switch_in_the_middle_of_typing() {
+    let b = Browser::open("middle");
+    let draft = b.write("Mateo", "hello");
+    // Real key presses go out in one piece, so this can't happen with them. If it ever did, the
+    // user must be told.
+    let result = b.uia.replace(
+        &draft,
+        "hola amigo",
+        || true,
+        |text| {
+            b.post(&text[..4]);
+            std::thread::sleep(Duration::from_millis(100));
+            b.click("chat-Sam");
+            std::thread::sleep(Duration::from_millis(100));
+            b.post(&text[4..])
+        },
+    );
+    assert_eq!(result, Err(Blocked::Unsure));
+}

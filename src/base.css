@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1b1c1f, #f1f2f4);
+  --soft-ink: light-dark(#5c5f66, #a9adb6);
+  --panel: light-dark(#fff, #1f2024);
+  --page: light-dark(#f4f4f7, #151619);
+  --line: light-dark(#d8d9de, #3a3c43);
+  --hover: light-dark(#eef0f6, #2b2d34);
+  /* Taxi yellow is for surfaces. On white it is too pale for text and thin lines, so those use --main. */
+  --taxi: #ffc21a;
+  --on-taxi: #1f1b12;
+  --main: light-dark(#1f1b12, #ffc93c);
+  --bad: light-dark(#b3261e, #ff9d94);
+  font: 15px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0 }
+button, select, input { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px }
+kbd {
+  font: 600 12px/1 ui-monospace, Consolas, monospace;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  white-space: nowrap;
+}

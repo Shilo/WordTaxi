@@ -1,0 +1,490 @@
+//! Reads chat messages and text boxes through UI Automation, the interface screen readers use.
+
+use crate::{
+    draft, message,
+    windows_list::{exe_of, is_discord, process_of},
+};
+use message::{Kind, Node};
+use std::time::{Duration, Instant};
+use windows::{
+    Win32::{
+        Foundation::{HWND, POINT, RECT},
+        System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        },
+        UI::{
+            Accessibility::*,
+            WindowsAndMessaging::{
+                GA_ROOT, GetAncestor, GetForegroundWindow, GetWindowRect, GetWindowTextW,
+                WindowFromPoint,
+            },
+        },
+    },
+    core::{Interface, Result},
+};
+
+pub struct Uia {
+    automation: IUIAutomation,
+    walker: IUIAutomationTreeWalker,
+    snapshot: IUIAutomationCacheRequest,
+}
+
+/// A message found under the pointer.
+pub struct Found {
+    pub text: String,
+    pub rect: RECT,
+    pub element: IUIAutomationElement,
+}
+
+/// What the user had typed when they pressed the shortcut.
+#[derive(Clone)]
+pub struct Draft {
+    pub window: HWND,
+    pub chat: String,
+    pub text: String,
+    pub rect: RECT,
+    element: IUIAutomationElement,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadError {
+    /// The pointer is between messages, or the app shows Windows nothing there.
+    NoMessage,
+    /// A picture, a sticker or a system line.
+    NoText,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DraftError {
+    NoTextBox,
+    Empty,
+    /// A Japanese, Chinese or Korean word is still being typed.
+    Composing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Blocked {
+    /// Another window, chat, text box or draft since the shortcut was pressed. Nothing was typed.
+    Changed,
+    /// Mentions, emoji or code would be lost. Nothing was typed.
+    Rich,
+    /// It has a line break, which only Discord is known to take without sending. Nothing was typed.
+    Lines,
+    /// The translation has other links than the draft, or fewer emoji. Nothing was typed.
+    Lost,
+    /// The text was typed, but the box doesn't show what it should.
+    Unsure,
+}
+
+pub fn same_rect(a: RECT, b: RECT) -> bool {
+    (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
+}
+
+/// Waits for something the chat app does a moment after it is asked to.
+fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
+    let start = Instant::now();
+    loop {
+        if done() {
+            return true;
+        }
+        if start.elapsed() > limit {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(8));
+    }
+}
+
+pub fn title(window: HWND) -> String {
+    let mut buffer = [0; 512];
+    let length = unsafe { GetWindowTextW(window, &mut buffer) };
+    String::from_utf16_lossy(&buffer[..length.max(0) as usize])
+}
+
+impl Draft {
+    pub fn in_discord(&self) -> bool {
+        is_discord(&exe_of(process_of(self.window)))
+    }
+
+    pub fn with_text(&self, text: String) -> Self {
+        Self {
+            text,
+            ..self.clone()
+        }
+    }
+}
+
+impl Uia {
+    /// Call on the thread that will use it.
+    pub fn new() -> Result<Self> {
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+            let automation: IUIAutomation =
+                CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            // A chat app that hangs must not hang the translator.
+            let limits: IUIAutomation2 = automation.cast()?;
+            limits.SetConnectionTimeout(1000)?;
+            limits.SetTransactionTimeout(1500)?;
+
+            let snapshot = automation.CreateCacheRequest()?;
+            for property in [
+                UIA_ControlTypePropertyId,
+                UIA_AutomationIdPropertyId,
+                UIA_NamePropertyId,
+                UIA_BoundingRectanglePropertyId,
+                UIA_AriaRolePropertyId,
+            ] {
+                snapshot.AddProperty(property)?;
+            }
+            snapshot.SetTreeScope(TreeScope_Subtree)?;
+            snapshot.SetTreeFilter(&automation.RawViewCondition()?)?;
+            snapshot.SetAutomationElementMode(AutomationElementMode_None)?;
+            Ok(Self {
+                walker: automation.RawViewWalker()?,
+                automation,
+                snapshot,
+            })
+        }
+    }
+
+    /// Asks the app for its text once, because browsers and Discord only prepare it on request.
+    pub fn wake(&self, window: HWND) {
+        unsafe {
+            let Ok(root) = self.automation.ElementFromHandle(window) else {
+                return;
+            };
+            let document = UIA_DocumentControlTypeId.0.into();
+            if let Ok(condition) = self
+                .automation
+                .CreatePropertyCondition(UIA_ControlTypePropertyId, &document)
+            {
+                let _ = root.FindFirst(TreeScope_Subtree, &condition);
+            }
+        }
+    }
+
+    /// The message at this spot, if the spot belongs to this window and not to one beside or over it.
+    pub fn message_in(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
+        let inside = || unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) } == window;
+        if !inside() {
+            return Err(ReadError::NoMessage);
+        }
+        let found = self.message_at(point);
+        // Another window may have come over it in the meantime, and then it was that one's text.
+        if inside() {
+            found
+        } else {
+            Err(ReadError::NoMessage)
+        }
+    }
+
+    pub fn message_at(&self, point: POINT) -> std::result::Result<Found, ReadError> {
+        let leaf =
+            unsafe { self.automation.ElementFromPoint(point) }.map_err(|_| ReadError::NoMessage)?;
+        let mut element = leaf.clone();
+        for _ in 0..30 {
+            let id = unsafe { element.CurrentAutomationId() }
+                .unwrap_or_default()
+                .to_string();
+            if message::discord_message(&id).is_some() {
+                let text = self.node(&element).as_ref().and_then(message::discord_text);
+                return self.found(text, element);
+            }
+            match unsafe { self.walker.GetParentElement(&element) } {
+                Ok(parent) => element = parent,
+                Err(_) => break,
+            }
+        }
+        // Discord's own controls and names are not messages. Other apps give the paragraph.
+        let is_text = unsafe { leaf.CurrentControlType() } == Ok(UIA_TextControlTypeId);
+        if !is_text || self.is_discord(&leaf) {
+            return Err(ReadError::NoMessage);
+        }
+        let paragraph = self.paragraph(leaf);
+        let text = self.node(&paragraph).as_ref().and_then(message::text);
+        self.found(text, paragraph)
+    }
+
+    fn found(
+        &self,
+        text: Option<String>,
+        element: IUIAutomationElement,
+    ) -> std::result::Result<Found, ReadError> {
+        let rect =
+            unsafe { element.CurrentBoundingRectangle() }.map_err(|_| ReadError::NoMessage)?;
+        Ok(Found {
+            text: text.ok_or(ReadError::NoText)?,
+            rect,
+            element,
+        })
+    }
+
+    fn is_discord(&self, element: &IUIAutomationElement) -> bool {
+        let process = unsafe { element.CurrentProcessId() }.unwrap_or_default();
+        is_discord(&exe_of(process as u32))
+    }
+
+    /// The largest element around a piece of text that holds nothing but text and links.
+    fn paragraph(&self, leaf: IUIAutomationElement) -> IUIAutomationElement {
+        let mut best = leaf;
+        for _ in 0..4 {
+            let Ok(parent) = (unsafe { self.walker.GetParentElement(&best) }) else {
+                break;
+            };
+            let Some(node) = self.node(&parent) else {
+                break;
+            };
+            let inline = |n: &Node| matches!(n.kind, Kind::Text | Kind::Link);
+            if !node.children.iter().all(inline) {
+                break;
+            }
+            best = parent;
+        }
+        best
+    }
+
+    fn node(&self, element: &IUIAutomationElement) -> Option<Node> {
+        let root = unsafe { element.BuildUpdatedCache(&self.snapshot) }.ok()?;
+        Some(node_from_cache(&root))
+    }
+
+    /// Whether the message is no longer where it was: scrolled, deleted or another chat.
+    pub fn moved(&self, found: &Found) -> bool {
+        unsafe { found.element.CurrentBoundingRectangle() }
+            .map_or(true, |r| !same_rect(r, found.rect))
+    }
+
+    /// The text box with the keyboard focus, and what is typed in it, if it is in this window.
+    pub fn draft(&self, window: HWND) -> std::result::Result<Draft, DraftError> {
+        let element =
+            unsafe { self.automation.GetFocusedElement() }.map_err(|_| DraftError::NoTextBox)?;
+        let draft = self.draft_in(window, element)?;
+        if self.has_focus(&draft) {
+            Ok(draft)
+        } else {
+            Err(DraftError::NoTextBox)
+        }
+    }
+
+    pub fn draft_in(
+        &self,
+        window: HWND,
+        element: IUIAutomationElement,
+    ) -> std::result::Result<Draft, DraftError> {
+        // In Discord, only the boxes for messages: its search is a combo box, and names, settings and
+        // the like have a single line.
+        let discord = is_discord(&exe_of(process_of(window)));
+        let usable = unsafe {
+            element.CurrentControlType() == Ok(UIA_EditControlTypeId)
+                && (!discord
+                    || element
+                        .CurrentAriaProperties()
+                        .is_ok_and(|p| p.to_string().contains("multiline=true")))
+                && element.CurrentIsPassword().is_ok_and(|p| !p.as_bool())
+                && element
+                    .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                    .and_then(|v| v.CurrentIsReadOnly())
+                    .is_ok_and(|r| !r.as_bool())
+        };
+        if !usable {
+            return Err(DraftError::NoTextBox);
+        }
+        if composing(&element) {
+            return Err(DraftError::Composing);
+        }
+        let text = self.text_of(&element).ok_or(DraftError::NoTextBox)?;
+        if text.trim().is_empty() {
+            return Err(DraftError::Empty);
+        }
+        let rect = unsafe { element.CurrentBoundingRectangle() }.unwrap_or_default();
+        Ok(Draft {
+            window,
+            chat: draft::chat_name(&title(window)),
+            text,
+            rect,
+            element,
+        })
+    }
+
+    fn text_of(&self, element: &IUIAutomationElement) -> Option<String> {
+        unsafe {
+            let pattern: IUIAutomationTextPattern =
+                element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
+            let raw = pattern.DocumentRange().ok()?.GetText(-1).ok()?;
+            Some(draft::visible(&raw.to_string()))
+        }
+    }
+
+    /// What the draft's text box holds now.
+    pub fn current_text(&self, draft: &Draft) -> Option<String> {
+        self.text_of(&draft.element)
+    }
+
+    /// Whether the keyboard still goes to the draft's window and text box.
+    pub fn has_focus(&self, draft: &Draft) -> bool {
+        unsafe {
+            GetForegroundWindow() == draft.window
+                && self
+                    .automation
+                    .GetFocusedElement()
+                    .is_ok_and(|now| self.same_element(&now, &draft.element))
+        }
+    }
+
+    /// Where the draft's text box is now, or else the bottom of its window.
+    pub fn place_of(&self, draft: &Draft) -> RECT {
+        let now = unsafe { draft.element.CurrentBoundingRectangle() }.unwrap_or_default();
+        if now.right > now.left {
+            return now;
+        }
+        let mut window = RECT::default();
+        let _ = unsafe { GetWindowRect(draft.window, &mut window) };
+        RECT {
+            top: window.bottom - 60,
+            ..window
+        }
+    }
+
+    pub fn same_box(&self, a: &Draft, b: &Draft) -> bool {
+        a.window == b.window && a.chat == b.chat && self.same_element(&a.element, &b.element)
+    }
+
+    fn same_element(&self, a: &IUIAutomationElement, b: &IUIAutomationElement) -> bool {
+        unsafe { self.automation.CompareElements(a, b) }.is_ok_and(|same| same.as_bool())
+    }
+
+    fn same_chat(&self, draft: &Draft) -> bool {
+        draft::chat_name(&title(draft.window)) == draft.chat
+    }
+
+    /// Whether the same chat still holds the same draft, wherever the focus is.
+    pub fn same_text(&self, draft: &Draft) -> bool {
+        self.same_chat(draft) && self.current_text(draft).as_deref() == Some(&draft.text)
+    }
+
+    /// Whether the draft was edited or sent. Not known while the user is in another chat.
+    pub fn is_gone(&self, draft: &Draft) -> bool {
+        self.same_chat(draft)
+            && self
+                .current_text(draft)
+                .is_some_and(|now| now != draft.text)
+    }
+
+    /// Replaces the whole draft by selecting it and typing over it. Writing the value directly would
+    /// change what is shown, but the chat app would still send the old text.
+    ///
+    /// `in_place` says whether the keyboard still goes to the draft's box. It is asked right before
+    /// selecting, which would pull the focus back, and once more right before typing.
+    pub fn replace(
+        &self,
+        draft: &Draft,
+        new: &str,
+        in_place: impl Fn() -> bool,
+        type_text: impl FnOnce(&str) -> bool,
+    ) -> std::result::Result<(), Blocked> {
+        if !self.same_text(draft) || composing(&draft.element) {
+            return Err(Blocked::Changed);
+        }
+        if !draft::is_plain(&draft.text) || self.has_objects(&draft.element) {
+            return Err(Blocked::Rich);
+        }
+        let pattern: IUIAutomationTextPattern =
+            unsafe { draft.element.GetCurrentPatternAs(UIA_TextPatternId) }
+                .map_err(|_| Blocked::Changed)?;
+        let all = unsafe { pattern.DocumentRange() }.map_err(|_| Blocked::Changed)?;
+        if !in_place() {
+            return Err(Blocked::Changed);
+        }
+        unsafe { all.Select() }.map_err(|_| Blocked::Changed)?;
+        // The app selects a moment later. Typing before that would add to the draft instead.
+        let selected = wait_for(Duration::from_millis(400), || {
+            selection(&pattern).as_deref() == Some(&draft.text)
+        });
+        let blocked = if !selected || !in_place() {
+            Blocked::Changed
+        } else if !type_text(new) {
+            Blocked::Unsure
+        } else {
+            let expected = draft::visible(new);
+            let done = wait_for(Duration::from_millis(1500), || {
+                self.current_text(draft).as_deref() == Some(&expected)
+            });
+            return if done { Ok(()) } else { Err(Blocked::Unsure) };
+        };
+        // Left selected, the draft would be wiped by the next key the user presses. Selecting also
+        // takes the focus, so this is only for when the user is still in the box.
+        unsafe {
+            if draft
+                .element
+                .CurrentHasKeyboardFocus()
+                .is_ok_and(|yes| yes.as_bool())
+            {
+                let _ = all
+                    .MoveEndpointByRange(
+                        TextPatternRangeEndpoint_Start,
+                        &all,
+                        TextPatternRangeEndpoint_End,
+                    )
+                    .and_then(|()| all.Select());
+            }
+        }
+        Err(blocked)
+    }
+
+    /// Emoji, mentions and links the chat app has already turned into objects.
+    fn has_objects(&self, element: &IUIAutomationElement) -> bool {
+        fn any(node: &Node) -> bool {
+            node.children.iter().any(|c| {
+                matches!(c.kind, Kind::Image | Kind::Button | Kind::Link | Kind::List) || any(c)
+            })
+        }
+        self.node(element).is_none_or(|n| any(&n))
+    }
+}
+
+fn composing(element: &IUIAutomationElement) -> bool {
+    unsafe {
+        element
+            .GetCurrentPatternAs::<IUIAutomationTextEditPattern>(UIA_TextEditPatternId)
+            .and_then(|p| p.GetActiveComposition())
+            .and_then(|range| range.GetText(-1))
+            .is_ok_and(|text| !text.is_empty())
+    }
+}
+
+fn selection(pattern: &IUIAutomationTextPattern) -> Option<String> {
+    unsafe {
+        let ranges = pattern.GetSelection().ok()?;
+        let raw = ranges.GetElement(0).ok()?.GetText(-1).ok()?;
+        Some(draft::visible(&raw.to_string()))
+    }
+}
+
+#[allow(non_upper_case_globals)]
+fn node_from_cache(element: &IUIAutomationElement) -> Node {
+    unsafe {
+        let rect = element.CachedBoundingRectangle().unwrap_or_default();
+        let kind = match element.CachedControlType().unwrap_or_default() {
+            UIA_TextControlTypeId => Kind::Text,
+            UIA_ButtonControlTypeId => Kind::Button,
+            UIA_ImageControlTypeId => Kind::Image,
+            UIA_HyperlinkControlTypeId => Kind::Link,
+            UIA_ListControlTypeId => Kind::List,
+            _ => Kind::Other,
+        };
+        let mut children = Vec::new();
+        if let Ok(list) = element.GetCachedChildren() {
+            for i in 0..list.Length().unwrap_or(0) {
+                children.extend(list.GetElement(i).ok().as_ref().map(node_from_cache));
+            }
+        }
+        Node {
+            kind,
+            id: element.CachedAutomationId().unwrap_or_default().to_string(),
+            name: element.CachedName().unwrap_or_default().to_string(),
+            is_time: element.CachedAriaRole().is_ok_and(|r| r == "time"),
+            top: rect.top,
+            bottom: rect.bottom,
+            children,
+        }
+    }
+}

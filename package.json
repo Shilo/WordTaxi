@@ -1,0 +1,33 @@
+{
+  "name": "wordtaxi",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Read and write any language in your chat apps with two keys.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host localhost --port 1440 --strictPort",
+    "build": "vite build",
+    "build:chat": "vite build --config test/chat/vite.config.ts",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "^25.9.13",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "slate": "0.148.1",
+    "slate-dom": "0.148.0",
+    "slate-react": "0.148.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}
