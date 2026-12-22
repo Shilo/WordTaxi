@@ -1435,8 +1435,10 @@ impl Worker {
         }
         let in_place = || self.uia.has_focus(draft);
         if draft.is_hidden() {
-            if !self.is_listed() {
-                return Err(Blocked::Changed); // they took the app off the list meanwhile
+            // They can have taken the app off the list, and `front` can still be another one.
+            let exe = exe_of(process_of(draft.window));
+            if !self.app.settings().covers(&exe) {
+                return Err(Blocked::Changed);
             }
             let held = keys::pressed();
             if held.iter().any(|k| presses::edits(*k)) {

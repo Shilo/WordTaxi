@@ -7,6 +7,8 @@ let commands: Commands;
 const events: Record<string, (event?: unknown) => void> = {};
 const changed = () => events.changed();
 const asked: [string, any][] = [];
+/** What the page asked to save. In `asked`, the rest of the settings is there too. */
+const changes: object[] = [];
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (name: string, input: unknown) => {
@@ -29,6 +31,17 @@ const problem = (code: string) => ({ code, detail: '' });
 async function open(now: object, more: Commands = {}) {
   let current = now;
   commands = { view: () => current, chatgpt_models: () => [{ id: 'luna', name: 'Luna' }], local_progress: () => null, ...more };
+  // The page sends what changed, and the app adds it to what it has.
+  const { save } = more;
+  let kept = (now as ReturnType<typeof view>).settings;
+  changes.length = 0;
+  if (save) commands.save = (input) => {
+    changes.push(input.new);
+    input.new = { ...kept, ...input.new };
+    const answer = save(input);
+    kept = input.new;
+    return answer;
+  };
   vi.resetModules();
   asked.length = 0;
   document.body.innerHTML = '<main id="settings"></main><p id="spoken" role="status"></p>';
@@ -372,6 +385,8 @@ test('two quick changes are both kept', async () => {
   at('both-true').dispatchEvent(new Event('change'));
   await settle(30);
   expect(asked.at(-1)![1].new).toMatchObject({ myLanguage: 'Hebrew', keepBoth: true });
+  // Nothing else, because the bubble may have changed the rest meanwhile.
+  expect(changes).toEqual([{ myLanguage: 'Hebrew' }, { keepBoth: true }]);
 });
 
 test('your language is also the language of this window', async () => {

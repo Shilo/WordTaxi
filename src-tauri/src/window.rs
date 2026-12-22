@@ -12,6 +12,7 @@ use crate::{
     windows_list,
 };
 use serde::Serialize;
+use serde_json::{Map, Value};
 use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -129,28 +130,25 @@ fn view(app: Shared) -> View {
     describe(&app)
 }
 
+/// Gets only what the user changed, because this window may not know about the latest changes yet.
 #[tauri::command]
 async fn save(
-    new: Settings,
+    new: Map<String, Value>,
     app: Shared<'_>,
     desktop: State<'_, Desktop>,
     handle: AppHandle,
 ) -> Result<View, Failure> {
-    let read = new.read.trigger().map_err(Failure::new)?;
-    let write = new.write.trigger().map_err(Failure::new)?;
+    let with = |s: &Settings| s.with(new.clone()).map_err(|e| Failure::with("save", e));
+    let old = app.settings();
+    let wanted = with(&old)?;
+    let read = wanted.read.trigger().map_err(Failure::new)?;
+    let write = wanted.write.trigger().map_err(Failure::new)?;
     if read.clashes(write) {
         return Err(Failure::new("clash"));
     }
-    // These two can have changed since this window opened, and it never changes them itself.
-    let new_model = app.settings().models != new.models;
-    app.update_settings(|s| {
-        *s = Settings {
-            chats: std::mem::take(&mut s.chats),
-            engine: s.engine,
-            startup_build: s.startup_build,
-            ..new
-        }
-    })?;
+    let new_model = old.models != wanted.models;
+    // The bubble can have changed another one just now.
+    app.update_settings(|s| *s = with(s).unwrap_or(wanted))?;
     if new_model {
         app.next_round(); // the model may have been the problem
     }

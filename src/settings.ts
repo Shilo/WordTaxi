@@ -71,7 +71,7 @@ let installing = false;
 /** A command that is running, and how to stop it. */
 let busy: { at: string; text: string; stop?: string } | null = null;
 /** What went well or wrong, shown where it happened. */
-let message: { at: string; what: string; todo?: string; detail?: string; bad?: boolean; fix?: { text: string; act: () => void } } | null = null;
+let message: { at: string; what: string; code?: string; todo?: string; detail?: string; bad?: boolean; fix?: { text: string; act: () => void } } | null = null;
 /** Counts the answers that show everything, so that a late one never replaces a newer one. */
 let round = 0;
 /** Something changed while the page couldn't be drawn again. */
@@ -103,7 +103,7 @@ function fail(at: string, error: unknown) {
   const { code, detail } = error as Failure;
   const [what, todo] = plainText(code);
   if (code === 'plan') chosen = ''; // this account can't be used, so offer another
-  message = { at, what, todo, detail: code ? detail : String(error), bad: true };
+  message = { at, what, code, todo, detail: code ? detail : String(error), bad: true };
 }
 
 /** Runs a command, and shows at `at` that it is running and why it failed. */
@@ -148,10 +148,10 @@ async function change(at: string, command: string, input = {}, text = '', stop?:
   return !!answer;
 }
 
-/** One after the other, because each sends all settings. */
+/** One after the other, because the answer to each has all settings. */
 let saving = Promise.resolve(true);
 const save = (at: string, new_: Partial<Settings>, failed?: (why: Failure) => void) =>
-  (saving = saving.then(() => change(at, 'save', { new: { ...view.settings, chats: {}, ...new_ } }, '', undefined, failed)));
+  (saving = saving.then(() => change(at, 'save', { new: new_ }, '', undefined, failed)));
 
 const startWithWindows = (on: boolean) => (saving = saving.then(() => change('startup', 'start_with_windows', { on })));
 
@@ -440,7 +440,7 @@ function summary() {
 function trouble({ code, detail }: Failure) {
   const { engine } = view.settings;
   const [what, todo] = plainText(code);
-  const tried = message?.at === 'problem' && message.bad && message.what === what;
+  const tried = message?.at === 'problem' && message.bad && message.code === code;
   const again = button('again', t('problem.tryAgain'), () => use('problem', engine!));
   const other = (look = 'plain') => button('fix', t('settings.changeTranslator'), () => choose(), look);
   const fixes: Record<string, () => Content[]> = {

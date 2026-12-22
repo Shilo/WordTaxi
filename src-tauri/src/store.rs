@@ -1,12 +1,13 @@
 //! The two files the app keeps: settings, and keys and sign-ins encrypted for this Windows user.
 
 use crate::{
-    languages,
+    languages::{self, LANGUAGES},
     presses::Gesture,
     translate::{Engine, signin::Account},
     windows_list::is_discord,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
@@ -74,6 +75,15 @@ impl Settings {
         picked.unwrap_or_else(|| languages::of_windows())
     }
 
+    /// The same with these changed. They have the names that they have in the file.
+    pub fn with(&self, changes: Map<String, Value>) -> Result<Self> {
+        let mut all = serde_json::to_value(self)?;
+        if let Value::Object(all) = &mut all {
+            all.extend(changes);
+        }
+        Ok(serde_json::from_value(all)?)
+    }
+
     pub fn covers(&self, exe: &str) -> bool {
         self.apps
             .iter()
@@ -127,7 +137,12 @@ impl Files {
     }
 
     pub fn settings(&self) -> Result<Settings> {
-        read(&self.folder.join("settings.json"), Ok)
+        let mut settings: Settings = read(&self.folder.join("settings.json"), Ok)?;
+        // One that isn't on the list has no texts for the windows, and nobody could see it's set.
+        settings
+            .my_language
+            .take_if(|l| !LANGUAGES.contains(&l.as_str()));
+        Ok(settings)
     }
 
     pub fn save_settings(&self, settings: &Settings) -> Result<()> {
@@ -249,6 +264,52 @@ mod tests {
         let raw = fs::read_to_string(files.folder.join("settings.json")).unwrap();
         assert!(!raw.contains("Mateo"));
         fs::remove_dir_all(&files.folder).unwrap();
+    }
+
+    #[test]
+    fn a_language_that_is_not_on_the_list_is_automatic() {
+        let files = files("language");
+        for (saved, language) in [
+            (Some("Spanish"), Some("Spanish")),
+            (Some("Klingon"), None),
+            (None, None),
+        ] {
+            let settings = Settings {
+                my_language: saved.map(Into::into),
+                ..Settings::default()
+            };
+            files.save_settings(&settings).unwrap();
+            assert_eq!(files.settings().unwrap().my_language.as_deref(), language);
+        }
+        fs::remove_dir_all(&files.folder).unwrap();
+    }
+
+    #[test]
+    fn a_change_leaves_the_rest_as_it_is() {
+        let settings = Settings {
+            my_language: Some("Spanish".into()),
+            engine: Some(Engine::Claude),
+            chats: HashMap::from([("a chat".into(), "French".into())]),
+            ..Settings::default()
+        };
+        let change = |json| settings.with(serde_json::from_str(json).unwrap());
+        let new = change(r#"{ "taxi": false }"#).unwrap();
+        assert_eq!(
+            new,
+            Settings {
+                taxi: false,
+                ..settings.clone()
+            }
+        );
+        let new = change(r#"{ "myLanguage": null }"#).unwrap();
+        assert_eq!(
+            new,
+            Settings {
+                my_language: None,
+                ..settings.clone()
+            }
+        );
+        assert!(change(r#"{ "taxi": "maybe" }"#).is_err());
     }
 
     #[test]
