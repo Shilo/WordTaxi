@@ -71,29 +71,36 @@ test('a reply is asked for once, and says what it means', () => {
   expect(box().textContent).toContain('It took too long.');
 });
 
-test('it shows the message itself, and all of it after a click', () => {
-  const line = () => box().querySelector<HTMLButtonElement>('.original')!;
-  for (const bubble of [reading, { kind: 'same', original: reading.original, to: 'English' }, { kind: 'working', doing: 'theirs', original: reading.original }]) {
+test('it shows what it translates, and after a click all of it with a copy button', () => {
+  const line = () => box().querySelector<HTMLButtonElement>('.original .words')!;
+  const written = { kind: 'written', from: 'English', to: 'Portuguese', original: reading.original, undo: { way: 'twice', keys: 'Ctrl' } };
+  for (const bubble of [
+    reading, { kind: 'same', original: reading.original, to: 'English' }, written,
+    { kind: 'working', doing: 'theirs', original: reading.original }, { kind: 'working', doing: 'mine', original: reading.original },
+  ]) {
     show(bubble);
     expect(line().textContent).toBe('jaja ni de broma');
-    expect(line().disabled, 'it fits').toBe(true);
+    expect(line().getAttribute('aria-expanded')).toBe('false');
+    expect(button('Copy original')).toBeUndefined();
   }
-  const long = { ...reading, original: 'jaja\nni de broma' };
-  show(long);
-  expect(line().disabled).toBe(false);
-  expect(line().getAttribute('aria-expanded')).toBe('false');
+  asked.length = 0;
   line().click();
   expect(line().getAttribute('aria-expanded')).toBe('true');
-  show({ ...long, reply: { state: 'busy' } });
+  expect(asked.map(([name]) => name), 'the window grows with it').toEqual(['bubble_fit']);
+  show(written);
   expect(line().getAttribute('aria-expanded'), 'the bubble only changed').toBe('true');
+  button('Copy original')!.click();
+  expect(commands()).toEqual(['bubble_copy_original']);
+  expect(box().querySelector('.icon-tick')).not.toBeNull();
   line().click();
-  expect(line().getAttribute('aria-expanded')).toBe('false');
-  show(reading);
+  expect(button('Copy original')).toBeUndefined();
+  line().click();
+  show({ ...reading, original: 'something else' });
   expect(line().getAttribute('aria-expanded'), 'another message').toBe('false');
 });
 
 test('a translated draft says how to undo it, and can be closed', () => {
-  show({ kind: 'written', from: 'English', to: 'Portuguese', original: '', undo: { way: 'twice', keys: 'Ctrl' } });
+  show({ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } });
   expect(box().textContent).toContain('Double-tapCtrlto undo');
   button('Close')!.click();
   expect(commands()).toEqual(['bubble_close']);

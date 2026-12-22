@@ -10,7 +10,9 @@ Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and op
 
 You press Enter yourself. The app never sends anything.
 
-With a message in the bubble, the first line is the message itself, so you can check that the right thing was translated. Click it to see all of it. You can also:
+The first line in the bubble is what was translated, the message or your own text, so you can check that it was the right thing. Click it to see all of it and to copy it.
+
+With a message in the bubble, you can also:
 
 - **Copy** the translation.
 - Have a **reply** written in the language of the message. It goes to your clipboard, and the bubble says what it means. The model on this PC can't do this.

@@ -55,6 +55,8 @@ pub enum Event {
     /// The user picked a language in the bubble.
     Pick(String),
     Copy,
+    /// What was translated, instead of the translation.
+    CopyOriginal,
     /// The user wants a reply to the message in the bubble.
     Reply,
     Close,
@@ -98,7 +100,7 @@ enum Answer {
 enum Bubble {
     Working {
         doing: Doing,
-        /// The message, once it is known.
+        /// What is being translated, once it is known.
         original: Option<String>,
     },
     Read {
@@ -226,6 +228,17 @@ enum Task {
         chat: String,
     },
     Write(Write),
+}
+
+impl Task {
+    /// The text to translate.
+    fn original(&self) -> Option<&str> {
+        match self {
+            Self::Look(_) => None,
+            Self::Read { found, .. } => Some(&found.text),
+            Self::Write(write) => Some(&write.original),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -746,6 +759,13 @@ impl Worker {
                     Err(failure) => self.note(failure.code, failure.detail),
                 }
             }
+            Event::CopyOriginal => {
+                if let Some(text) = self.original()
+                    && let Err(failure) = copy(text)
+                {
+                    self.note(failure.code, failure.detail);
+                }
+            }
             Event::Reply => self.reply(),
             Event::Close => {
                 self.waiting = None;
@@ -1258,11 +1278,7 @@ impl Worker {
         let bubble = Bubble::Written {
             from: settings.my_language.clone(),
             to: write.to.clone(),
-            original: if settings.keep_both {
-                String::new()
-            } else {
-                write.original.clone()
-            },
+            original: write.original.clone(),
             undo: settings.write.clone(),
         };
         let written = Write {
@@ -1336,12 +1352,12 @@ impl Worker {
     // ---- Asking the engine ----
 
     fn ask(&mut self, task: Task, text: String, to: String, direction: Direction) {
-        let (doing, original) = match task {
-            Task::Write(_) => (Doing::Mine, None),
-            _ => (Doing::Theirs, Some(text.clone())),
+        let doing = match task {
+            Task::Write(_) => Doing::Mine,
+            _ => Doing::Theirs,
         };
         let job = self.wait_for(task);
-        self.show(Shown::Working, Bubble::Working { doing, original });
+        self.show_working(doing);
         let (app, desktop) = (self.app.clone(), self.desktop.clone());
         tauri::async_runtime::spawn(async move {
             let result = translate::translate(&app, &text, &to, direction).await;
@@ -1392,8 +1408,23 @@ impl Worker {
 
     /// Right away, so that they see that their shortcut worked, and what it does.
     fn show_working(&mut self, doing: Doing) {
-        let original = None;
+        let waiting = self.waiting.as_ref();
+        let original = waiting.and_then(|w| w.task.original()).map(String::from);
         self.show(Shown::Working, Bubble::Working { doing, original });
+    }
+
+    /// What the bubble shows a translation of, or will.
+    fn original(&self) -> Option<&str> {
+        match (&self.shown, &self.later) {
+            (Some(Shown::Read(reading)), _) => Some(&reading.found.text),
+            (Some(Shown::Written(write)), _) => Some(&write.original),
+            (Some(Shown::Working), Some(later)) => match &later.what {
+                What::Put(write, _) => Some(&write.original),
+                _ => None,
+            },
+            (Some(Shown::Working), None) => self.waiting.as_ref()?.task.original(),
+            _ => None,
+        }
     }
 
     /// The page draws it, then answers with `Fit`, and only then it appears.

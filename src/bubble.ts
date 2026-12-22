@@ -31,26 +31,25 @@ function fit() {
 
 function draw(...content: Content[]) {
   box.replaceChildren(h('div', {}, ...content));
-  const line = box.querySelector<HTMLButtonElement>('.original[aria-expanded=false]');
-  if (line) {
-    const words = line.firstElementChild!;
-    line.disabled = words.scrollWidth <= words.clientWidth && !words.textContent!.includes('\n'); // all of it is there
-  }
   fit();
 }
 
-/** The message that they opened. It stays open while its bubble changes. */
+/** The text that they opened. It stays open while its bubble changes. */
 let opened: string | null = null;
 
-/** One line of the message itself, to see whether the right thing was translated. A click shows all of it. */
+/** One line of what was translated, to see whether that is right. A click shows all of it, and a way to copy it. */
 function original(text: string) {
-  const line = h('button', { class: 'original', onclick: () => { open(opened !== text); fit(); } }, h('span', {}, text), icon('down'));
-  const open = (all: boolean) => {
-    opened = all ? text : null;
-    line.setAttribute('aria-expanded', String(all));
-    line.title = all ? 'Show one line' : 'Show the whole message';
+  const open = opened === text;
+  const toggle = () => {
+    opened = open ? null : text;
+    const now = original(text);
+    line.replaceWith(now);
+    now.querySelector('button')!.focus();
+    fit();
   };
-  open(opened === text);
+  const line = h('div', { class: open ? 'original open' : 'original' },
+    h('button', { class: 'words', title: open ? 'Show one line' : 'Show all of it', 'aria-expanded': String(open), onclick: toggle }, h('span', {}, text), icon('down')),
+    open && copier('Copy original', 'bubble_copy_original'));
   return line;
 }
 
@@ -61,6 +60,11 @@ const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => u
   const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
   return button;
 };
+const copier = (name: string, command: string) => tool(name, icon('copy'), (button) => {
+  void invoke(command);
+  button.replaceChildren(icon('tick'));
+  setTimeout(() => button.replaceChildren(icon('copy')), 1500);
+});
 const close = () => tool('Close', icon('close'), () => invoke('bubble_close'));
 const title = (mark: Content, text: string, closes = true) =>
   h('div', { class: 'title' }, mark, h('b', {}, text), closes && close());
@@ -130,11 +134,7 @@ function show(bubble: Bubble) {
         status('', 'From', picker(bubble.from ?? 'Unknown', 'From', bubble.to),
           bubble.seen && h('span', { title: 'A letter may be wrong. For the exact text, select it first.' }, 'read off screen'),
           h('span', { class: 'tools' },
-            tool('Copy translation', icon('copy'), (button) => {
-              void invoke('bubble_copy');
-              button.replaceChildren(icon('tick'));
-              setTimeout(() => button.replaceChildren(icon('copy')), 1500);
-            }),
+            copier('Copy translation', 'bubble_copy'),
             bubble.canReply && tool(bubble.reply?.state === 'copied' ? 'Write another reply and copy it' : 'Write a reply and copy it', icon('reply'), (button) => {
               button.disabled = true;
               void invoke('bubble_reply');
@@ -151,10 +151,10 @@ function show(bubble: Bubble) {
         status('', `${bubble.wholeApp ? `This is for all chats in ${bubble.chat}.` : "You're asked once per chat."} You can change it later.`));
     case 'written':
       return draw(
+        original(bubble.original),
         h('div', { class: 'line' },
           status('', 'Now in', picker(bubble.to, 'Now in', bubble.from), h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
-          h('span', { class: 'tools' }, close())),
-        bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), h('bdi', {}, bubble.original)));
+          h('span', { class: 'tools' }, close())));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);
       return draw(

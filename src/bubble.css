@@ -17,18 +17,19 @@ html { background: transparent; overflow: hidden }
 }
 #bubble > div { display: grid; gap: 6px }
 .text { unicode-bidi: plaintext; font-size: 16px; line-height: 23px; max-height: 322px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
-.wrote { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
-.wrote span { color: var(--soft) }
 
-/* The message itself, small, because they mostly want the translation under it */
-.original { display: flex; align-items: center; gap: 4px; min-width: 0; margin: -3px -6px -2px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 13px; line-height: 20px; text-align: start }
-.original span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
-.original:enabled:hover { background: var(--hover) }
-.original:disabled { opacity: 1; cursor: default }
-.original:disabled .icon { display: none }
-.original[aria-expanded=true] { align-items: start }
-.original[aria-expanded=true] span { max-height: 132px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
-.original[aria-expanded=true] .icon { transform: rotate(180deg); margin-top: 2px }
+/* What was translated, small, because they mostly want what is under it */
+.original { position: relative; min-width: 0; margin: -3px -6px -2px }
+.words { display: flex; align-items: start; gap: 4px; width: 100%; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--soft); font-size: 13px; line-height: 20px; text-align: start }
+.words:hover { background: var(--hover) }
+.words:active { transform: none }
+.words span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext }
+.words .icon { margin-top: 2px }
+.open .words { min-height: 50px }
+.open .words span { max-height: 140px; margin-right: 10px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap }
+.open .words .icon { transform: rotate(180deg) }
+/* Under the arrow, in the corner */
+.original .tool { position: absolute; right: 0; bottom: 0 }
 
 /* Whose bubble it is, and what it knows about the text above */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--soft); font-size: 13px; line-height: 20px }

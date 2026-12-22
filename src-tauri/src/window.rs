@@ -326,6 +326,11 @@ fn bubble_copy(desktop: State<Desktop>) {
 }
 
 #[tauri::command]
+fn bubble_copy_original(desktop: State<Desktop>) {
+    desktop.send(Event::CopyOriginal);
+}
+
+#[tauri::command]
 fn bubble_reply(desktop: State<Desktop>) {
     desktop.send(Event::Reply);
 }
@@ -464,6 +469,7 @@ pub fn run() {
             bubble_fit,
             bubble_pick,
             bubble_copy,
+            bubble_copy_original,
             bubble_reply,
             bubble_close,
             try_shortcuts,
