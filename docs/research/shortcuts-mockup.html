@@ -79,7 +79,7 @@ textarea{display:block;width:100%;height:58px;resize:none;border:1px solid var(-
 <body>
 <div class="tabs" role="tablist" aria-label="Ways to translate">
   <button role="tab" data-mode="tap" aria-selected="true">Double-tap Ctrl<small>recommended</small></button>
-  <button role="tab" data-mode="none" aria-selected="false">No keys<small>hover and spaces</small></button>
+  <button role="tab" data-mode="hold" aria-selected="false">Tap or hold Ctrl<small>the reviewer’s idea</small></button>
   <button role="tab" data-mode="today" aria-selected="false">Today<small>Alt W and Alt T</small></button>
 </div>
 
@@ -121,14 +121,14 @@ const MODES={
   tap:{steps:()=>[`Point at a message and ${twice()} to read it`,`Type a reply and ${twice()} to translate it`,`${twice().replace('d','D')} again to get your own words back`],
     note:()=>marks()?'Or click the taxi. It shows what the next double-tap will do.':'It reads if you last moved the mouse, and translates if you last typed.',
     facts:[['Good','One thing to remember, one finger, no letters. Your other hand stays on the mouse.'],['Weak','WordTaxi must watch key presses while Discord is in front. Today it doesn’t.']]},
-  none:{steps:()=>['Rest the pointer on a message to read it','Type a reply, then press <kbd>Space</kbd> three times to translate it','Three more spaces give your own words back'],
-    note:()=>'No shortcut to learn for reading.',
-    facts:[['Good','Nothing to reach for.'],['Weak','Bubbles open when you only pause the mouse, and each one sends that message to your translator.']]},
+  hold:{steps:()=>[`Point at a message and hold <kbd>${key}</kbd> for half a second to read it`,`Type a reply and ${twice()} to translate it`,`${twice().replace('d','D')} again to get your own words back`],
+    note:()=>'A double-tap is always your text. Holding is always their message.',
+    facts:[['Good','It never has to guess what you mean.'],['Weak','Two things to remember. Pausing on Ctrl before a shortcut can open a bubble.']]},
   today:{steps:()=>['Point at a message and press <kbd>Alt W</kbd> to read it','Type a reply and press <kbd>Alt T</kbd> to translate it','Press <kbd>Alt T</kbd> again to get your own words back'],
     note:()=>'What the app does now.',
     facts:[['Good','Each key always does the same thing.'],['Weak','Two letters to remember, and one hand has to twist to press them.']]}};
 const NAMES={Ctrl:'Control',Shift:'Shift',Alt:'Alt'};
-let lastX=-99,lastY=-99,mode='tap',key='Ctrl',target=null,read=-1,undo=null,done=0,restAt=null,rest=0,extra=0;
+let lastX=-99,lastY=-99,mode='tap',key='Ctrl',target=null,read=-1,undo=null,done=0,restAt=null,rest=0,extra=0,busy='',job=0;
 const box=$('box'),log=$('log'),rb=$('rb'),wb=$('wb'),mark=$('mark');
 const marks=()=>mode==='tap'&&$('taxi').checked;
 const draft=()=>box.value.trim()!=='';
@@ -141,10 +141,10 @@ function drawLog(){
 }
 function pad(){
   const caps=(ks,act)=>`<button class="keys" data-act="${act}" aria-label="${ks.join(' ')}">${ks.map(k=>`<span class="key">${k}</span>`).join('')}</button>`;
-  $('pad').innerHTML=mode==='tap'?caps([key,key],'go'):mode==='none'?caps(['Space','Space','Space'],'write'):caps(['Alt','W'],'read')+caps(['Alt','T'],'write');
+  $('pad').innerHTML=mode==='tap'?caps([key,key],'go'):mode==='hold'?caps([key,key],'write')+caps([`Hold ${key}`],'read'):caps(['Alt','W'],'read')+caps(['Alt','T'],'write');
   note();
 }
-function note(){$('note').textContent=document.hasFocus()||mode==='none'?MODES[mode].note():'Click in the chat first, so it gets your key presses.'}
+function note(){$('note').textContent=document.hasFocus()?MODES[mode].note():'Click in the chat first, so it gets your key presses.'}
 function facts(){$('facts').innerHTML=MODES[mode].facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
 
 /* The taxi sits on whatever you touched last: a message, or your own text. */
@@ -173,42 +173,54 @@ function aim(t,slow){
   target=t;clearTimeout(rest);
   if(slow){mark.classList.remove('on');log.querySelectorAll('.at').forEach(e=>e.classList.remove('at'));log.querySelector(`[data-i="${t}"]`)?.classList.add('at');rest=setTimeout(place,300)}else place();
 }
-const closeRead=()=>{rb.hidden=true;read=-1};
+/* A translation takes a moment. Until it is there, another double-tap does nothing. */
+const start=(what,then)=>{busy=what;job=setTimeout(()=>{busy='';then()},900)};
+const stop=what=>{if(busy===what){clearTimeout(job);busy=''}};
+const closeRead=()=>{stop('read');rb.hidden=true;read=-1};
+const toDraft=()=>{if(draft()){target='box';place()}};
 const say=h=>{wb.hidden=!h;wb.innerHTML=h||''};
 const hint=t=>{closeRead();say(`<div class="cap">${t}</div>`)};
 
-function doRead(i){
-  const m=msgs[i];if(!m)return;
-  if(read===i){closeRead();return}
-  say('');read=i;rb.hidden=false;
-  rb.innerHTML=m.en?`<div class="cap">Spanish to English</div><p>${esc(m.en)}</p>`:m.me?'<div class="cap">Spanish to English</div><p>for real, we almost lost it</p>':'<div class="cap">Already in English</div>';
+function bubble(i,html){
+  rb.innerHTML=html;
   const el=log.querySelector(`[data-i="${i}"]`);
   let y=el.offsetTop-log.scrollTop+el.offsetHeight-2;
   if(y+rb.offsetHeight>log.clientHeight+24)y=el.offsetTop-log.scrollTop-rb.offsetHeight+2;
   rb.style.top=y+'px';
-  if(m.en)step(0);
+}
+function doRead(i){
+  const m=msgs[i];if(!m||busy==='write'||busy==='read'&&read===i)return;
+  if(read===i){closeRead();toDraft();return} // only closes it: the draft is for the next double-tap
+  closeRead();say('');read=i;rb.hidden=false;
+  bubble(i,'<div class="cap">Translating…</div>');
+  start('read',()=>{
+    bubble(i,m.en?`<div class="cap">Spanish to English</div><p>${esc(m.en)}</p>`:m.me?'<div class="cap">Spanish to English</div><p>for real, we almost lost it</p>':'<div class="cap">Already in English</div>');
+    if(m.en)step(0);
+  });
 }
 function doWrite(){
+  if(busy==='write')return;
   closeRead();
   if(!draft()){hint('Type a message first, or pick one below.');return}
   if(undo!==null){box.value=undo;undo=null;say('');step(2);place();return}
   const mine=box.value.trim(),known=SAMPLES.find(s=>s[0]===mine.toLowerCase());
-  undo=mine;box.value=known?known[1]:`[${mine}, in Spanish]`;
-  const back=mode==='tap'?`${twice()} for your own words`:mode==='none'?'three spaces for your own words':'<kbd>Alt T</kbd> for your own words';
-  say(`<div class="cap">English to <b style="color:var(--ink)">Spanish</b> · ${back}</div><p>${esc(mine)}</p>`);
-  step(1);place();
+  say('<div class="cap">Translating…</div>');
+  start('write',()=>{
+    undo=mine;box.value=known?known[1]:`[${mine}, in Spanish]`;
+    say(`<div class="cap">English to <b style="color:var(--ink)">Spanish</b> · ${mode==='today'?'<kbd>Alt T</kbd>':twice()} for your own words</div><p>${esc(mine)}</p>`);
+    step(1);place();
+  });
 }
 /* One key: read what you point at, or translate what you typed. */
 function go(){
-  if(typeof target==='number'){
-    doRead(target);
-    if(draft())target='box'; // that message is done, so the next double-tap is for your reply
-    place();
-  }else if(draft())doWrite();
+  if(busy)return;
+  if(typeof target==='number')doRead(target);
+  else if(draft())doWrite();
   else hint('Point at a message, or type one.');
 }
 function send(){
   if(!draft())return;
+  stop('write');
   msgs.push({me:true,t:box.value.trim()});box.value='';undo=null;target=null;say('');closeRead();drawLog();place();
 }
 
@@ -216,31 +228,30 @@ addEventListener('pointerleave',()=>{lastX=lastY=-99});
 log.addEventListener('pointermove',e=>{
   if(Math.abs(e.clientX-lastX)+Math.abs(e.clientY-lastY)<6)return; // a nudge is not pointing
   lastX=e.clientX;lastY=e.clientY;
-  const i=e.target.closest('.m')?.dataset.i;if(i===undefined)return;
-  if(mode==='none'){clearTimeout(rest);if(+i!==read){closeRead();rest=setTimeout(()=>doRead(+i),400)}target=+i;return}
+  const i=e.target.closest('.m')?.dataset.i;
+  if(i===undefined){if(read>=0){closeRead();toDraft()}return}
   if(read>=0&&+i!==read)closeRead();
   if(+i!==restAt){restAt=+i;aim(+i,true)}
 });
-log.addEventListener('click',e=>{const i=e.target.closest('.m')?.dataset.i;if(i===undefined)return;if(mode==='none')doRead(+i);else{restAt=+i;aim(+i)}});
+log.addEventListener('click',e=>{const i=e.target.closest('.m')?.dataset.i;if(i===undefined)return;restAt=+i;aim(+i)});
 $('app').addEventListener('pointerleave',()=>{
-  restAt=null;closeRead();clearTimeout(rest);
-  // On-screen keys sit below the chat, so the message stays picked for them.
-  if(mode==='none')target=null;
+  // The on-screen keys sit below the chat, so a message you haven't read stays picked for them.
+  restAt=null;clearTimeout(rest);if(read>=0&&!busy){closeRead();toDraft()}
 });
 log.addEventListener('scroll',()=>{closeRead();if(typeof target==='number')mark.classList.remove('on')},{passive:true});
 box.addEventListener('pointerdown',()=>{if(draft()){restAt=null;aim('box')}});
 box.addEventListener('input',()=>{
-  if(mode==='none'&&/\S {3}$/.test(box.value)){box.value=box.value.trimEnd();return doWrite()}
-  if(!(mode==='none'&&undo!==null&&/^ {1,2}$/.test(box.value.slice(box.value.trimEnd().length)))){undo=null;say('')}
+  stop('write');undo=null;say('');
   restAt=null;closeRead();target='box';place();
 });
 box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
 mark.addEventListener('pointerdown',e=>e.preventDefault());
 mark.addEventListener('click',go);
 
-/* Only two short, clean taps count. Ctrl+C then Ctrl+V doesn't, and neither does holding the key. */
-let downAt=0,tapAt=0,clean=false;
+/* Only two short, clean taps count. Ctrl+C then Ctrl+V doesn't, and neither does zooming with the wheel. */
+let downAt=0,held=0,tapAt=0,clean=false;
 const light=n=>document.querySelectorAll('#pad .key').forEach((k,i)=>k.classList.toggle('hit',i<n));
+function spoil(){clean=false;tapAt=0;clearTimeout(held);light(0)}
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeRead();say('')}
   if(mode==='today'){
@@ -249,20 +260,21 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyT'){e.preventDefault();doWrite()}
     return;
   }
-  if(mode!=='tap')return;
-  if(e.key!==NAMES[key]){clean=false;tapAt=0;light(0);return}
+  if(e.key!==NAMES[key])return spoil();
   if(key==='Alt')e.preventDefault();
   if(e.repeat)return;
   downAt=performance.now();clean=true;
+  if(mode==='hold'&&typeof target==='number')held=setTimeout(()=>{spoil();doRead(target)},500);
 });
 addEventListener('keyup',e=>{
-  if(mode!=='tap'||e.key!==NAMES[key])return;
+  clearTimeout(held);
+  if(mode==='today'||e.key!==NAMES[key])return;
   const now=performance.now();
   if(!clean||now-downAt>300){tapAt=0;light(0);return}
-  if(tapAt&&now-tapAt<500){tapAt=0;light(2);setTimeout(light,220,0);go();return}
+  if(tapAt&&now-tapAt<500){tapAt=0;light(2);setTimeout(light,220,0);mode==='tap'?go():doWrite();return}
   tapAt=now;light(1);setTimeout(()=>{if(tapAt===now){tapAt=0;light(0)}},500);
 });
-addEventListener('pointerdown',()=>{tapAt=0});
+for(const t of ['pointerdown','wheel'])addEventListener(t,spoil,{passive:true});
 addEventListener('focus',note);addEventListener('blur',note);
 
 $('pad').addEventListener('pointerdown',e=>e.preventDefault());
@@ -270,16 +282,16 @@ $('pad').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;
   if(a==='go')go();if(a==='write')doWrite();if(a==='read')typeof target==='number'?doRead(target):hint('Point at a message first.')};
 $('samples').innerHTML=SAMPLES.map((s,i)=>`<button data-s="${i}">${s[0]}</button>`).join('')+'<button data-new>New message from Mateo</button>';
 $('samples').onclick=e=>{
-  if(e.target.dataset.s){box.value=SAMPLES[e.target.dataset.s][0];undo=null;say('');closeRead();restAt=null;box.focus({preventScroll:true});target='box';place()}
+  if(e.target.dataset.s){stop('write');box.value=SAMPLES[e.target.dataset.s][0];undo=null;say('');closeRead();restAt=null;box.focus({preventScroll:true});target='box';place()}
   if('new' in e.target.dataset){const n=NEXT[extra++%NEXT.length];msgs.push({t:n[0],en:n[1]});closeRead();drawLog();place()}
 };
 function pick(m){
-  mode=m;done=0;target=null;lastX=lastY=-99;restAt=null;undo=null;box.value='';clearTimeout(rest);closeRead();say('');
+  mode=m;done=0;target=null;lastX=lastY=-99;restAt=null;undo=null;box.value='';clearTimeout(rest);stop('write');closeRead();say('');
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
-  $('set').hidden=m!=='tap';steps();pad();facts();place();
+  $('set').hidden=m==='today';$('taxi').closest('label').hidden=m!=='tap';steps();pad();facts();place();
 }
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)pick(b.dataset.mode)};
-$('which').onchange=e=>{key=e.target.value;$('set').querySelector('[value=tap]').checked=true;pick('tap')};
+$('which').onchange=e=>{key=e.target.value;$('set').querySelector('[value=tap]').checked=true;pick(mode)};
 $('taxi').onchange=()=>{place();note()};
 $('set').onchange=e=>{if(e.target.value==='two'){$('set').querySelector('[value=tap]').checked=true;pick('today')}};
 let wide=innerWidth;
