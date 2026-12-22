@@ -9,7 +9,7 @@ const rust = readdirSync(folder, { recursive: true, encoding: 'utf8' })
   .join('\n');
 
 test('every failure the app can report has its own words', () => {
-  const codes = [...rust.matchAll(/(?:Failure::(?:new|with)|self\.note)\(\s*"(\w+)"/g)].map((m) => m[1]);
+  const codes = [...rust.matchAll(/(?:Failure::(?:new|with)|self\.note|Err|ok_or)\(\s*"(\w+)"/g)].map((m) => m[1]);
   const mapped = [...rust.matchAll(/=> "(\w+)",/g)].map((m) => m[1]).filter((c) => !(c in offers));
   expect(codes.length).toBeGreaterThan(20);
   // "other" shows the detail, and "stopped" is the user's own choice, so nothing is shown.

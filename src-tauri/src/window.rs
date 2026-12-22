@@ -3,8 +3,8 @@
 use crate::{
     App,
     desktop::{self, Desktop, Event},
-    keys::Shortcut,
     languages::LANGUAGES,
+    presses::Gesture,
     store::Settings,
     translate::{self, Engine, Failure, Model, chatgpt, signin},
     windows_list,
@@ -48,7 +48,7 @@ struct View {
     downloading: Option<u64>,
     /// Why the last download failed.
     install_failure: Option<Failure>,
-    /// Shortcuts that another program has taken.
+    /// Keys that don't work because another program has taken them.
     taken: Vec<String>,
     /// Why the translator in use can't translate.
     problem: Option<Failure>,
@@ -71,10 +71,11 @@ fn describe(app: &App) -> View {
         });
         (e, list.collect())
     });
-    let taken = [&settings.read_shortcut, &settings.write_shortcut]
+    let is_free = |g: &Gesture| g.trigger().is_ok_and(|t| !desktop::is_taken(t.keys));
+    let taken = [&settings.read, &settings.write]
         .into_iter()
-        .filter(|s| Shortcut::parse(s).is_none_or(desktop::is_taken))
-        .cloned()
+        .filter(|g| !is_free(g))
+        .map(|g| g.keys.clone())
         .collect();
     let account = secrets.chatgpt.as_ref().filter(|a| a.tokens.is_some());
     let missing = match settings.engine {
@@ -118,10 +119,10 @@ async fn save(
     app: Shared<'_>,
     desktop: State<'_, Desktop>,
 ) -> Result<View, Failure> {
-    let read = Shortcut::parse(&new.read_shortcut).ok_or(Failure::new("shortcut"))?;
-    let write = Shortcut::parse(&new.write_shortcut).ok_or(Failure::new("shortcut"))?;
-    if read == write {
-        return Err(Failure::new("sameshortcut"));
+    let read = new.read.trigger().map_err(Failure::new)?;
+    let write = new.write.trigger().map_err(Failure::new)?;
+    if read.clashes(write) {
+        return Err(Failure::new("clash"));
     }
     // These two can have changed since this window opened, and it never changes them itself.
     let new_model = app.settings().models != new.models;
@@ -321,6 +322,12 @@ fn bubble_copy(desktop: State<Desktop>) {
     desktop.send(Event::Copy);
 }
 
+/// Tells this window when the user does a shortcut in it, until it is turned off again.
+#[tauri::command]
+fn try_shortcuts(on: bool, desktop: State<Desktop>) {
+    desktop.send(Event::Try(on));
+}
+
 #[tauri::command]
 fn languages() -> Vec<&'static str> {
     LANGUAGES.to_vec()
@@ -340,6 +347,9 @@ fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = handle.get_webview_window("settings") {
         window.unminimize()?;
         return window.set_focus();
+    }
+    if let Some(desktop) = handle.try_state::<Desktop>() {
+        desktop.send(Event::Try(false)); // it may have been closed in the middle of that
     }
     WebviewWindowBuilder::new(handle, "settings", WebviewUrl::App("settings.html".into()))
         .title("WordTaxi")
@@ -444,6 +454,7 @@ pub fn run() {
             bubble_pick,
             bubble_copy,
             bubble_close,
+            try_shortcuts,
             languages
         ])
         .setup(|app| {

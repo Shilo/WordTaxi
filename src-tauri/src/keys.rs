@@ -5,9 +5,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetLastInputInfo, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD,
     KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     LASTINPUTINFO, MAPVK_VK_TO_VSC, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_LWIN, VK_MENU, VK_RETURN, VK_RIGHT,
-    VK_RWIN, VK_SHIFT, VK_V,
+    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_F1, VK_F4, VK_F12, VK_LWIN, VK_MENU,
+    VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_V, VK_X, VK_Z,
 };
+
+/// Marks what this app types, so that it doesn't take that for the user's keys.
+pub const MINE: usize = 0x574F_5244;
 
 /// A key that no keyboard has. Pressed while Alt is held, it stops the app from opening its menu
 /// when Alt is let go (it never sees the T or W, only Alt).
@@ -20,8 +23,8 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    /// Reads "Alt+T" or "Ctrl+Shift+F8". Alt or Ctrl is required, so typing never triggers it.
-    pub fn parse(text: &str) -> Option<Self> {
+    /// Reads "Alt+T", "Ctrl+Shift+F8" or "F8". The error is a code that the settings window explains.
+    pub fn parse(text: &str) -> Result<Self, &'static str> {
         let mut modifiers = MOD_NOREPEAT;
         let mut key = None;
         for part in text.split('+').map(str::trim) {
@@ -29,15 +32,35 @@ impl Shortcut {
                 "Alt" => modifiers |= MOD_ALT,
                 "Ctrl" => modifiers |= MOD_CONTROL,
                 "Shift" => modifiers |= MOD_SHIFT,
-                _ if key.is_some() => return None,
-                _ => key = Some(parse_key(part)?),
+                "Win" => return Err("winkey"),
+                _ if key.is_some() => return Err("shortcut"),
+                _ => key = Some(parse_key(part).ok_or("shortcut")?),
             }
         }
-        let usable = modifiers.contains(MOD_ALT) || modifiers.contains(MOD_CONTROL);
-        usable.then_some(Self {
-            modifiers,
-            key: key?,
-        })
+        let has = |modifier| modifiers.contains(modifier);
+        let key = key.ok_or(if text == "Alt" {
+            "altalone"
+        } else {
+            "shortcut"
+        })?;
+        let f_key = key >= u32::from(VK_F1.0);
+        if key == u32::from(VK_F12.0) {
+            return Err("f12"); // Windows keeps it for debuggers
+        }
+        if modifiers == MOD_ALT | MOD_NOREPEAT && key == u32::from(VK_F4.0) {
+            return Err("closes");
+        }
+        if !f_key && !has(MOD_ALT) && !has(MOD_CONTROL) {
+            return Err("typing");
+        }
+        if !f_key && has(MOD_ALT) && has(MOD_CONTROL) {
+            return Err("altgr");
+        }
+        let editing = [VK_A, VK_C, VK_V, VK_X, VK_Z].map(|k| u32::from(k.0));
+        if modifiers == MOD_CONTROL | MOD_NOREPEAT && editing.contains(&key) {
+            return Err("editing"); // the chat needs them, and so does this app
+        }
+        Ok(Self { modifiers, key })
     }
 }
 
@@ -59,6 +82,7 @@ fn press(key: VIRTUAL_KEY, unit: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
                 wVk: key,
                 wScan: unit,
                 dwFlags: flags,
+                dwExtraInfo: MINE,
                 ..Default::default()
             },
         },
@@ -154,10 +178,17 @@ pub fn last_input() -> u32 {
     last.dwTime
 }
 
-/// Whether Alt, Ctrl or Shift is held, as at the start of a shortcut.
-pub fn holding() -> bool {
-    let held = |key: &VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } < 0;
-    [VK_MENU, VK_CONTROL, VK_SHIFT].iter().any(held)
+const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN];
+
+pub fn is_down(key: VIRTUAL_KEY) -> bool {
+    let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
+    state < 0
+}
+
+/// Which of Ctrl, Shift, Alt and the Windows key are held, as at the start of a shortcut.
+pub fn holding() -> Vec<VIRTUAL_KEY> {
+    let held = |key: &VIRTUAL_KEY| is_down(*key);
+    MODIFIERS.into_iter().filter(held).collect()
 }
 
 pub fn keep_menu_closed() {
@@ -167,21 +198,14 @@ pub fn keep_menu_closed() {
     ]);
 }
 
+pub fn is_holding() -> bool {
+    !holding().is_empty()
+}
+
 /// Waits until the shortcut is let go. Typing while Alt is down would trigger the app's own shortcuts.
-pub fn wait_released(shortcut: Shortcut, limit: Duration) -> bool {
-    let keys = [
-        VK_MENU,
-        VK_CONTROL,
-        VK_SHIFT,
-        VK_LWIN,
-        VK_RWIN,
-        VIRTUAL_KEY(shortcut.key as u16),
-    ];
+pub fn wait_released(also: &[VIRTUAL_KEY], limit: Duration) -> bool {
     let start = Instant::now();
-    while keys
-        .iter()
-        .any(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } < 0)
-    {
+    while is_holding() || also.iter().any(|k| is_down(*k)) {
         if start.elapsed() > limit {
             return false;
         }
@@ -202,9 +226,36 @@ mod tests {
     }
 
     #[test]
-    fn refuses_shortcuts_that_would_fire_while_typing() {
-        for text in ["T", "Shift+T", "Alt+", "Alt+T+W", "Alt+é", "Alt+F25", ""] {
-            assert_eq!(Shortcut::parse(text), None, "{text}");
+    fn refuses_keys_that_are_needed_elsewhere() {
+        for (text, why) in [
+            ("T", "typing"),
+            ("Shift+T", "typing"),
+            ("Alt", "altalone"),
+            ("Alt+F4", "closes"),
+            ("Alt+", "shortcut"),
+            ("Alt+T+W", "shortcut"),
+            ("Alt+é", "shortcut"),
+            ("Alt+F25", "shortcut"),
+            ("Ctrl+Enter", "shortcut"),
+            ("", "shortcut"),
+            ("F12", "f12"),
+            ("Ctrl+F12", "f12"),
+            ("Ctrl+C", "editing"),
+            ("Ctrl+Alt+E", "altgr"),
+            ("Ctrl+Alt+Shift+E", "altgr"),
+            ("Win+E", "winkey"),
+        ] {
+            assert_eq!(Shortcut::parse(text), Err(why), "{text}");
+        }
+        for text in [
+            "F8",
+            "Shift+F8",
+            "Ctrl+Alt+F8",
+            "Ctrl+Shift+C",
+            "Alt+C",
+            "Ctrl+E",
+        ] {
+            assert!(Shortcut::parse(text).is_ok(), "{text}");
         }
     }
 }

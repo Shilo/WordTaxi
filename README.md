@@ -1,16 +1,29 @@
 # <img src="src-tauri/icons/icon.svg" width="40" alt=""> WordTaxi
 
-Talk to anyone in your chat apps with two keys. Windows, free and open source. A prototype, made for Discord first. It also works in [other apps](#other-apps).
+Talk to anyone in your chat apps with a double-tap of Ctrl. Windows, free and open source. A prototype, made for Discord first. It also works in [other apps](#other-apps).
 
 | You do | It does |
 | --- | --- |
-| Point at a message, press **Alt+W** | Shows it in your language |
-| Type a message, press **Alt+T** | Swaps your text for a translation, in the same box |
-| Press **Alt+T** again | Puts your own text back |
+| Point at a message, **double-tap Ctrl** | Shows it in your language |
+| Type a message, **double-tap Ctrl** | Swaps your text for a translation, in the same box |
+| **Double-tap Ctrl** again | Puts your own text back |
 
 You press Enter yourself. The app never sends anything.
 
 The first time you reply in a chat, it asks which language to use, and remembers it.
+
+A small taxi sits beside what the next double-tap will translate: the message you point at, or your own text. You can also click it. You can turn it off in the settings.
+
+## Your own shortcuts
+
+In the settings, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**.
+
+- **Keys that work:** Ctrl or Shift alone (double-tap or hold), Ctrl or Alt with a letter or number, and the F keys except F12.
+- **The same for both,** as at the start: it reads if you last moved the mouse, and translates your text if you last typed. If there is nothing to do there, it does the other one.
+- **Different ones** never have to guess. For example, double-tap Ctrl for your text and hold Ctrl for a message.
+- **Try it here** opens a sample chat in the settings.
+
+If another program also uses a double-tap of Ctrl, like Find My Mouse in PowerToys, both will react. Change one of them.
 
 ## Other apps
 
@@ -24,7 +37,8 @@ Add them under **Works in** in the settings. The app has to be open for that.
 Where the text is hidden:
 
 - **Your clipboard** is used for a moment and then put back. The app copies your draft the normal way, so it shows up in the Windows clipboard history if you have that on.
-- **A message read off the screen** can have a wrong letter, and the bubble says so. For the exact text, select it first, then press Alt+W.
+- **A message read off the screen** can have a wrong letter, and the bubble says so. For the exact text, select it first, then ask for the message.
+- **No taxi there,** because the app doesn't know where your text is.
 - **The languages it can read** are the ones Windows has text recognition for. You add more in the Windows settings, under Language.
 - **One language for the whole app,** because Gajim doesn't say which chat is open. You can change it on each message.
 
@@ -42,7 +56,9 @@ A Claude subscription can't be used, because [Anthropic doesn't allow it in othe
 
 ## What it does with your messages
 
-- It reads one message when you press Alt+W, and your draft when you press Alt+T. Nothing else. Pictures of your screen are read on this PC and never saved.
+- It reads one message or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
+- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your chat apps is in front, or the sample chat is open. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you did something, not what.
+- To know where to put the taxi, it looks where a message or your text box is, and whether the box is empty.
 - Only that text goes to the service you picked. There are no logs and no telemetry.
 - Keys and sign-ins are encrypted for your Windows user. Chat names are stored only as hashes.
 - It leaves your text alone if anything changed while it was translating, or if a mention, emoji or code would be lost. You get a Copy button instead.
@@ -71,7 +87,7 @@ cargo test
 cargo test --test chat --test boxes --test window -- --ignored --test-threads=1
 ```
 
-The last line needs Edge and `npx tauri build --no-bundle`. It uses a hidden desktop, so nothing shows up. `tests/live.rs` presses real keys and only starts when nobody has used the computer for four minutes.
+The last line needs Edge and `npx tauri build --no-bundle`. It uses a hidden desktop, so nothing shows up. `tests/live.rs` presses real keys and only starts when nobody has used the computer for four minutes. `cargo test --test presses -- --ignored` only taps Ctrl, and checks that Windows tells the app about it.
 
 Two more, for apps that hide their text:
 

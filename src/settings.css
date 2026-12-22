@@ -25,8 +25,8 @@ select {
 }
 option { background: var(--panel) }
 [id$='-model'] { max-width: 170px }
-input[type=password] { flex: 1 1 180px; background: var(--page) }
-input[type=radio] { width: 17px; height: 17px; margin: 0; flex: none }
+input[type=password], #reply { flex: 1 1 180px; background: var(--page) }
+input[type=radio], input[type=checkbox] { width: 17px; height: 17px; margin: 0; flex: none }
 .black { border-color: transparent; background: light-dark(#000, #fff); color: light-dark(#fff, #000); font-weight: 600 }
 .black:hover { background: light-dark(#2b2b2b, #dcdcdc) }
 .link {
@@ -51,12 +51,27 @@ details { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--soft
 summary { width: max-content; cursor: pointer }
 details p { overflow-wrap: anywhere; user-select: text }
 
-/* The two keys */
+/* The two shortcuts */
 .shortcuts, .choices, .trouble { border: 1px solid var(--line); border-radius: 10px; background: var(--panel) }
-.shortcuts { display: grid; grid-template-columns: max-content 1fr auto; column-gap: 14px }
-.shortcut { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; row-gap: 4px; padding: 13px 16px }
+.shortcut { display: grid; gap: 10px; padding: 13px 16px }
 .shortcut + .shortcut { border-top: 1px solid var(--line) }
 .shortcut b { font-weight: 600 }
+.shortcut .head { align-items: center }
+.shortcut .news { margin-top: 0 }
+.shortcut .services { justify-self: start }
+.shortcut .services label { flex: none }
+.shortcut .services span { padding-inline: 14px; white-space: nowrap }
+.change { display: flex; align-items: center; gap: 8px; min-height: 36px }
+.change .icon { width: 14px; height: 14px; color: var(--soft) }
+.asks { font-size: 13px; line-height: 18px; font-weight: 600 }
+.under { display: grid; gap: 4px; margin: -12px 2px 0 }
+
+/* The sample chat */
+.sample { display: grid; gap: 10px; padding: 14px 16px; border: 1px dashed var(--edge); border-radius: 10px }
+#sample { margin: 0 -8px; padding: 4px 8px; border-radius: 6px }
+#sample:hover { background: var(--hover) }
+#sample b { font-weight: 600 }
+#said { min-height: 18px }
 .shortcuts:not(.off) .shortcut:not(.off) kbd { border-color: light-dark(var(--on-taxi), #a87c00); background: var(--taxi); color: var(--on-taxi) }
 
 .trouble { display: flex; gap: 10px; padding: 14px 16px; border-color: var(--bad) }
@@ -114,9 +129,5 @@ dialog .line { margin-top: 16px }
   header img { width: 44px; height: 44px }
   .row { grid-template-columns: 1fr }
   .row > h2, .row .apart > div, .modes { padding-top: 0 }
-  .shortcuts { grid-template-columns: 1fr auto }
-  .shortcut > .keys { grid-column: 1 }
-  .shortcut > div { grid-column: 1 / -1; grid-row: 2 }
-  .shortcut > button { grid-column: 2; grid-row: 1 }
-  .head { flex-wrap: wrap }
+  .choice .head { flex-wrap: wrap }
 }

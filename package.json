@@ -2,7 +2,7 @@
   "name": "wordtaxi",
   "version": "0.0.0",
   "private": true,
-  "description": "Read and write any language in your chat apps with two keys.",
+  "description": "Read and write any language in your chat apps with a double-tap of Ctrl.",
   "license": "MIT",
   "type": "module",
   "scripts": {

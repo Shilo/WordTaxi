@@ -4,7 +4,7 @@
 
 **Icon:** a smiling taxi whose roof sign is a speech bubble. `icon.svg` has "A文" in the bubble and is for 40 px and more. `icon-small.svg` has an empty bubble and is for 32 px and less. At 16 px it has no smile either. `icon.ico` holds all sizes, with 32 px first, because Tauri uses the first one for the tray.
 
-**Yellow means "press this".** It marks the two keys while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border: on white it has a contrast of only 1.6.
+**Yellow means "press this".** It marks the keys of the two shortcuts while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border: on white it has a contrast of only 1.6.
 
 | Use | Light | Dark |
 | --- | --- | --- |

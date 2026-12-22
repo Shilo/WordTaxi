@@ -7,6 +7,7 @@ use hidden::{Reader, until};
 use std::path::{Path, PathBuf};
 use windows::{Win32::UI::Accessibility::*, core::Interface};
 use wordtaxi::{
+    presses::{Gesture, Way},
     store::{Files, Settings},
     translate::Engine,
     uia::title,
@@ -59,9 +60,17 @@ impl Page {
         })
     }
 
+    /// The first one with this name, if there are more.
+    fn select(&self, name: &str) {
+        let option: IUIAutomationSelectionItemPattern =
+            self.usable(name, UIA_SelectionItemPatternId);
+        // The page may draw itself again before it answers, and then this reports an error.
+        let _ = unsafe { option.Select() };
+    }
+
     fn press(&self, name: &str) {
         let button: IUIAutomationInvokePattern = self.usable(name, UIA_InvokePatternId);
-        unsafe { button.Invoke() }.unwrap();
+        let _ = unsafe { button.Invoke() }; // the same
     }
 }
 
@@ -96,12 +105,17 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
     with_window("home", &folder, |page, files| {
         // There is no key, so the window opens and says so, with the button that fixes it.
         page.named("The API key is missing.");
-        page.named("Change Alt+W");
-        let both: IUIAutomationSelectionItemPattern = page.usable(
-            "Keep it, and add the translation under it",
-            UIA_SelectionItemPatternId,
-        );
-        unsafe { both.Select() }.unwrap();
+        page.named("Change Ctrl");
+        // One press of Ctrl would get in the way of everything, so it asks for other keys.
+        page.select("Press once");
+        page.named("Press the keys, or Esc to cancel.");
+        page.press("Cancel");
+        assert_eq!(files.settings().unwrap().read, Gesture::default());
+        page.select("Hold");
+        until("the saved shortcut", || {
+            (files.settings().unwrap().read.way == Way::Hold).then_some(())
+        });
+        page.select("Keep it, and add the translation under it");
         until("the saved choice", || {
             files.settings().unwrap().keep_both.then_some(())
         });

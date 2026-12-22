@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>WordTaxi shortcut mock-up</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{
+  --ink:var(--foreground,#1b1c1f);--soft:var(--muted-foreground,#5c5f66);--line:var(--border,#d8d9de);
+  --panel:var(--card,#fff);--fill:color-mix(in srgb,var(--ink) 9%,transparent);--r:var(--radius,10px);
+  --taxi:#ffc21a;--on-taxi:#1f1b12}
+body{margin:0;color:var(--ink);font:15px/1.45 var(--font-sans,system-ui,sans-serif)}
+button,textarea,select,input{font:inherit;color:inherit}
+button,select,label{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+kbd{display:inline-block;font:600 12px/1 var(--font-mono,ui-monospace,Consolas,monospace);padding:3px 6px;border-radius:4px;background:var(--fill);color:var(--ink);white-space:nowrap}
+
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:var(--r);background:var(--fill)}
+.tabs button{border:0;border-radius:calc(var(--r) - 3px);background:none;padding:7px 8px;min-height:44px;font-weight:600;line-height:1.2}
+.tabs small{display:block;font-weight:450;font-size:12.5px;color:var(--soft)}
+.tabs [aria-selected=true]{background:var(--taxi);color:var(--on-taxi)}
+.tabs [aria-selected=true] small{color:inherit}
+
+.steps{list-style:none;margin:14px 0 12px;padding:0;display:grid;gap:5px}
+.steps li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;color:var(--soft)}
+.steps i{width:18px;height:18px;margin-top:2px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font:700 11px/1 var(--font-sans,system-ui)}
+.steps .now{color:var(--ink)}
+.steps .done i{border-color:var(--taxi);background:var(--taxi);color:var(--on-taxi)}
+.steps .done i::after{content:"✓"}
+
+.app{position:relative;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.view{position:relative}
+.log{height:252px;overflow:auto;padding:12px 14px 6px}
+.m{display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 12px;padding:5px 8px;margin:0 -8px;border-radius:7px}
+.m.at{background:var(--fill)}
+.av{grid-row:span 2;width:32px;height:32px;margin-top:2px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:13px;color:#fff;background:var(--c)}
+.who{font-weight:600;font-size:14px}
+.tx{padding-right:34px;overflow-wrap:anywhere}
+.write{position:relative;padding:4px 14px 14px}
+textarea{display:block;width:100%;height:58px;resize:none;border:1px solid var(--line);border-radius:8px;background:var(--fill);padding:9px 11px;font-size:16px}
+
+/* What WordTaxi itself draws */
+.bub{position:absolute;z-index:3;left:58px;max-width:min(400px,calc(100% - 72px));padding:7px 12px 9px;border:2px solid var(--taxi);border-radius:10px;background:var(--panel);box-shadow:0 3px 9px #0004}
+.bub p{margin:2px 0 0;font-size:16px;overflow-wrap:anywhere}
+.cap{color:var(--soft);font-size:13px}
+#wb{left:14px;bottom:calc(100% - 10px);max-width:calc(100% - 76px)}
+#wb p{font-size:14px;color:var(--soft)}
+#mark{position:absolute;z-index:4;left:0;top:0;width:34px;height:34px;padding:4px;border:0;background:none;opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .12s}
+#mark.on{opacity:1;pointer-events:auto}
+#mark svg{display:block;width:26px;height:26px}
+#mark:hover svg{transform:scale(1.15)}
+
+.pad{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
+.keys{display:inline-flex;gap:4px;border:0;background:none;padding:0}
+.key{display:grid;place-items:center;min-width:52px;height:44px;padding:0 10px;border:1px solid var(--line);border-bottom-width:4px;border-radius:8px;background:var(--panel);font-weight:600}
+.key.hit,.keys:active .key{background:var(--taxi);border-color:var(--on-taxi);color:var(--on-taxi)}
+.pad span.note{color:var(--soft);font-size:14px;flex:1 1 220px}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.samples button{border:1px solid var(--line);border-radius:7px;background:none;padding:6px 11px;font-size:14px;min-height:36px}
+.samples button:hover{background:var(--fill)}
+
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:20px 0 0}
+.facts dt{font-weight:600}
+.facts dd{margin:0}
+
+.set{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.set h2{font-size:15px;margin:0 0 8px}
+.set label{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;padding:5px 0}
+.set input{width:17px;height:17px;margin:3px 0 0;accent-color:var(--taxi)}
+.set select{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 6px}
+.set option{color:#111;background:#fff}
+.set small{display:block;color:var(--soft);font-size:13px}
+@media(max-width:520px){.bub{left:14px;max-width:calc(100% - 28px)}.key{min-width:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tabs" role="tablist" aria-label="Ways to translate">
+  <button role="tab" data-mode="tap" aria-selected="true">Double-tap Ctrl<small>recommended</small></button>
+  <button role="tab" data-mode="hold" aria-selected="false">Tap or hold Ctrl<small>the reviewer’s idea</small></button>
+  <button role="tab" data-mode="today" aria-selected="false">Today<small>Alt W and Alt T</small></button>
+</div>
+
+<ol class="steps" id="steps"></ol>
+
+<div class="app" id="app">
+  <div class="view"><div class="log" id="log"></div><div class="bub" id="rb" role="status" hidden></div></div>
+  <div class="write"><div class="bub" id="wb" role="status" hidden></div><textarea id="box" aria-label="Message Mateo" placeholder="Message Mateo"></textarea></div>
+  <button id="mark" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#fff" stroke="#1f1b12" stroke-width="2" stroke-linejoin="round" d="M11 1H21A2 2 0 0 1 23 3V6A2 2 0 0 1 21 8H18.5L16 11L13.5 8H11A2 2 0 0 1 9 6V3A2 2 0 0 1 11 1Z"/><path fill="#1f1b12" d="M3 26H10V30A1 1 0 0 1 9 31H4A1 1 0 0 1 3 30ZM22 26H29V30A1 1 0 0 1 28 31H23A1 1 0 0 1 22 30Z"/><path fill="#ffc21a" stroke="#1f1b12" stroke-width="2" stroke-linejoin="round" d="M10 11H22A2.500 2.500 0 0 1 24.400 12.700L26.500 18A4 4 0 0 1 31 22V26A1.500 1.500 0 0 1 29.500 27.500H2.500A1.500 1.500 0 0 1 1 26V22A4 4 0 0 1 5.500 18L7.600 12.700A2.500 2.500 0 0 1 10 11Z"/><path fill="#1f1b12" d="M10.500 13H21.500L23.500 18H8.500Z"/><circle cx="8" cy="22.800" r="2.300" fill="#1f1b12"/><circle cx="24" cy="22.800" r="2.300" fill="#1f1b12"/></svg></button>
+</div>
+
+<div class="samples" id="samples"></div>
+<div class="pad"><span id="pad" style="display:inline-flex;gap:14px"></span><span class="note" id="note"></span></div>
+
+<dl class="facts" id="facts"></dl>
+
+<div class="set" id="set">
+  <h2>In settings</h2>
+  <label><input type="checkbox" id="taxi" checked><span>Show the taxi</span></label>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SAMPLES=[
+  ['yeah tomorrow works, same time?','sí, mañana puedo, ¿a la misma hora?'],
+  ['brb grabbing food','ahora vuelvo, voy por comida']];
+const msgs=[
+  {t:'jajaja no mames wey, esa pelea estuvo brutal',en:'lol no way dude, that fight was brutal'},
+  {me:true,t:'neta, casi la perdemos'},
+  {t:'¿la repetimos mañana? mi primo también quiere entrar',en:'run it back tomorrow? my cousin wants in too'},
+  {t:'ok nice'}];
+const NEXT=[['trae a tu amigo, nos falta uno','bring your friend, we need one more'],['voy tarde, denme 10 min','running late, give me 10 min'],['órale, ahí nos vemos','sweet, see you there']];
+const twice=()=>`double-tap <kbd>${key}</kbd>`;
+const MODES={
+  tap:{steps:()=>[`Point at a message and ${twice()} to read it`,`Type a reply and ${twice()} to translate it`,`${twice().replace('d','D')} again to get your own words back`],
+    note:()=>marks()?'Or click the taxi. It shows what the next double-tap will do.':'It reads if you last moved the mouse, and translates if you last typed.',
+    facts:[['Good','One thing to remember, one finger, no letters. Your other hand stays on the mouse.'],['Weak','WordTaxi must watch key presses while Discord is in front. Today it doesn’t.']]},
+  hold:{steps:()=>[`Point at a message and hold <kbd>${key}</kbd> for half a second to read it`,`Type a reply and ${twice()} to translate it`,`${twice().replace('d','D')} again to get your own words back`],
+    note:()=>'A double-tap is always your text. Holding is always their message.',
+    facts:[['Good','It never has to guess what you mean.'],['Weak','Two things to remember. Pausing on Ctrl before a shortcut can open a bubble.']]},
+  today:{steps:()=>['Point at a message and press <kbd>Alt W</kbd> to read it','Type a reply and press <kbd>Alt T</kbd> to translate it','Press <kbd>Alt T</kbd> again to get your own words back'],
+    note:()=>'What the app does now.',
+    facts:[['Good','Each key always does the same thing.'],['Weak','Two letters to remember, and one hand has to twist to press them.']]}};
+const NAMES={Ctrl:'Control',Shift:'Shift',Alt:'Alt'};
+let lastX=-99,lastY=-99,mode='tap',key='Ctrl',target=null,read=-1,undo=null,done=0,restAt=null,rest=0,extra=0,busy='',job=0;
+const box=$('box'),log=$('log'),rb=$('rb'),wb=$('wb'),mark=$('mark');
+const marks=()=>mode==='tap'&&$('taxi').checked;
+const draft=()=>box.value.trim()!=='';
+
+function step(n){if(n!==done)return;done++;steps()}
+function steps(){$('steps').innerHTML=MODES[mode].steps().map((s,i)=>`<li class="${i<done?'done':i===done?'now':''}"><i></i><span>${s}</span></li>`).join('')}
+function drawLog(){
+  log.innerHTML=msgs.map((m,i)=>`<div class="m" data-i="${i}"><span class="av" style="--c:${m.me?'#6b6f78':'#b84e33'}">${m.me?'Y':'M'}</span><span class="who">${m.me?'You':'Mateo'}</span><span class="tx">${esc(m.t)}<i class="end"></i></span></div>`).join('');
+  log.scrollTop=1e6;
+}
+function pad(){
+  const caps=(ks,act)=>`<button class="keys" data-act="${act}" aria-label="${ks.join(' ')}">${ks.map(k=>`<span class="key">${k}</span>`).join('')}</button>`;
+  $('pad').innerHTML=mode==='tap'?caps([key,key],'go'):mode==='hold'?caps([key,key],'write')+caps([`Hold ${key}`],'read'):caps(['Alt','W'],'read')+caps(['Alt','T'],'write');
+  note();
+}
+function note(){$('note').textContent=document.hasFocus()?MODES[mode].note():'Click in the chat first, so it gets your key presses.'}
+function facts(){$('facts').innerHTML=MODES[mode].facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
+
+/* The taxi sits on whatever you touched last: a message, or your own text. */
+function place(){
+  log.querySelectorAll('.at').forEach(e=>e.classList.remove('at'));
+  const el=target!==null&&target!=='box'?log.querySelector(`[data-i="${target}"]`):null;
+  if(el)el.classList.add('at');
+  const off=()=>mark.classList.remove('on');
+  if(!marks()||target===null)return off();
+  const a=$('app').getBoundingClientRect();let x,y;
+  if(target==='box'){
+    if(!draft())return off();
+    const b=box.getBoundingClientRect();x=b.right-46;y=b.top-19;
+  }else{
+    const e=el.querySelector('.end').getBoundingClientRect(),v=log.getBoundingClientRect();
+    x=Math.min(e.left+4,v.right-44);y=(e.top+e.bottom)/2-17;
+    if(y<v.top-6||y>v.bottom-24)return off();
+  }
+  const to=`translate(${Math.round(x-a.left-1)}px,${Math.round(y-a.top-1)}px)`;
+  if(!mark.classList.contains('on')){mark.style.transition='none';mark.style.transform=to;mark.offsetWidth;mark.style.transition=''}
+  mark.style.transform=to;mark.classList.add('on');
+  mark.title=target==='box'?(undo===null?'Translate my text':'Put my own words back'):'Read this message';
+}
+function aim(t,slow){
+  if(t===target)return;
+  target=t;clearTimeout(rest);
+  if(slow){mark.classList.remove('on');log.querySelectorAll('.at').forEach(e=>e.classList.remove('at'));log.querySelector(`[data-i="${t}"]`)?.classList.add('at');rest=setTimeout(place,300)}else place();
+}
+/* A translation takes a moment. Until it is there, another double-tap does nothing. */
+const start=(what,then)=>{busy=what;job=setTimeout(()=>{busy='';then()},900)};
+const stop=what=>{if(busy===what){clearTimeout(job);busy=''}};
+const closeRead=()=>{stop('read');rb.hidden=true;read=-1};
+const toDraft=()=>{if(draft()){target='box';place()}};
+const say=h=>{wb.hidden=!h;wb.innerHTML=h||''};
+const hint=t=>{closeRead();say(`<div class="cap">${t}</div>`)};
+
+function bubble(i,html){
+  rb.innerHTML=html;
+  const el=log.querySelector(`[data-i="${i}"]`);
+  let y=el.offsetTop-log.scrollTop+el.offsetHeight-2;
+  if(y+rb.offsetHeight>log.clientHeight+24)y=el.offsetTop-log.scrollTop-rb.offsetHeight+2;
+  rb.style.top=y+'px';
+}
+function doRead(i){
+  const m=msgs[i];if(!m||busy==='write'||busy==='read'&&read===i)return;
+  if(read===i){closeRead();toDraft();return} // only closes it: the draft is for the next double-tap
+  closeRead();say('');read=i;rb.hidden=false;
+  bubble(i,'<div class="cap">Translating…</div>');
+  start('read',()=>{
+    bubble(i,m.en?`<div class="cap">Spanish to English</div><p>${esc(m.en)}</p>`:m.me?'<div class="cap">Spanish to English</div><p>for real, we almost lost it</p>':'<div class="cap">Already in English</div>');
+    if(m.en)step(0);
+  });
+}
+function doWrite(){
+  if(busy==='write')return;
+  closeRead();
+  if(!draft()){hint('Type a message first, or pick one below.');return}
+  if(undo!==null){box.value=undo;undo=null;say('');step(2);place();return}
+  const mine=box.value.trim(),known=SAMPLES.find(s=>s[0]===mine.toLowerCase());
+  say('<div class="cap">Translating…</div>');
+  start('write',()=>{
+    undo=mine;box.value=known?known[1]:`[${mine}, in Spanish]`;
+    say(`<div class="cap">English to <b style="color:var(--ink)">Spanish</b> · ${mode==='today'?'<kbd>Alt T</kbd>':twice()} for your own words</div><p>${esc(mine)}</p>`);
+    step(1);place();
+  });
+}
+/* One key: read what you point at, or translate what you typed. */
+function go(){
+  if(busy)return;
+  if(typeof target==='number')doRead(target);
+  else if(draft())doWrite();
+  else hint('Point at a message, or type one.');
+}
+function send(){
+  if(!draft())return;
+  stop('write');
+  msgs.push({me:true,t:box.value.trim()});box.value='';undo=null;target=null;say('');closeRead();drawLog();place();
+}
+
+addEventListener('pointerleave',()=>{lastX=lastY=-99});
+log.addEventListener('pointermove',e=>{
+  if(Math.abs(e.clientX-lastX)+Math.abs(e.clientY-lastY)<6)return; // a nudge is not pointing
+  lastX=e.clientX;lastY=e.clientY;
+  const i=e.target.closest('.m')?.dataset.i;
+  if(i===undefined){if(read>=0){closeRead();toDraft()}return}
+  if(read>=0&&+i!==read)closeRead();
+  if(+i!==restAt){restAt=+i;aim(+i,true)}
+});
+log.addEventListener('click',e=>{const i=e.target.closest('.m')?.dataset.i;if(i===undefined)return;restAt=+i;aim(+i)});
+$('app').addEventListener('pointerleave',()=>{
+  // The on-screen keys sit below the chat, so a message you haven't read stays picked for them.
+  restAt=null;clearTimeout(rest);if(read>=0&&!busy){closeRead();toDraft()}
+});
+log.addEventListener('scroll',()=>{closeRead();if(typeof target==='number')mark.classList.remove('on')},{passive:true});
+box.addEventListener('pointerdown',()=>{if(draft()){restAt=null;aim('box')}});
+box.addEventListener('input',()=>{
+  stop('write');undo=null;say('');
+  restAt=null;closeRead();target='box';place();
+});
+box.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+mark.addEventListener('pointerdown',e=>e.preventDefault());
+mark.addEventListener('click',go);
+
+/* Only two short, clean taps count. Ctrl+C then Ctrl+V doesn't, and neither does zooming with the wheel. */
+let downAt=0,held=0,tapAt=0,clean=false;
+const light=n=>document.querySelectorAll('#pad .key').forEach((k,i)=>k.classList.toggle('hit',i<n));
+function spoil(){clean=false;tapAt=0;clearTimeout(held);light(0)}
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeRead();say('')}
+  if(mode==='today'){
+    if(!e.altKey||e.ctrlKey)return;
+    if(e.code==='KeyW'){e.preventDefault();typeof target==='number'?doRead(target):hint('Point at a message first.')}
+    if(e.code==='KeyT'){e.preventDefault();doWrite()}
+    return;
+  }
+  if(e.key!==NAMES[key])return spoil();
+  if(key==='Alt')e.preventDefault();
+  if(e.repeat)return;
+  downAt=performance.now();clean=true;
+  if(mode==='hold'&&typeof target==='number')held=setTimeout(()=>{spoil();doRead(target)},500);
+});
+addEventListener('keyup',e=>{
+  clearTimeout(held);
+  if(mode==='today'||e.key!==NAMES[key])return;
+  const now=performance.now();
+  if(!clean||now-downAt>300){tapAt=0;light(0);return}
+  if(tapAt&&now-tapAt<500){tapAt=0;light(2);setTimeout(light,220,0);mode==='tap'?go():doWrite();return}
+  tapAt=now;light(1);setTimeout(()=>{if(tapAt===now){tapAt=0;light(0)}},500);
+});
+for(const t of ['pointerdown','wheel'])addEventListener(t,spoil,{passive:true});
+addEventListener('focus',note);addEventListener('blur',note);
+
+$('pad').addEventListener('pointerdown',e=>e.preventDefault());
+$('pad').onclick=e=>{const a=e.target.closest('[data-act]')?.dataset.act;
+  if(a==='go')go();if(a==='write')doWrite();if(a==='read')typeof target==='number'?doRead(target):hint('Point at a message first.')};
+$('samples').innerHTML=SAMPLES.map((s,i)=>`<button data-s="${i}">${s[0]}</button>`).join('')+'<button data-new>New message from Mateo</button>';
+$('samples').onclick=e=>{
+  if(e.target.dataset.s){stop('write');box.value=SAMPLES[e.target.dataset.s][0];undo=null;say('');closeRead();restAt=null;box.focus({preventScroll:true});target='box';place()}
+  if('new' in e.target.dataset){const n=NEXT[extra++%NEXT.length];msgs.push({t:n[0],en:n[1]});closeRead();drawLog();place()}
+};
+function pick(m){
+  mode=m;done=0;target=null;lastX=lastY=-99;restAt=null;undo=null;box.value='';clearTimeout(rest);stop('write');closeRead();say('');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===m));
+  $('set').hidden=m!=='tap';steps();pad();facts();place();
+}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-mode]');if(b)pick(b.dataset.mode)};
+$('taxi').onchange=()=>{place();note()};
+let wide=innerWidth;
+addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;closeRead();place()}});
+drawLog();pick('tap');
+}
+</script>
+</body>
+</html>

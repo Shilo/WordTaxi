@@ -135,4 +135,4 @@ Two points stay as they are, and Astra agreed: any multi-line box in Discord cou
 
 ## Files
 
-[mockup.html](mockup.html) final mock-up · [astra-mockup.html](astra-mockup.html) Astra's first mock-up · [astra-proposal.md](astra-proposal.md) · [claude-proposal.md](claude-proposal.md) · [astra-challenge.md](astra-challenge.md)
+[shortcuts.md](shortcuts.md) later proposal for one shortcut, with mock-ups of [the shortcut](shortcuts-mockup.html) and [its settings](shortcut-settings-mockup.html) · [mockup.html](mockup.html) final mock-up · [astra-mockup.html](astra-mockup.html) Astra's first mock-up · [astra-proposal.md](astra-proposal.md) · [claude-proposal.md](claude-proposal.md) · [astra-challenge.md](astra-challenge.md)

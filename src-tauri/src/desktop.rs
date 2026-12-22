@@ -5,11 +5,15 @@ use crate::{
     App,
     clipboard::Borrowed,
     draft,
+    hands::Hands,
     keys::{self, Press, Shortcut},
-    languages, screen,
+    languages,
+    presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
+    screen,
     store::chat_key,
+    taxi::{self, Taxi},
     translate::{self, Direction, Failure, Translation},
-    uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, same_rect},
+    uia::{Blocked, Draft, DraftError, Found, ReadError, Uia, Words, is_over, same_rect},
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use serde::Serialize;
@@ -22,7 +26,10 @@ use tauri::{AppHandle, Emitter};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect},
-    System::Threading::GetCurrentThreadId,
+    System::{
+        SystemInformation::GetTickCount,
+        Threading::{GetCurrentThreadId, INFINITE},
+    },
     UI::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook},
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
@@ -51,6 +58,8 @@ pub enum Event {
         height: f64,
     },
     SettingsChanged,
+    /// Whether the settings window wants to know when the user does a shortcut in it.
+    Try(bool),
 }
 
 /// What the bubble shows.
@@ -83,7 +92,8 @@ enum Bubble {
         from: String,
         to: String,
         original: String,
-        shortcut: String,
+        /// What to do to undo it.
+        undo: Gesture,
     },
     /// The translation (or the user's own text) with a Copy button, when typing it wasn't safe.
     Offer {
@@ -148,8 +158,11 @@ fn held() -> MutexGuard<'static, Vec<Shortcut>> {
     HELD.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Whether another program has this shortcut.
-pub fn is_taken(shortcut: Shortcut) -> bool {
+/// Whether another program has this shortcut. Windows only knows it of keys pressed together.
+pub fn is_taken(keys: Keys) -> bool {
+    let Keys::Together(shortcut) = keys else {
+        return false;
+    };
     let held = held();
     if held.contains(&shortcut) {
         return false;
@@ -203,6 +216,34 @@ enum Shown {
     Note(Option<Instant>),
 }
 
+/// What the user asked for, waiting until they let go of the keys: before that, anything typed or
+/// copied would press another shortcut.
+struct Later {
+    since: Instant,
+    what: What,
+}
+
+enum What {
+    Start(Asked),
+    Put(Write, String),
+}
+
+/// What the taxi is beside.
+enum Target {
+    /// The message at this spot.
+    Message(Words, POINT),
+    Draft(Draft),
+}
+
+/// How the user did a shortcut in the settings window.
+#[derive(Clone, Copy, Serialize)]
+struct Tried {
+    read: bool,
+    write: bool,
+    /// They typed last, so a shortcut for both would translate their own text.
+    typed: bool,
+}
+
 struct Worker {
     app: Arc<App>,
     handle: AppHandle,
@@ -210,7 +251,18 @@ struct Worker {
     uia: Uia,
     window: HWND,
     front: Option<Front>,
-    shortcuts: Option<(Shortcut, Shortcut)>,
+    /// While an app in which the shortcuts work is in front.
+    presses: Option<Presses>,
+    watcher: Watcher,
+    hands: Hands,
+    /// Input until this time was the user doing a shortcut.
+    own: u32,
+    trying: bool,
+    later: Option<Later>,
+    taxi: Taxi,
+    target: Option<Target>,
+    /// The last input, when that was noticed, and whether the taxi has gone to its place since.
+    rest: (u32, Instant, bool),
     /// Counts translations, so that a late answer to an old question is ignored.
     job: u64,
     waiting: Option<Waiting>,
@@ -256,7 +308,15 @@ impl Worker {
             desktop,
             window,
             front: None,
-            shortcuts: None,
+            presses: None,
+            watcher: Watcher::new().map_err(|e| e.to_string())?,
+            hands: Hands::default(),
+            own: 0,
+            trying: false,
+            later: None,
+            taxi: Taxi::new().map_err(|e| e.to_string())?,
+            target: None,
+            rest: (0, Instant::now(), false),
             job: 0,
             waiting: None,
             shown: None,
@@ -274,42 +334,201 @@ impl Worker {
     fn run(&mut self, inbox: &mpsc::Receiver<Event>) {
         self.look_at_front();
         loop {
-            let busy = self.waiting.is_some() || self.shown.is_some();
-            // While the shortcuts are taken, look now and then whether they still should be.
-            let limit = match (busy, self.shortcuts) {
-                (true, _) => 100,
-                (false, Some(_)) => 1000,
-                (false, None) => u32::MAX,
-            };
-            unsafe { MsgWaitForMultipleObjects(None, false, limit, QS_ALLINPUT) };
+            unsafe { MsgWaitForMultipleObjects(None, false, self.patience(), QS_ALLINPUT) };
             let mut message = MSG::default();
             while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
                 match message.message {
                     WM_QUIT => return,
-                    WM_HOTKEY => {
-                        self.look_at_front();
-                        if self.front.is_some() {
-                            keys::keep_menu_closed();
-                            let reads = message.wParam.0 as i32 == READ;
-                            if reads {
-                                self.press_read()
-                            } else {
-                                self.press_write()
-                            }
+                    WM_HOTKEY => self.pressed(message.wParam.0 as i32 == READ, message.time),
+                    WM_INPUT => {
+                        let input = presses::input(message.lParam);
+                        unsafe { DispatchMessageW(&message) }; // Windows frees it there
+                        if let Some(input) = input {
+                            self.heard(input, message.time);
                         }
                     }
                     FRONT => self.look_at_front(),
+                    taxi::CLICKED => self.taxi_clicked(),
                     _ => drop(unsafe { DispatchMessageW(&message) }),
                 }
             }
             while let Ok(event) = inbox.try_recv() {
                 self.handle(event);
             }
-            if self.shortcuts.is_some() {
-                self.look_at_front();
+            if let Some(presses) = &mut self.presses {
+                let asked = presses.look(now(), keys::is_down);
+                self.watcher.mouse(presses.in_progress(now()));
+                if let Some(asked) = asked {
+                    self.start(asked);
+                }
             }
+            if self.presses.is_some() {
+                self.look_at_front(); // now and then, in case Windows didn't tell
+                self.look_at_hands();
+            }
+            self.go_on();
             self.watch();
+            self.guide();
         }
+    }
+
+    /// How long to wait for something to happen, in milliseconds.
+    fn patience(&self) -> u32 {
+        if self.later.is_some() {
+            return 15;
+        }
+        let busy = self.waiting.is_some() || self.shown.is_some() || self.presses.is_some();
+        let held = self.presses.as_ref().and_then(|p| p.wait(now()));
+        let usual = if busy { 100 } else { INFINITE };
+        held.map_or(usual, |wait| wait.min(usual))
+    }
+
+    // ---- The shortcuts ----
+
+    /// Windows says that a shortcut was pressed.
+    fn pressed(&mut self, reads: bool, time: u32) {
+        let Some(presses) = &mut self.presses else {
+            return;
+        };
+        keys::keep_menu_closed();
+        self.own = time.wrapping_add(400); // until the keys are let go
+        if let Some(asked) = presses.shortcut(reads, time) {
+            self.start(asked);
+        }
+    }
+
+    /// A key or a click, while they are watched.
+    fn heard(&mut self, input: Input, time: u32) {
+        let Some(presses) = &mut self.presses else {
+            return;
+        };
+        let asked = match input {
+            Input::Clicked => {
+                presses.clicked();
+                None
+            }
+            Input::Key { key, down } => {
+                let asked = presses.key(key, down, time);
+                self.hands.settle(keys::last_input(), pointer());
+                if presses.is_mine(key) {
+                    self.own = time.wrapping_add(30); // Windows notes the same key a little later
+                } else if down && presses.writes(key) {
+                    self.hands.write(pointer());
+                }
+                asked
+            }
+        };
+        self.watcher.mouse(presses.in_progress(now()));
+        if let Some(asked) = asked {
+            self.start(asked);
+        }
+    }
+
+    /// Whether the input at this time was one of the shortcuts.
+    fn is_own(&self, input: u32) -> bool {
+        self.own.wrapping_sub(input) <= 1000
+    }
+
+    fn look_at_hands(&mut self) {
+        let (input, pointer) = (keys::last_input(), pointer());
+        let holds = |p: &Presses| p.wait(now()).is_some();
+        if self.is_own(input) || self.presses.as_ref().is_some_and(holds) || keys::is_holding() {
+            self.hands.settle(input, pointer);
+        } else {
+            let all_keys = self.watcher.has_keyboard();
+            self.hands.look(input, pointer, all_keys);
+        }
+    }
+
+    /// The user did a shortcut, or both if they are the same.
+    fn start(&mut self, asked: Asked) {
+        self.look_at_front();
+        if self.front.is_none() {
+            if self.trying && self.presses.is_some() {
+                let tried = Tried {
+                    read: asked.read,
+                    write: asked.write,
+                    typed: self.hands.typed(),
+                };
+                let _ = self.handle.emit_to("settings", "tried", tried);
+            }
+            return;
+        }
+        if asked.read && asked.write {
+            // They have typed since they asked about a message, so now it is about that.
+            let typed = self.hands.typed();
+            let over = |w: &Waiting| typed && matches!(w.task, Task::Read { .. });
+            if self.later.is_some() || self.waiting.as_ref().is_some_and(|w| !over(w)) {
+                return; // tapped again because it takes a while
+            }
+            if !typed && matches!(self.shown, Some(Shown::Read(_))) {
+                self.hide();
+                self.hands.write(pointer()); // from here on it is about their own text again
+                return;
+            }
+        }
+        self.later = Some(Later {
+            since: Instant::now(),
+            what: What::Start(asked),
+        });
+        self.go_on();
+    }
+
+    /// Does what was asked for, as soon as it can.
+    fn go_on(&mut self) {
+        let Some(later) = &self.later else {
+            return;
+        };
+        let needs_keys = || match &later.what {
+            // Reading what Windows shows needs no keys. Copying it does.
+            What::Start(_) => self
+                .front
+                .as_ref()
+                .is_some_and(|f| !is_discord(&f.exe) && self.uia.shows_nothing(f.window)),
+            What::Put(write, _) => self.is_front(write.draft.window),
+        };
+        if self.keys_are_down() && needs_keys() {
+            return;
+        }
+        match self.later.take().map(|l| l.what) {
+            Some(What::Start(asked)) => self.act(asked),
+            Some(What::Put(write, translation)) => self.write(write, &translation),
+            None => {}
+        }
+    }
+
+    fn act(&mut self, asked: Asked) {
+        let nothing = |_| "nothing";
+        let result = match asked {
+            Asked {
+                read: true,
+                write: true,
+            } => {
+                if self.hands.typed() {
+                    let done = self.press_write();
+                    done.or_else(|_| self.press_read()).map_err(nothing)
+                } else {
+                    let done = self.press_read();
+                    done.or_else(|_| self.press_write()).map_err(nothing)
+                }
+            }
+            Asked { read: true, .. } => self.press_read(),
+            _ => self.press_write(),
+        };
+        if let Err(code) = result {
+            self.note(code, String::new());
+        }
+    }
+
+    fn keys_are_down(&self) -> bool {
+        let other = |p: &Presses| p.others().into_iter().any(keys::is_down);
+        keys::is_holding() || self.presses.as_ref().is_some_and(other)
+    }
+
+    /// Right before typing, because the user may have pressed something since.
+    fn wait_released(&self) -> bool {
+        let others = self.presses.as_ref().map(Presses::others);
+        keys::wait_released(&others.unwrap_or_default(), Duration::from_secs(2))
     }
 
     fn handle(&mut self, event: Event) {
@@ -322,7 +541,13 @@ impl Worker {
                 let _ = self.handle.emit_to("settings", "changed", ());
                 match (waiting.task, result) {
                     (Task::Read { found, chat }, Ok(t)) => self.show_reading(found, &chat, t),
-                    (Task::Write(write), Ok(t)) => self.write(write, &t.text),
+                    (Task::Write(write), Ok(t)) => {
+                        self.later = Some(Later {
+                            since: waiting.since,
+                            what: What::Put(write, t.text),
+                        });
+                        self.go_on();
+                    }
                     // They left, and find their draft as it was.
                     (Task::Write(w), Err(_)) if !self.is_front(w.draft.window) => {}
                     (_, Err(failure)) => self.note(failure.code, failure.detail),
@@ -341,6 +566,7 @@ impl Worker {
             }
             Event::Close => {
                 self.waiting = None;
+                self.later = None;
                 self.hide();
             }
             Event::Fit {
@@ -354,6 +580,11 @@ impl Worker {
                 }
             }
             Event::SettingsChanged => {
+                self.release();
+                self.look_at_front();
+            }
+            Event::Try(on) => {
+                self.trying = on;
                 self.release();
                 self.look_at_front();
             }
@@ -371,7 +602,13 @@ impl Worker {
         if new {
             self.leave();
         }
-        let exe = exe_of(process_of(window));
+        let process = process_of(window);
+        if self.trying && process == std::process::id() {
+            self.take_shortcuts();
+            self.front = None;
+            return;
+        }
+        let exe = exe_of(process);
         if !self.app.settings().covers(&exe) {
             self.release();
             self.front = None;
@@ -380,6 +617,9 @@ impl Worker {
         self.take_shortcuts();
         self.front = Some(Front { window, exe });
         if new {
+            self.park();
+            self.hands = Hands::default();
+            self.hands.settle(keys::last_input(), pointer());
             self.uia.wake(window);
             if let Some(Shown::Offer { draft, .. }) = &self.shown
                 && draft.window == window
@@ -400,6 +640,7 @@ impl Worker {
         if self.waiting.as_ref().is_some_and(reading) {
             self.waiting = None;
         }
+        self.later.take_if(|l| matches!(l.what, What::Start(_)));
         if matches!(self.shown, Some(Shown::Offer { .. })) {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         } else {
@@ -408,26 +649,32 @@ impl Worker {
     }
 
     fn take_shortcuts(&mut self) {
-        if self.shortcuts.is_some() {
+        if self.presses.is_some() {
             return;
         }
         let settings = self.app.settings();
-        let parsed =
-            Shortcut::parse(&settings.read_shortcut).zip(Shortcut::parse(&settings.write_shortcut));
-        if let Some((read, write)) = parsed {
+        let (Ok(read), Ok(write)) = (settings.read.trigger(), settings.write.trigger()) else {
+            return; // the settings window says so
+        };
+        let mut held = held();
+        for (id, trigger) in [(READ, read), (WRITE, write)] {
             // The settings window tells the user when another program already has one of them.
-            let mut held = held();
-            for (id, s) in [(READ, read), (WRITE, write)] {
-                if unsafe { RegisterHotKey(None, id, s.modifiers, s.key) }.is_ok() {
-                    held.push(s);
-                }
+            if let Keys::Together(s) = trigger.keys
+                && !held.contains(&s)
+                && unsafe { RegisterHotKey(None, id, s.modifiers, s.key) }.is_ok()
+            {
+                held.push(s);
             }
-            self.shortcuts = Some((read, write));
         }
+        let presses = Presses::new(read, write, keys::holding(), now());
+        self.watcher.keyboard(presses.must_watch());
+        self.presses = Some(presses);
     }
 
     fn release(&mut self) {
-        if self.shortcuts.take().is_some() {
+        if self.presses.take().is_some() {
+            self.watcher.keyboard(false);
+            self.watcher.mouse(false);
             let mut held = held();
             held.clear();
             unsafe {
@@ -443,14 +690,22 @@ impl Worker {
 
     // ---- Reading ----
 
-    fn press_read(&mut self) {
-        let mut pointer = POINT::default();
-        let _ = unsafe { GetCursorPos(&mut pointer) };
+    /// The error is a code for when there is nothing to read.
+    fn press_read(&mut self) -> Result<(), &'static str> {
+        let pointer = pointer();
+        let on_taxi = self.taxi.place().is_some_and(|t| inside(t, pointer, 0));
+        match self.target {
+            Some(Target::Message(_, spot)) if on_taxi => self.read_at(spot),
+            _ => self.read_at(pointer),
+        }
+    }
+
+    fn read_at(&mut self, pointer: POINT) -> Result<(), &'static str> {
         if let Some(Shown::Read(found)) = &self.shown
             && inside(found.rect, pointer, 0)
         {
             self.hide();
-            return;
+            return Ok(());
         }
         self.hide();
         self.waiting = None;
@@ -464,7 +719,7 @@ impl Worker {
             false,
         );
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
-            return;
+            return Ok(());
         };
         let mut found = self.uia.message_in(window, pointer);
         if matches!(found, Err(ReadError::NoMessage)) {
@@ -472,17 +727,23 @@ impl Worker {
         }
         let found = match found {
             Ok(found) => found,
-            Err(ReadError::NoMessage) => return self.note("nomessage", String::new()),
-            Err(ReadError::NoText) => return self.note("notext", String::new()),
+            Err(ReadError::NoMessage) => return Err("nomessage"),
+            Err(ReadError::NoText) => {
+                self.note("notext", String::new());
+                return Ok(());
+            }
         };
         if found.text.chars().count() > LONGEST {
-            return self.note("long", String::new());
+            self.note("long", String::new());
+            return Ok(());
         }
+        self.hands.read();
         self.aim(found.rect, false);
         let chat = self.chat_key(&draft::chat_name(&crate::uia::title(window)));
         let text = found.text.clone();
         let to = self.app.settings().my_language.clone();
         self.ask(Task::Read { found, chat }, text, to, Direction::Theirs);
+        Ok(())
     }
 
     /// For apps that don't show Windows their text: what the user has selected, or else the message
@@ -496,8 +757,7 @@ impl Worker {
         let mut selected = None;
         if !is_terminal(exe)
             && self.uia.shows_nothing(window)
-            && let Some((shortcut, _)) = self.shortcuts
-            && keys::wait_released(shortcut, Duration::from_secs(2))
+            && self.wait_released()
             && unsafe { GetForegroundWindow() } == window
             && let Some(mut clipboard) = Borrowed::new()
         {
@@ -549,11 +809,11 @@ impl Worker {
 
     // ---- Writing ----
 
-    fn press_write(&mut self) {
+    /// The error is a code for when there is nothing to translate.
+    fn press_write(&mut self) -> Result<(), &'static str> {
         self.waiting = None;
         self.hide();
-        let mut pointer = POINT::default();
-        let _ = unsafe { GetCursorPos(&mut pointer) };
+        let pointer = pointer();
         self.aim(
             RECT {
                 left: pointer.x,
@@ -564,24 +824,24 @@ impl Worker {
             true,
         );
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
-            return;
+            return Ok(());
         };
         let mut now = self.uia.draft(window);
-        if matches!(now, Err(DraftError::Hidden))
-            && let Some((_, shortcut)) = self.shortcuts
-            && keys::wait_released(shortcut, Duration::from_secs(2))
-        {
+        if matches!(now, Err(DraftError::Hidden)) && self.wait_released() {
             now = self.uia.hidden_draft(window, keys::press_keys);
+            self.settle();
         }
         let now = match now {
             Ok(draft) => draft,
-            Err(DraftError::NoTextBox | DraftError::Hidden) => {
-                return self.note("notextbox", String::new());
+            Err(DraftError::NoTextBox | DraftError::Hidden) => return Err("notextbox"),
+            Err(DraftError::NothingCopied) => return Err("nothingcopied"),
+            Err(DraftError::Empty) => return Err("nodraft"),
+            Err(why) => {
+                let clipboard = why == DraftError::Clipboard;
+                let code = if clipboard { "clipboard" } else { "composing" };
+                self.note(code, String::new());
+                return Ok(());
             }
-            Err(DraftError::NothingCopied) => return self.note("nothingcopied", String::new()),
-            Err(DraftError::Clipboard) => return self.note("clipboard", String::new()),
-            Err(DraftError::Empty) => return self.note("nodraft", String::new()),
-            Err(DraftError::Composing) => return self.note("composing", String::new()),
         };
         self.aim(now.rect, true);
         if let Some(undo) = self.undo.clone()
@@ -593,10 +853,11 @@ impl Worker {
                 // Still there for another try, as long as the text in the box stays the same.
                 Err(why) => self.offer(why, now, true, undo.original),
             }
-            return;
+            return Ok(());
         }
         if now.text.chars().count() > LONGEST {
-            return self.note("long", String::new());
+            self.note("long", String::new());
+            return Ok(());
         }
         let known = self
             .app
@@ -613,6 +874,7 @@ impl Worker {
             Some(_) => self.translate(write),
             None => self.ask_language(write),
         }
+        Ok(())
     }
 
     fn ask_language(&mut self, write: Write) {
@@ -697,7 +959,7 @@ impl Worker {
             } else {
                 write.original.clone()
             },
-            shortcut: settings.write_shortcut.clone(),
+            undo: settings.write.clone(),
         };
         let written = Write {
             draft: write.draft.with_text(draft::visible(&new)),
@@ -710,15 +972,27 @@ impl Worker {
 
     /// Types over the draft, if the user is still exactly where they were.
     fn put(&mut self, draft: &Draft, new: &str) -> Result<(), Blocked> {
+        let result = self.put_now(draft, new);
+        self.settle();
+        self.hands.write(pointer());
+        // Taps from while it was typing were impatience, and must not undo it.
+        self.forget_taps();
+        result
+    }
+
+    fn forget_taps(&mut self) {
+        if let Some(presses) = &mut self.presses {
+            presses.forget(now());
+        }
+    }
+
+    fn put_now(&mut self, draft: &Draft, new: &str) -> Result<(), Blocked> {
         if unsafe { GetForegroundWindow() } == self.window {
             // They clicked in the bubble, which can take the focus. Give it back.
             let _ = unsafe { SetForegroundWindow(draft.window) };
             std::thread::sleep(Duration::from_millis(60));
         }
-        let Some((_, shortcut)) = self.shortcuts else {
-            return Err(Blocked::Changed);
-        };
-        if !keys::wait_released(shortcut, Duration::from_secs(2)) {
+        if self.presses.is_none() || !self.wait_released() {
             return Err(Blocked::Changed);
         }
         let in_place = || self.uia.has_focus(draft);
@@ -823,14 +1097,12 @@ impl Worker {
         }
         unsafe {
             let monitor = MonitorFromRect(&self.anchor, MONITOR_DEFAULTTONEAREST);
-            let (mut dpi, mut _y) = (96, 96);
-            let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _y);
             let mut info = MONITORINFO {
                 cbSize: size_of::<MONITORINFO>() as u32,
                 ..Default::default()
             };
             let _ = GetMonitorInfoW(monitor, &mut info);
-            let scale = f64::from(dpi) / 96.0;
+            let scale = scale_of(self.anchor);
             let size = (
                 (self.size.0 * scale).ceil() as i32,
                 (self.size.1 * scale).ceil() as i32,
@@ -839,6 +1111,9 @@ impl Worker {
             // First onto that screen, because Windows resizes a window that changes scale.
             let quiet = SWP_NOACTIVATE | SWP_NOSIZE;
             let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, quiet);
+            if !IsWindowVisible(self.window).as_bool() {
+                self.forget_taps(); // a tap from before it was there isn't about it
+            }
             let away = matches!(&self.shown, Some(Shown::Offer { draft, .. }) if !self.is_front(draft.window));
             let show = SWP_NOACTIVATE | if away { SWP_NOZORDER } else { SWP_SHOWWINDOW };
             let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, size.0, size.1, show);
@@ -851,7 +1126,9 @@ impl Worker {
             w.since.elapsed() > Duration::from_millis(300)
                 && !matches!(&w.task, Task::Write(w) if !self.is_front(w.draft.window))
         };
-        if self.shown.is_none() && self.waiting.as_ref().is_some_and(slow) {
+        let held = |l: &Later| l.since.elapsed() > Duration::from_millis(300);
+        let slow = self.waiting.as_ref().is_some_and(slow) || self.later.as_ref().is_some_and(held);
+        if self.shown.is_none() && slow {
             self.show(Shown::Working, Bubble::Working);
         }
         if self.checked.elapsed() < Duration::from_millis(100) {
@@ -892,9 +1169,8 @@ impl Worker {
 
     /// Forgets what the user did until now.
     fn settle(&mut self) {
-        let mut pointer = POINT::default();
-        let _ = unsafe { GetCursorPos(&mut pointer) };
-        self.input = (keys::last_input(), pointer);
+        self.input = (keys::last_input(), pointer());
+        self.hands.settle(self.input.0, self.input.1);
     }
 
     /// Whether the user pressed a key, clicked or scrolled outside the bubble since the last look.
@@ -902,22 +1178,128 @@ impl Worker {
     /// that there was input, not which.
     fn touched(&mut self) -> bool {
         let (before, was) = self.input;
-        self.settle();
+        self.input = (keys::last_input(), pointer());
         let (now, pointer) = self.input;
         let mut bubble = RECT::default();
         let _ = unsafe { GetWindowRect(self.window, &mut bubble) };
-        let moved = (was.x, was.y) != (pointer.x, pointer.y);
+        let still = was == pointer;
         // Alt or Ctrl alone may be the start of our own shortcut.
-        now != before && !moved && !inside(bubble, pointer, 0) && !keys::holding()
+        let own = self.is_own(now) || keys::is_holding();
+        now != before && still && !inside(bubble, pointer, 0) && !own
     }
 
     fn pointer_left(&self, message: RECT) -> bool {
-        let (mut pointer, mut bubble) = (POINT::default(), RECT::default());
-        unsafe {
-            let known = GetCursorPos(&mut pointer).and(GetWindowRect(self.window, &mut bubble));
-            known.is_ok() && !inside(message, pointer, 16) && !inside(bubble, pointer, 16)
+        let (pointer, mut bubble) = (pointer(), RECT::default());
+        let known = unsafe { GetWindowRect(self.window, &mut bubble) };
+        known.is_ok() && !inside(message, pointer, 16) && !inside(bubble, pointer, 16)
+    }
+
+    // ---- The taxi ----
+
+    /// Puts the taxi beside what the next shortcut would translate, or takes it away.
+    fn guide(&mut self) {
+        let busy = self.shown.is_some() || self.waiting.is_some() || self.later.is_some();
+        let front = self.front.as_ref().filter(|_| !busy).map(|f| f.window);
+        let Some(window) = front.filter(|_| self.app.settings().taxi) else {
+            return self.park();
+        };
+        let pointer = pointer();
+        if let Some(place) = self.taxi.place()
+            && inside(place, pointer, 2)
+        {
+            return; // they are about to click it
+        }
+        let left = match &self.target {
+            Some(Target::Message(words, _)) => {
+                self.hands.typed() || !inside(words.rect, pointer, 0) || self.uia.words_moved(words)
+            }
+            Some(Target::Draft(draft)) => !same_rect(self.uia.place_of(draft), draft.rect),
+            None => false,
+        };
+        let input = keys::last_input();
+        if left {
+            self.park();
+        }
+        if left || self.rest.0 != input {
+            self.rest = (input, Instant::now(), false);
+        }
+        let (_, since, there) = self.rest;
+        if there || since.elapsed() < Duration::from_millis(300) {
+            return;
+        }
+        self.rest.2 = true;
+        self.target = self.next_target(window, pointer);
+        let mut place = RECT::default();
+        let _ = unsafe { GetWindowRect(window, &mut place) };
+        let shown = match &self.target {
+            Some(Target::Message(words, _)) => words.words.map(|w| {
+                let scale = scale_of(w);
+                let at = |size| taxi::beside_words(w, place, size);
+                self.taxi.show(scale, at)
+            }),
+            Some(Target::Draft(draft)) => {
+                let at = |size| taxi::on_box(draft.rect, size);
+                Some(self.taxi.show(scale_of(draft.rect), at))
+            }
+            None => None,
+        };
+        if !matches!(shown, Some(Ok(()))) {
+            self.park();
         }
     }
+
+    fn park(&mut self) {
+        self.taxi.hide();
+        self.target = None;
+    }
+
+    /// The same choice as in `act`, without reading what a message says.
+    fn next_target(&self, window: HWND, pointer: POINT) -> Option<Target> {
+        let draft = || self.uia.draft(window).ok().map(Target::Draft);
+        let message = || {
+            let words = is_over(window, pointer).then(|| self.uia.words_at(pointer))?;
+            Some(Target::Message(words?, pointer))
+        };
+        if self.hands.typed() {
+            draft().or_else(message)
+        } else {
+            message().or_else(draft)
+        }
+    }
+
+    fn taxi_clicked(&mut self) {
+        let target = self.target.take();
+        self.park();
+        let result = match target {
+            Some(Target::Message(_, point)) => self.read_at(point),
+            Some(Target::Draft(_)) => self.press_write(),
+            None => Ok(()),
+        };
+        if let Err(code) = result {
+            self.note(code, String::new());
+        }
+    }
+}
+
+/// In the time that Windows gives to messages.
+fn now() -> u32 {
+    unsafe { GetTickCount() }
+}
+
+fn pointer() -> POINT {
+    let mut pointer = POINT::default();
+    let _ = unsafe { GetCursorPos(&mut pointer) };
+    pointer
+}
+
+/// How much bigger things are on the screen that this is on.
+fn scale_of(place: RECT) -> f64 {
+    let (mut dpi, mut same) = (96, 96);
+    unsafe {
+        let monitor = MonitorFromRect(&place, MONITOR_DEFAULTTONEAREST);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
+    }
+    f64::from(dpi) / 96.0
 }
 
 extern "system" fn front_changed(
@@ -998,13 +1380,14 @@ mod tests {
             taken.recv().unwrap(),
             "the shortcut was free before the test"
         );
-        assert!(is_taken(shortcut));
+        let keys = Keys::Together(shortcut);
+        assert!(is_taken(keys));
         held().push(shortcut);
-        assert!(!is_taken(shortcut));
+        assert!(!is_taken(keys));
         held().clear();
         drop(done);
         other.join().unwrap();
-        assert!(!is_taken(shortcut));
+        assert!(!is_taken(keys));
     }
 
     #[test]

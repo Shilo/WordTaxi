@@ -1,13 +1,16 @@
 pub mod clipboard;
 pub mod desktop;
 pub mod draft;
+pub mod hands;
 pub mod job;
 pub mod keys;
 pub mod languages;
 pub mod lines;
 pub mod message;
+pub mod presses;
 pub mod screen;
 pub mod store;
+mod taxi;
 pub mod translate;
 pub mod uia;
 mod window;

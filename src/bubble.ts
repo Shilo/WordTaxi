@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon-small.svg';
-import { apart, h, icon, keys } from './dom';
+import { apart, h, icon, keys, ways, type Gesture } from './dom';
 import { failureText, isHint, offerText } from './text';
 
 export type Bubble =
@@ -9,7 +9,7 @@ export type Bubble =
   | { kind: 'read'; from: string | null; to: string; text: string; seen: boolean }
   | { kind: 'same'; to: string }
   | { kind: 'ask'; chat: string; wholeApp: boolean; first: string[] }
-  | { kind: 'written'; from: string; to: string; original: string; shortcut: string }
+  | { kind: 'written'; from: string; to: string; original: string; undo: Gesture }
   | { kind: 'offer'; why: string; mine: boolean; text: string }
   | { kind: 'note'; code: string; detail: string; fix: boolean };
 type Content = Parameters<typeof h>[2];
@@ -85,7 +85,7 @@ function show(bubble: Bubble) {
         },
       }, bubble.to, icon('down'));
       return draw(
-        status('', 'Now in', pick, h('span', { class: 'undo' }, keys(bubble.shortcut), 'to undo')),
+        status('', 'Now in', pick, h('span', { class: 'undo' }, ways[bubble.undo.way], keys(bubble.undo.keys), 'to undo')),
         bubble.original && h('p', { class: 'wrote' }, h('span', {}, 'You wrote: '), h('bdi', {}, bubble.original)));
     }
     case 'offer': {

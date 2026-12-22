@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>WordTaxi shortcut settings mock-up</title>
+<style>
+/* Colours and controls as in src/base.css and src/settings.css on main */
+:root{color-scheme:light dark}
+.window{
+  --page:light-dark(#f4f3f0,#171611);--panel:light-dark(#fff,#23211b);--hover:light-dark(#eceae4,#312e26);
+  --line:light-dark(#dcd9d1,#3a372e);--edge:#8a8473;--ink:light-dark(#1f1b12,#f4f2ec);--soft:light-dark(#625d52,#b5b0a3);
+  --taxi:#ffc21a;--on-taxi:#1f1b12;--bad:light-dark(#b3261e,#ff9d94);
+  padding:20px 24px 24px;border-radius:10px;background:var(--page);color:var(--ink);
+  font:15px/22px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body,p,h1,h2{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.window :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.soft{color:var(--soft);font-size:13px;line-height:18px}
+
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+header svg{width:48px;height:48px;flex:none}
+h1{font:600 22px/28px 'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif}
+.state{display:flex;align-items:center;gap:8px}
+.state::before{content:'';width:9px;height:9px;border-radius:50%;background:light-dark(#25753a,#7fd18b)}
+
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#jobs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(112px,auto);column-gap:14px}
+.job{display:grid;grid-template-columns:subgrid;grid-column:1/-1;row-gap:4px;align-items:center;padding:14px 16px}
+.job+.job{border-top:1px solid var(--line)}
+.job b{font-weight:600}
+.ways{display:flex;border:1px solid var(--edge);border-radius:6px}
+.ways button{border:0;background:none;padding:5px 10px;border-radius:5px;white-space:nowrap}
+.ways button+button{border-left:1px solid var(--edge);border-radius:0 5px 5px 0}
+.ways button:nth-child(2){border-radius:0}
+.ways [aria-pressed=true]{background:var(--ink);color:var(--panel);font-weight:600}
+.key{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;padding:3px 8px;border:1px solid var(--edge);border-radius:6px;background:var(--panel);font-size:13px;white-space:nowrap}
+.key:hover,.link:hover{background:var(--hover)}
+kbd{min-width:24px;padding:0 6px;border:1px solid light-dark(var(--on-taxi),#a87c00);border-bottom-width:2px;border-radius:4px;background:var(--taxi);color:var(--on-taxi);font:600 13px/20px 'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;text-align:center}
+.key.listening{outline:2px solid var(--ink);outline-offset:2px;color:var(--soft)}
+.news{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:flex-start;margin-top:6px}
+.news p{flex:1 1 240px}
+.news svg{width:18px;height:18px;margin-top:2px;fill:var(--bad);fill-rule:evenodd;flex:none}
+.plain{min-height:34px;padding:5px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--panel)}
+.plain:hover{background:var(--hover)}
+.under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin:8px 2px 0;min-height:22px}
+.link{border:0;background:none;padding:0 4px;margin:0 -4px;border-radius:4px;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px;font-size:13px;line-height:18px}
+
+h2{font-size:15px;line-height:22px;font-weight:600;margin:20px 0 8px}
+.try{display:grid;gap:10px;padding:14px 16px}
+.msg{padding:6px 10px;margin:0 -10px;border-radius:6px}
+.msg.at{background:var(--hover)}
+.msg span{display:block}
+.try input{width:100%;min-height:38px;padding:6px 10px;border:1px solid var(--edge);border-radius:6px;background:var(--page)}
+.result{min-height:22px;display:flex;align-items:center;gap:8px}
+.result svg{width:16px;height:16px;fill:none;stroke:light-dark(#25753a,#7fd18b);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.key svg{width:14px;height:14px;margin-left:6px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:640px){
+  .window{padding:16px}
+  #jobs{grid-template-columns:minmax(0,1fr) auto}
+  .job{row-gap:10px}
+  .key{grid-area:1/2}
+  .ways{grid-column:1/-1}
+  .ways button{flex:1;padding:5px 6px}
+}
+</style>
+</head>
+<body>
+<div class="window" id="window">
+  <header>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#1f1b12" d="M4 26H10V30A1 1 0 0 1 9 31H5A1 1 0 0 1 4 30ZM22 26H28V30A1 1 0 0 1 27 31H23A1 1 0 0 1 22 30Z"/><path fill="#ffc21a" stroke="#1f1b12" stroke-width="2" stroke-linejoin="round" d="M10.5 12H21.5A2.5 2.5 0 0 1 23.9 13.7L25.8 18.5A4 4 0 0 1 30 22.5V26A2 2 0 0 1 28 28H4A2 2 0 0 1 2 26V22.5A4 4 0 0 1 6.2 18.5L8.1 13.7A2.5 2.5 0 0 1 10.5 12Z"/><path fill="#1f1b12" d="M11.5 15.3H20.5L21.8 18.8H10.2Z"/><g fill="#1f1b12"><circle cx="8" cy="23.3" r="1.9"/><circle cx="24" cy="23.3" r="1.9"/></g><path fill="none" stroke="#1f1b12" stroke-width="1.7" stroke-linecap="round" d="M13 23.2Q16 26 19 23.2"/><path fill="#fff" stroke="#1f1b12" stroke-width="2" stroke-linejoin="round" d="M8.5 1H23.5A2.5 2.5 0 0 1 26 3.5V7.5A2.5 2.5 0 0 1 23.5 10H18.5L16 13L13.5 10H8.5A2.5 2.5 0 0 1 6 7.5V3.5A2.5 2.5 0 0 1 8.5 1Z"/></svg>
+    <div><h1>WordTaxi</h1><p class="state">Ready in Discord</p></div>
+  </header>
+  <section class="card" id="jobs" aria-label="Shortcuts"></section>
+  <div class="under"><p class="soft" id="same"></p><button class="link" id="reset" hidden>Reset</button></div>
+  <h2 id="tryh">Try it here</h2>
+  <section class="card try" aria-labelledby="tryh">
+    <div class="msg" id="msg"><span class="soft">Mateo</span><span>¿jugamos a las 8?</span></div>
+    <input id="reply" aria-label="Your reply" value="sure, see you at 8">
+    <p class="result" id="result" role="status"></p>
+  </section>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const WAYS=[['twice','Double-tap'],['hold','Hold'],['once','Press once']];
+const JOBS=[['read','Read a message','Point at it first.'],['write','Translate what you typed','Do it again to undo.']];
+const START=()=>({read:{way:'twice',keys:'Ctrl'},write:{way:'twice',keys:'Ctrl'}});
+const ALERT='<svg viewBox="0 0 16 16"><path d="M8 .8a7.2 7.2 0 1 0 0 14.4A7.2 7.2 0 0 0 8 .8ZM7 4h2v5.2H7ZM7 10.6h2v2H7Z"/></svg>';
+const PEN='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2ZM9.2 4.6l2.2 2.2"/></svg>';
+const TICK='<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const title=n=>JOBS.find(j=>j[0]===n)[1];
+const other=n=>n==='read'?'write':'read';
+const caps=k=>k.split('+').map(x=>`<kbd>${x}</kbd>`).join('+');
+const words=k=>k.split('+').join(' + ');
+let set=START();
+/** The job whose key is being chosen, with the way it will get. Nothing changes until a key fits. */
+let listening=null,news=null,touched='read';
+
+// ---- What fits ----
+const MODS={Control:'Ctrl',Shift:'Shift',Alt:'Alt',Meta:'Win'};
+const bare=k=>k==='Ctrl'||k==='Shift';
+function refused(keys,way){
+  const parts=keys.split('+'),last=parts.at(-1),mods=parts.slice(0,-1),f=/^F\d+$/.test(last);
+  if(keys==='Alt')return 'Alt opens menus. Use Ctrl or Shift, or add another key to it.';
+  if(parts.includes('Win'))return 'The Windows key belongs to Windows. Pick another.';
+  if(keys==='F12')return 'Windows keeps F12 for itself. Pick another.';
+  if(bare(keys))return way==='once'?`${keys} alone is part of other shortcuts. Press another key with it, like Ctrl + E.`:'';
+  if(!f&&!/^[A-Z0-9]$/.test(last))return `${last} can’t be used. Take a letter, a number or an F key.`;
+  if(!f&&!mods.includes('Ctrl')&&!mods.includes('Alt'))return `${last} is for typing. Press Ctrl or Alt with it, or take an F key.`;
+  if(!f&&mods.includes('Ctrl')&&mods.includes('Alt'))return 'Ctrl + Alt types special letters on many keyboards. Pick another.';
+  if(/^Ctrl\+[ACVXZ]$/.test(keys))return `You need ${words(keys)} for copying and editing. Pick another.`;
+  return '';
+}
+/** A single press can't share its keys: it would already act on the first tap. */
+function clash(n,{way,keys}){
+  const o=set[other(n)];
+  return o.keys===keys&&o.way!==way&&(o.way==='once'||way==='once');
+}
+function change(n,next,clicked){
+  const why=refused(next.keys,next.way);
+  if(why){listening={n,way:next.way};news={n,text:why,hint:clicked};return draw()}
+  if(clash(n,next)){
+    const o=other(n),mine=next.way==='once',single=mine?n:o,way=(mine?set[o].way:next.way)==='hold'?'twice':'hold';
+    const does=way==='hold'?'Hold it':'Double-tap it';
+    listening=null;
+    news={n,text:mine?`One press of ${words(next.keys)} would act before you can ${set[o].way==='hold'?'hold':'double-tap'} it for “${title(o)}”.`:`“${title(o)}” already acts on one press of ${words(next.keys)}.`,
+      fix:[mine?`${does} instead`:`${does} for “${title(o)}”`,()=>{set[n]=next;set[single]={keys:next.keys,way};news=null;draw()}]};
+    return draw();
+  }
+  set[n]=next;listening=null;news=null;draw();
+}
+
+// ---- The page ----
+function draw(){
+  const kept=document.activeElement?.id;
+  $('jobs').innerHTML=JOBS.map(([n,t,hint])=>{
+    const now=listening?.n===n,way=now?listening.way:set[n].way;
+    return `<div class="job"><div><b>${t}</b><p class="soft">${hint}</p></div>
+      <div class="ways" role="group" aria-label="How to ${n==='read'?'read a message':'translate what you typed'}">${WAYS.map(([w,l])=>`<button id="${n}-${w}" data-n="${n}" data-way="${w}" aria-pressed="${w===way}">${l}</button>`).join('')}</div>
+      <button class="key${now?' listening':''}" id="${n}-key" data-n="${n}" data-key aria-label="${now?'Press a key, or Esc to cancel':`Change ${words(set[n].keys)}`}">${now?(way==='once'?'Press the keys':'Press a key'):caps(set[n].keys)+PEN}</button>
+      ${news?.n===n?`<div class="news">${news.hint?'':ALERT}<p>${news.text}</p>${news.fix?`<button class="plain" id="fix">${news.fix[0]}</button>`:''}</div>`:''}</div>`}).join('');
+  const a=set.read,b=set.write,same=a.way===b.way&&a.keys===b.keys;
+  $('same').textContent=same?'Same for both: it reads if you last moved the mouse, and translates if you last typed.':'';
+  $('reset').hidden=JSON.stringify(set)===JSON.stringify(START());
+  if($('fix'))$('fix').onclick=news.fix[1];
+  if(kept)$(kept)?.focus();
+  idle();
+}
+$('jobs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-n]');if(!b)return;
+  const n=b.dataset.n;
+  if('key' in b.dataset){const on=listening?.n===n;listening=on?null:{n,way:set[n].way};news=null;return draw()}
+  if(listening?.n!==n)listening=null;
+  news=null;change(n,{way:b.dataset.way,keys:set[n].keys},true);
+});
+$('reset').onclick=()=>{set=START();listening=news=null;draw()};
+
+// ---- Try it ----
+const REPLY=['sure, see you at 8','dale, nos vemos a las 8'];
+const say=(t,ok)=>{$('result').innerHTML=(ok?TICK:'')+`<span class="${ok?'':'soft'}">${t}</span>`};
+const idle=()=>say(document.hasFocus()?'Point at the message or click in your reply. Then do your shortcut.':'Click in here first, so it gets your keys.');
+addEventListener('focus',idle);
+function touch(n){touched=n;$('msg').classList.toggle('at',n==='read')}
+$('msg').addEventListener('pointermove',()=>touch('read'));
+$('msg').addEventListener('pointerdown',()=>touch('read'));
+for(const t of ['pointerdown','input','focus'])$('reply').addEventListener(t,()=>touch('write'));
+function act(n){
+  touch(n);
+  if(n==='read')return say('That reads a message: “want to play at 8?”',true);
+  const box=$('reply'),back=box.value===REPLY[1];
+  if(back||box.value===REPLY[0])box.value=REPLY[back?0:1];
+  say(back?'That puts your own words back.':'That translates what you typed.',true);
+}
+function fire(way,keys){
+  const hit=JOBS.map(j=>j[0]).filter(n=>set[n].way===way&&set[n].keys===keys);
+  if(hit.length)act(hit.length>1?touched:hit[0]);
+  return hit.length>0;
+}
+
+// ---- The keys ----
+let alone=null,downAt=0,last=null,held=0;
+const uses=k=>JOBS.some(([n])=>set[n].keys===k);
+const name=e=>/^(?:Key|Digit)([A-Z0-9])$/.exec(e.code)?.[1]??(e.key===' '?'Space':e.key.length===1?e.key.toUpperCase():e.key);
+const combo=e=>[e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.shiftKey&&'Shift',e.metaKey&&'Win',name(e)].filter(Boolean).join('+');
+const spoil=()=>{alone=last=null;clearTimeout(held)};
+function holding(k){clearTimeout(held);held=setTimeout(()=>{if(fire('hold',k)){alone=last=null}},500)}
+function pressed(k){
+  if(fire('once',k))return;
+  const now=performance.now();
+  if(last?.k===k&&now-last.at<500){last=null;fire('twice',k)}else last={k,at:now};
+}
+addEventListener('keydown',e=>{
+  const mod=MODS[e.key];
+  if(listening){
+    if(e.key==='Tab')return;
+    if(e.repeat)return e.preventDefault();
+    if(e.key==='Escape'){listening=news=null;return draw()}
+    e.preventDefault();
+    if(mod){alone=mod;return}
+    alone=null;return change(listening.n,{way:listening.way,keys:combo(e)});
+  }
+  if(mod){
+    if(e.repeat)return;
+    if(e.ctrlKey+e.altKey+e.shiftKey+e.metaKey>1)return spoil();
+    alone=mod;downAt=performance.now();holding(mod);return;
+  }
+  alone=null;clearTimeout(held);
+  const k=combo(e);
+  if(!uses(k)){last=null;return}
+  e.preventDefault();
+  if(!e.repeat){pressed(k);holding(k)}
+},true);
+addEventListener('keyup',e=>{
+  clearTimeout(held);
+  const mod=MODS[e.key],was=alone;if(!mod||was!==mod)return;
+  alone=null;
+  if(listening)return change(listening.n,{way:listening.way,keys:mod});
+  if(performance.now()-downAt<300)pressed(mod);else last=null;
+},true);
+for(const t of ['pointerdown','wheel'])addEventListener(t,spoil,{passive:true});
+addEventListener('blur',()=>{spoil();if(listening)listening=news=null;draw()});
+draw();
+}
+</script>
+</body>
+</html>
