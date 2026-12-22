@@ -9,7 +9,7 @@ use crate::{
     keys::{self, Press, Shortcut},
     languages,
     marked::Marked,
-    message,
+    message::{self, LONGEST},
     place::{self, Size, Step, inside},
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
@@ -17,7 +17,7 @@ use crate::{
     taxi::{self, Next, Rest, Taxi},
     translate::{self, Direction, Engine, Failure, Reply, Translation},
     uia::{
-        Blocked, Draft, DraftError, Found, ReadError, Source, Uia, Words, bottom_of, is_over,
+        self, Blocked, Draft, DraftError, Found, ReadError, Source, Uia, Words, bottom_of, is_over,
         same_rect,
     },
     windows_list::{exe_of, is_discord, is_full_screen, is_terminal, process_of},
@@ -49,8 +49,6 @@ const READ: i32 = 1;
 const WRITE: i32 = 2;
 const WAKE: u32 = WM_APP;
 const FRONT: u32 = WM_APP + 1;
-/// Longer than any chat message. Keeps a wrong paste from being sent anywhere.
-const LONGEST: usize = 4000;
 
 pub enum Event {
     Translated(u64, Result<Translation, Failure>),
@@ -1017,16 +1015,7 @@ impl Worker {
         let Some(window) = self.front.as_ref().map(|f| f.window) else {
             return;
         };
-        let mut found = Err(ReadError::NoMessage);
-        if !self.uia.shows_nothing(window) {
-            found = self.uia.message_in(window, pointer);
-            if let Some(selected) = self.uia.selected_at(pointer, found.as_ref().ok())
-                && is_over(window, pointer)
-            {
-                found = Ok(selected);
-            }
-        }
-        match found {
+        match uia::read(window, pointer) {
             Ok(found) => {
                 self.aim(found.rect, false);
                 self.translate_message(found, window);

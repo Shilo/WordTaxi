@@ -5,12 +5,17 @@ use crate::{
     draft,
     keys::Press,
     marked::{self, Look, Mark, Marked, letters},
-    message,
+    message::{self, LONGEST},
+    place::inside,
     windows_list::{exe_of, is_discord, is_terminal, process_of},
 };
 use message::{Kind, Node};
 use serde::Serialize;
-use std::time::{Duration, Instant};
+use std::{
+    mem::ManuallyDrop,
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 use windows::{
     Win32::{
         Foundation::{HWND, POINT, RECT},
@@ -70,13 +75,26 @@ pub struct Found {
 }
 
 pub struct Whole {
-    element: IUIAutomationElement,
+    element: ManuallyDrop<IUIAutomationElement>,
     /// Where that was. It can be only the first of some paragraphs.
     was: RECT,
-    /// Everything that the app counts as its text, and where that is.
+    /// Everything that the app counts as its text, and where that is. Only while it is read.
     text: Marked,
     range: Option<IUIAutomationTextRange>,
 }
+
+impl Drop for Whole {
+    /// Even this waits for the app.
+    fn drop(&mut self) {
+        let element = Sent(unsafe { ManuallyDrop::take(&mut self.element) });
+        std::thread::spawn(move || drop(element));
+    }
+}
+
+/// Something of UI Automation that goes to another thread. All of them share it, see `Uia::new`.
+struct Sent<T>(T);
+
+unsafe impl<T> Send for Sent<T> {}
 
 /// A message under a resting pointer.
 pub struct Words {
@@ -141,6 +159,25 @@ pub enum Blocked {
     Lost,
     /// The text was typed, but the box doesn't show what it should.
     Unsure,
+}
+
+/// What the user selected at this spot of the window, or else the message there. An app that hangs is
+/// asked on another thread, and has nothing to say.
+pub fn read(window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
+    let window = Sent(window);
+    let found = in_time(Duration::from_secs(2), move || {
+        let Sent(window) = { window };
+        let uia = Uia::new().map_err(|_| ReadError::NoMessage)?;
+        uia.read(window, point)
+    });
+    found.unwrap_or(Err(ReadError::NoMessage))
+}
+
+/// Does it on another thread. None if that takes longer.
+fn in_time<T: 'static>(limit: Duration, work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (sender, result) = mpsc::channel();
+    std::thread::spawn(move || sender.send(Sent(work())));
+    result.recv_timeout(limit).ok().map(|Sent(done)| done)
 }
 
 /// Whether this window is the one that shows at this spot.
@@ -292,8 +329,24 @@ impl Uia {
         }
     }
 
+    fn read(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
+        if self.shows_nothing(window) {
+            return Err(ReadError::NoMessage);
+        }
+        let mut found = self.message_in(window, point);
+        if let Some(selected) = self.selected_at(point, found.as_ref().ok())
+            && is_over(window, point)
+        {
+            return Ok(selected);
+        }
+        if let Some(whole) = found.as_mut().ok().and_then(|f| f.whole.as_mut()) {
+            whole.range = None;
+        }
+        found
+    }
+
     /// The message at this spot, if the spot belongs to this window and not to one beside or over it.
-    pub fn message_in(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
+    fn message_in(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
         let inside = || is_over(window, point);
         if !inside() {
             return Err(ReadError::NoMessage);
@@ -320,13 +373,35 @@ impl Uia {
             return self.found(&[content.ok_or(ReadError::NoText)?], element, true);
         }
         // Discord's own controls and names are not messages. Other apps give the paragraph.
-        let is_text = unsafe { leaf.CurrentControlType() } == Ok(UIA_TextControlTypeId);
-        if !is_text || self.is_discord(&leaf) {
+        if self.is_discord(&leaf) {
             return Err(ReadError::NoMessage);
         }
+        let leaf = self.text_at(leaf, point).ok_or(ReadError::NoMessage)?;
         let parts = self.paragraphs(leaf);
         let first = parts.first().ok_or(ReadError::NoMessage)?.clone();
         self.found(&parts, first, false)
+    }
+
+    /// The text at this spot of the element. Where text is right in an entry of a list, Windows only
+    /// tells of the entry.
+    fn text_at(&self, element: IUIAutomationElement, spot: POINT) -> Option<IUIAutomationElement> {
+        fn find(element: IUIAutomationElement, spot: POINT) -> Option<IUIAutomationElement> {
+            let is_text = unsafe { element.CachedControlType() } == Ok(UIA_TextControlTypeId);
+            let deeper = children_of(&element).find_map(|child| find(child, spot));
+            deeper.or_else(|| {
+                let area = unsafe { element.CachedBoundingRectangle() }.ok()?;
+                (is_text && inside(area, spot, 0)).then_some(element)
+            })
+        }
+        let kind = unsafe { element.CurrentControlType() }.ok()?;
+        if kind == UIA_TextControlTypeId {
+            return Some(element);
+        }
+        let role = || unsafe { element.CurrentAriaRole() }.unwrap_or_default();
+        if kind != UIA_ListItemControlTypeId && role() != "row" {
+            return None;
+        }
+        find(self.snapshot(&element)?, spot)
     }
 
     /// The Discord message that this is a part of, and its id.
@@ -423,16 +498,23 @@ impl Uia {
             return Err(ReadError::NoText);
         }
         let range = self.range_over(parts);
-        if let Some(range) = &range {
+        // Nobody will see how a longer one looks.
+        let is_short = letters(&node.shown()).count() <= LONGEST;
+        if let Some(range) = range.as_ref().filter(|_| is_short) {
             whole.add_looks(&self.looks(range, in_discord));
         }
+        let text = whole.clone().tidy().ok_or(ReadError::NoText)?;
         Ok(Found {
-            text: whole.clone().tidy().ok_or(ReadError::NoText)?,
+            text: if in_discord {
+                text
+            } else {
+                text.without_answered()
+            },
             rect,
             source: Source::Message,
             in_discord,
             whole: Some(Whole {
-                element: message,
+                element: ManuallyDrop::new(message),
                 was,
                 text: whole,
                 range,
@@ -509,7 +591,7 @@ impl Uia {
             marks: style.marks(),
             kind: if style.style == StyleId_Quote.0 {
                 Some(marked::Kind::Quote)
-            } else if !style.is_heading() && style.size < size * 0.84 {
+            } else if !style.is_heading() && style.size < size * 0.9 {
                 Some(marked::Kind::Small)
             } else {
                 None
@@ -726,11 +808,7 @@ impl Uia {
             if i < in_entry && node.kind != Kind::List {
                 let mut all: Vec<_> = children_of(&root).collect();
                 if let Some(place) = all.iter().position(|c| self.same_element(c, &now)) {
-                    let mut run = node.paragraphs(place);
-                    if run.start < place && self.is_name(&all[run.start], &node.children[run.start])
-                    {
-                        run.start += 1;
-                    }
+                    let run = node.paragraphs(place);
                     if run.len() > 1 {
                         best = all.drain(run).collect();
                     }
@@ -739,13 +817,6 @@ impl Uia {
             break;
         }
         best
-    }
-
-    /// Whether this looks like a name above a message: all in bold, but not as a part of the text.
-    fn is_name(&self, element: &IUIAutomationElement, node: &Node) -> bool {
-        let range = self.range_of(element).filter(|_| !node.has_marks());
-        let weight = range.map(|r| self.ask(&r, UIA_FontWeightAttributeId));
-        matches!(weight, Some(Answer::Same(w)) if i32::try_from(&w).is_ok_and(|w| w >= 600))
     }
 
     fn snapshot(&self, element: &IUIAutomationElement) -> Option<IUIAutomationElement> {
@@ -1382,5 +1453,17 @@ fn node_from_cache(element: &IUIAutomationElement) -> Node {
             area: element.CachedBoundingRectangle().unwrap_or_default(),
             children: children.collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_does_not_wait_for_an_app_that_hangs() {
+        let limit = Duration::from_millis(30);
+        assert_eq!(in_time(Duration::from_secs(5), || 1), Some(1));
+        assert_eq!(in_time(limit, move || std::thread::sleep(limit * 10)), None);
     }
 }

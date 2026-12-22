@@ -85,6 +85,20 @@ const web = (
         <span>10:05</span>
       </li>
     ))}
+    <li>directo <b>en</b> la fila a las 10:30</li>
+    <li>
+      <blockquote><a href="https://example.com/z">Mateo: ¿vienes?</a></blockquote>
+      <div>claro que <b>sí</b></div>
+    </li>
+    <li>
+      <div>
+        <div><b>Aviso</b></div>
+        <div>{'mañana a las '}<b>10:30</b>{' cuesta 9.50'}</div>
+        <ul><li>primero</li><li>segundo <b>ya</b></li></ul>
+      </div>
+      <span>10:06</span>
+    </li>
+    <li><ul><li>solo</li><li>esto<br />más</li></ul></li>
   </ul>
 );
 

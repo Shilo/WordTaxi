@@ -16,12 +16,13 @@ const POINT = /^\s*(?:[-*•◦‣▪▫■□●○·–]|\d{1,3}[.)])\s+/;
 function lines(text: Marked, inside: (line: Line) => (Node | string)[]) {
   return text.map((line) => {
     const point = line.kind === 'code' ? null : POINT.exec(words(line));
-    return h('span', {
+    const element = h('span', {
       class: line.kind === 'text' ? 'line' : `line ${line.kind}`,
       dir: line.kind === 'code' ? 'ltr' : 'auto', // a line can be in Arabic, and the next one not
-      style: point ? `--point: ${point[0].length * 0.4}em` : undefined,
-    },
-      ...(words(line) ? inside(line) : [h('br')]));
+    }, ...(words(line) ? inside(line) : [h('br')]));
+    // The app's rules for its pages don't allow a style attribute.
+    if (point) element.style.setProperty('--point', `${point[0].length * 0.4}em`);
+    return element;
   });
 }
 

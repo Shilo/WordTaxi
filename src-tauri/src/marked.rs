@@ -235,6 +235,22 @@ impl Marked {
         Some(Self { lines })
     }
 
+    /// Without the message that it answers. Some apps, such as Element, show that above it as a quote
+    /// that is all one link.
+    pub fn without_answered(mut self) -> Self {
+        let quote = self.lines.iter().position(|l| l.kind != Kind::Quote);
+        let (quote, rest) = self.lines.split_at(quote.unwrap_or(0));
+        let runs = || quote.iter().flat_map(|l| &l.runs).filter(|r| !r.is_blank());
+        let link = runs().next().and_then(|r| r.link.as_ref());
+        let is_answered =
+            link.is_some() && runs().all(|r| r.link.as_ref() == link && !r.text.contains("://"));
+        if is_answered {
+            let empty = rest.iter().take_while(|l| l.runs.is_empty()).count();
+            self.lines.drain(..quote.len() + empty);
+        }
+        self
+    }
+
     /// Cuts the run at this letter, so that something can start there. With `ends`, so that something
     /// can end there: the spaces before the letter come after the cut then.
     fn cut_at(&mut self, at: usize, ends: bool) {
@@ -301,8 +317,10 @@ impl Marked {
                 start = end;
             }
             kinds.dedup();
+            let is_code = line.marks_everywhere().contains(&Mark::Code); // smaller anyway
             if let ([Some(kind)], Kind::Text) = (&kinds[..], line.kind)
                 && line_end <= known
+                && !is_code
             {
                 line.kind = *kind;
             }
@@ -381,9 +399,31 @@ impl Marked {
     /// The marks that can be sent. Not those whose sign is in the text itself, because then nobody
     /// could tell what comes back.
     fn signs(&self) -> Vec<Mark> {
-        let plain = self.plain();
+        // A block of code is only sent as its number, and nothing in code is a mark.
+        let lines = self
+            .lines
+            .iter()
+            .filter(|l| l.kind != Kind::Code || !self.sends(Kind::Code));
+        let runs: Vec<&Run> = lines.flat_map(|l| &l.runs).collect();
+        let text = |keeps_code: bool| -> String {
+            let runs = runs
+                .iter()
+                .map(|r| match r.marks.contains(&Mark::Code) && !keeps_code {
+                    true => "\u{fffc}",
+                    false => r.text.as_str(),
+                });
+            runs.collect()
+        };
+        let has_code = !Mark::Code.is_in(&text(true));
+        let plain = text(!has_code);
         let mut all = Mark::ALL.to_vec();
-        all.retain(|m| !m.is_in(&plain));
+        all.retain(|m| {
+            if *m == Mark::Code {
+                has_code
+            } else {
+                !m.is_in(&plain)
+            }
+        });
         all
     }
 
@@ -398,7 +438,14 @@ impl Marked {
                 _ => lines.any(|l| l.starts_with(kind.sign())),
             }
         };
-        !matches!(kind, Kind::Text | Kind::Small) && !literal()
+        let only_code = || {
+            self.lines
+                .iter()
+                .all(|l| l.kind == Kind::Code || l.plain().trim().is_empty())
+        };
+        !matches!(kind, Kind::Text | Kind::Small)
+            && !literal()
+            && !(kind == Kind::Code && only_code())
     }
 
     /// The text, and how often it has each mark. A block of code is only its number for a
@@ -452,6 +499,7 @@ impl Marked {
     pub fn read_back(&self, answer: &str) -> Self {
         let (_, mut left) = self.write(&self.signs(), &|k| self.sends(k), true);
         let marks = left.clone();
+        let has_stars = self.plain().contains('*');
         let is_code = |l: &Line| l.kind == Kind::Code;
         let blocks: Vec<&[Line]> = self
             .lines
@@ -465,22 +513,23 @@ impl Marked {
             .collect();
 
         let mut lines: Vec<Line> = Vec::new();
-        let mut rest = answer.lines();
-        while let Some(line) = rest.next() {
-            if let Some(start) = line.trim().strip_prefix("```")
-                && !missing.is_empty()
-            {
-                let inside = match start.strip_suffix("```") {
-                    Some(inside) => inside.to_string(),
-                    None => rest
-                        .by_ref()
-                        .take_while(|l| !l.trim().starts_with("```"))
-                        .collect(),
-                };
-                let number = inside.trim().parse::<usize>().ok();
-                let asked = number.and_then(|n| missing.iter().position(|m| m + 1 == n));
-                lines.extend_from_slice(blocks[missing.remove(asked.unwrap_or(0))]);
-                continue;
+        let mut fenced = false;
+        for line in answer.lines() {
+            if !blocks.is_empty() {
+                let bare = line.trim().trim_matches('`').trim();
+                let is_fence = line.trim().starts_with("```");
+                let own = |l: &Line| l.kind != Kind::Code && l.plain().trim() == bare;
+                let number = bare.parse::<usize>().ok();
+                let block = number.and_then(|n| missing.iter().position(|m| m + 1 == n));
+                if let Some(i) = block.filter(|_| fenced || is_fence || !self.lines.iter().any(own))
+                {
+                    lines.extend_from_slice(blocks[missing.remove(i)]);
+                    continue;
+                }
+                if is_fence && !bare.contains(char::is_whitespace) {
+                    fenced = !fenced;
+                    continue;
+                }
             }
             let kind = kinds.iter().find(|k| {
                 line.starts_with(k.sign()) || (**k == Kind::Quote && line.trim_end() == ">")
@@ -489,7 +538,7 @@ impl Marked {
             let text = line.get(kind.sign().len()..).unwrap_or_default();
             lines.push(Line {
                 kind,
-                runs: read_marks(text, &marks, &mut left),
+                runs: read_marks(text, &marks, &mut left, has_stars),
             });
         }
         for i in missing {
@@ -509,10 +558,16 @@ impl Marked {
                 if !indent.is_empty() && !line.plain().starts_with(char::is_whitespace) {
                     line.runs.insert(0, Run::new(indent));
                 }
-                if line.kind == Kind::Text {
+                if line.kind == Kind::Text
+                    && (old.kind != Kind::Code || !original.sends(Kind::Code))
+                {
                     line.kind = old.kind;
                 }
-                for mark in old.marks_everywhere() {
+                for mark in old
+                    .marks_everywhere()
+                    .into_iter()
+                    .filter(|_| line.kind != Kind::Code)
+                {
                     let runs = line.runs.iter_mut();
                     runs.filter(|r| !r.is_blank() && !r.marks.contains(&mark))
                         .for_each(|r| r.marks.push(mark));
@@ -524,8 +579,17 @@ impl Marked {
         let codes: Vec<&str> = old.map(|r| r.text.as_str()).collect();
         let new = self.lines.iter_mut().flat_map(|l| &mut l.runs);
         let new: Vec<&mut Run> = new.filter(|r| is_code(&&**r)).collect();
-        if new.len() == codes.len() {
-            for (run, code) in new.into_iter().zip(codes) {
+        let mut codes = codes;
+        let mut changed = new;
+        changed.retain(|run| match codes.iter().position(|c| *c == run.text) {
+            Some(i) => {
+                codes.remove(i);
+                false
+            }
+            None => true,
+        });
+        if changed.len() == codes.len() {
+            for (run, code) in changed.into_iter().zip(codes) {
                 run.text = code.into();
             }
         }
@@ -542,12 +606,25 @@ impl Marked {
             return;
         }
         for line in &mut self.lines {
-            let has = |r: &Run| r.link.is_none() && r.text.contains(text);
-            let Some(i) = line.runs.iter().position(has) else {
+            let place = |r: &Run| {
+                let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+                let (first, last) = (word(text.chars().next()), word(text.chars().next_back()));
+                r.text.match_indices(text).map(|(at, _)| at).find(|at| {
+                    let (b, a) = (
+                        r.text[..*at].chars().next_back(),
+                        r.text[at + text.len()..].chars().next(),
+                    );
+                    !(first && word(b)) && !(last && word(a))
+                })
+            };
+            let open = |r: &Run| r.link.is_none() && !r.marks.contains(&Mark::Code);
+            let found = line.runs.iter().position(|r| open(r) && place(r).is_some());
+            let Some(i) = found.filter(|_| line.kind != Kind::Code) else {
                 continue;
             };
             let run = line.runs.remove(i);
-            let (before, after) = run.text.split_once(text).unwrap_or_default();
+            let at = place(&run).unwrap_or_default();
+            let (before, after) = (&run.text[..at], &run.text[at + text.len()..]);
             let part = |text: &str, link: Option<String>| Run {
                 text: text.into(),
                 marks: run.marks.clone(),
@@ -605,7 +682,12 @@ impl Line {
                     used.push(*mark);
                 }
             }
-            match run.link.as_ref().filter(|l| addresses && *l != words) {
+            let is_own = words.contains("://");
+            match run
+                .link
+                .as_ref()
+                .filter(|l| addresses && !is_own && *l != words)
+            {
                 Some(address) => text.push_str(&format!("[{words}]({address})")),
                 None => text.push_str(words),
             }
@@ -615,8 +697,9 @@ impl Line {
     }
 }
 
-/// Splits a line at its marks. `left` has those that the original has and that weren't used yet.
-fn read_marks(line: &str, marks: &[Mark], left: &mut Vec<Mark>) -> Vec<Run> {
+/// Splits a line at its marks. `left` has those that the original has and that weren't used yet, and
+/// with `has_stars` it also has stars that are no marks.
+fn read_marks(line: &str, marks: &[Mark], left: &mut Vec<Mark>, has_stars: bool) -> Vec<Run> {
     // Each piece with the marks around it, by number. Only those that end somewhere count.
     let mut pieces: Vec<(String, Vec<usize>)> = vec![Default::default()];
     let mut found: Vec<(Mark, bool)> = Vec::new();
@@ -637,8 +720,9 @@ fn read_marks(line: &str, marks: &[Mark], left: &mut Vec<Mark>) -> Vec<Run> {
         if let Some(mark) = sign.filter(|m| !in_code || *m == Mark::Code) {
             let after = &rest[mark.sign().len()..];
             literal = mark.sign().len();
-            let inside =
-                mark == Mark::Italic && in_word(before.chars().next_back(), after.chars().next());
+            let inside = has_stars
+                && mark == Mark::Italic
+                && in_word(before.chars().next_back(), after.chars().next());
             let budget = left.iter().position(|m| *m == mark);
             if !marks.contains(&mark) || inside {
                 // Part of the text.
@@ -878,6 +962,91 @@ pub mod tests {
             "see https://a.b/c and **this**",
             "see [a https://a.b/c|https://a.b/c] and [b this]",
         );
+    }
+
+    #[test]
+    fn code_never_ends_up_in_another_place() {
+        // They came back as they were, only the other way around.
+        back("[c a] y no [c b]", "`b` and not `a`", "[c b] and not [c a]");
+        // One of them was translated.
+        back("[c a] y [c b]", "`b` and `x`", "[c b] and [c a]");
+        back("code:x = 1\nhola", "```\n1\n```\nhi", "code:x = 1\nhi");
+        back("code:x = 1\nhola", "1\nhi", "code:x = 1\nhi");
+        // A fence that never ends keeps the text after it.
+        back(
+            "code:x = 1\nhola\nadiós",
+            "```\n1\nhi\nbye",
+            "code:x = 1\nhi\nbye",
+        );
+        back(
+            "hola\ncode:x = 1\nadiós",
+            "hi\n```\nbye",
+            "hi\nbye\ncode:x = 1",
+        );
+        // A number that the text has itself.
+        back(
+            "1\ncode:x = 1\nhola",
+            "1\n```\n1\n```\nhi",
+            "1\ncode:x = 1\nhi",
+        );
+    }
+
+    #[test]
+    fn text_that_is_only_code_is_translated() {
+        let text = marked("code:hola a todos\ncode:adiós");
+        assert_eq!(text.sent(), "hola a todos\nadiós");
+        let back = text.read_back("hi all\nbye");
+        assert_eq!(show(&back), "code:hi all\ncode:bye");
+    }
+
+    #[test]
+    fn signs_in_code_are_no_marks() {
+        let text = marked("[b hola] [c a ** b]\ncode:x ** y __z__ `");
+        assert_eq!(text.sent(), "**hola** `a ** b`\n```\n1\n```");
+    }
+
+    #[test]
+    fn a_part_of_a_word_can_be_marked() {
+        back("pal[i ab]ra 2 ya", "w*or*d 2 now", "w[i or]d 2 now");
+        back("2*3*4 pal[i ab]ra", "2*3*4 word", "2*3*4 word");
+    }
+
+    #[test]
+    fn links_go_to_whole_words() {
+        back(
+            "ve a [a Go|https://go.dev] en Google",
+            "on Google, go to Go",
+            "on Google, go to [a Go|https://go.dev]",
+        );
+        back(
+            "usa [c Go] o [a Go|https://go.dev]",
+            "use `Go` or Go",
+            "use [c Go] or [a Go|https://go.dev]",
+        );
+        back(
+            "[a 公式サイト|https://a.b]を見て",
+            "看公式サイト",
+            "看公式サイト",
+        );
+        // One that says where it goes isn't repeated.
+        let text = marked("[a https://a.b/c|https://a.b/c?d=1] [a a.b|https://a.b]");
+        assert_eq!(text.markdown(), "https://a.b/c [a.b](https://a.b)");
+    }
+
+    #[test]
+    fn the_message_that_it_answers_is_left_out() {
+        let without = |text| show(&marked(text).without_answered());
+        let answered = ">:[a Mateo|https://x.y]\n>:[ab ¿vienes?|https://x.y]\n\nclaro\n\nsí";
+        assert_eq!(without(answered), "claro\n\nsí");
+        for text in [
+            ">:una cita\nsí",
+            ">:[a Mateo|https://x.y] dijo\nsí",
+            ">:[a https://x.y|https://x.y]\nmira",
+            ">:[a Mateo|https://x.y]",
+            "[a Mateo|https://x.y]\nsí",
+        ] {
+            assert_eq!(without(text), text);
+        }
     }
 
     #[test]

@@ -242,10 +242,26 @@ fn reads_what_the_text_looks_like() {
 
     // Other apps: only that message, with all of its paragraphs.
     b.click("chat-Web");
-    for (part, name) in [
-        ("hola uno, ", "uno"),
-        ("otra uno, ", "uno"),
-        ("otra dos, ", "dos"),
+    let message = |name| {
+        format!(
+            "hola {name}, **muy** *bien*\n\n\
+             otra {name}, ~~cosa~~ 👋 [aquí](https://example.com/y)\ny `x = 1`"
+        )
+    };
+    let notice = "**Aviso**\n\nmañana a las **10:30** cuesta 9.50\n◦ primero\n◦ segundo **ya**";
+    for (part, expected) in [
+        ("hola uno, ", message("uno").as_str()),
+        ("otra uno, ", &message("uno")),
+        ("otra dos, ", &message("dos")),
+        // Windows only tells of the row here.
+        (
+            "directo en la fila a las 10:30",
+            "directo **en** la fila a las 10:30",
+        ),
+        ("claro que ", "claro que **sí**"),
+        ("Aviso", notice),
+        (" cuesta 9.50", notice),
+        ("solo", "◦ solo\n◦ esto\n  más"),
     ] {
         let text = until(part, || b.find(UIA_NamePropertyId, part));
         let r = unsafe { text.CurrentBoundingRectangle() }.unwrap();
@@ -253,13 +269,7 @@ fn reads_what_the_text_looks_like() {
             x: r.left + 20,
             y: (r.top + r.bottom) / 2,
         };
-        assert_eq!(
-            read_at(part, spot).text.markdown(),
-            format!(
-                "hola {name}, **muy** *bien*\n\n\
-                 otra {name}, ~~cosa~~ 👋 [aquí](https://example.com/y)\ny `x = 1`"
-            )
-        );
+        assert_eq!(read_at(part, spot).text.markdown(), expected);
     }
 }
 

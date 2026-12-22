@@ -16,6 +16,9 @@ use crate::{
 use std::ops::Range;
 use windows::Win32::Foundation::RECT;
 
+/// Longer than any chat message. Keeps a wrong paste from being sent anywhere.
+pub const LONGEST: usize = 4000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Kind {
     Text,
@@ -66,7 +69,7 @@ pub fn text(node: &Node, in_discord: bool) -> Marked {
         kind: marked::Kind::Text,
         marks: Vec::new(),
         link: None,
-        lists: 0,
+        lists: (node.kind == Kind::List).into(),
         block: node.area,
         in_block: true,
     };
@@ -94,7 +97,7 @@ impl Node {
     }
 
     /// The text that the app's own text has for it.
-    fn shown(&self) -> String {
+    pub fn shown(&self) -> String {
         if self.children.is_empty() || self.kind == Kind::Image {
             return self.name.clone();
         }
@@ -170,11 +173,26 @@ impl Node {
                 Kind::Time => false,
                 // A list of messages has no signs in front of them.
                 Kind::List if !node.parts().all(is_marker) => false,
-                Kind::Text if node.children.is_empty() => !is_clock(node.name.trim()),
-                _ => node.children.iter().all(|c| only_text(c, line)),
+                Kind::Text if node.children.is_empty() => true,
+                _ => (0..node.children.len()).all(|i| {
+                    // "at 10:30" is text, but a time that touches no words is the app's.
+                    let (all, c) = (&node.children, &node.children[i]);
+                    let touches = |o: Option<&Node>| {
+                        o.is_some_and(|o| {
+                            let gap = (c.area.left - o.area.right).max(o.area.left - c.area.right);
+                            !o.shown().trim().is_empty()
+                                && same_line(o.area, c.area)
+                                && gap * 3 <= line
+                        })
+                    };
+                    let near = touches(i.checked_sub(1).and_then(|i| all.get(i)))
+                        || touches(all.get(i + 1));
+                    let inline = matches!(node.kind, Kind::Marked(_) | Kind::Link | Kind::Code);
+                    (inline || near || !is_clock(c.shown().trim())) && only_text(c, line)
+                }),
             }
         }
-        only_text(self, line)
+        !is_clock(self.shown().trim()) && only_text(self, line)
     }
 
     /// Whether all of its parts are on one line, or go on in the next.
@@ -220,10 +238,6 @@ impl Node {
             in_block: true,
             ..Around::default()
         }
-    }
-
-    pub fn has_marks(&self) -> bool {
-        matches!(self.kind, Kind::Marked(_)) || self.children.iter().any(Node::has_marks)
     }
 }
 
@@ -381,7 +395,9 @@ impl Written {
             }
             if self.lines.last().is_some_and(is_new) {
                 let level = around.lists.saturating_sub(self.is_new_item.into());
-                self.push(Run::new(&"  ".repeat(level)));
+                if around.kind != marked::Kind::Code {
+                    self.push(Run::new(&"  ".repeat(level)));
+                }
                 self.is_new_item = false;
             }
             self.push(Run {
@@ -407,7 +423,14 @@ impl Written {
         }
         let single = |area: RECT| height(area) * 2 < self.size * 3;
         let fits = last.right + (area.right - area.left) + self.size < around.block.right;
-        self.is_apart || (single(last) && single(area) && area.top >= last.top && fits)
+        // From right to left, the last piece of a line is at its left end.
+        let rtl = |c: char| matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fefc}');
+        let turned = || {
+            self.lines
+                .last()
+                .is_some_and(|l| l.runs.iter().any(|r| r.text.contains(rtl)))
+        };
+        self.is_apart || (single(last) && single(area) && area.top >= last.top && fits && !turned())
     }
 
     /// Whether there is more than nothing between it and the last piece on this line.
@@ -650,6 +673,46 @@ mod tests {
         let line = |name, line| inline(Kind::Other, vec![words(name, 0, line), br()]);
         let all = vec![line("uno", 0), br(), line("dos", 2)];
         assert_eq!(read(all, true), "uno\n\ndos");
+    }
+
+    #[test]
+    fn a_list_on_its_own_is_like_one_in_a_message() {
+        let points = [("uno", 0), ("dos\ny más", 1)];
+        let points = points.map(|(name, line)| item(20, line, "• ", vec![words(name, 20, line)]));
+        let list = block(Kind::List, 20, points.into());
+        let found = text(&list, false).tidy().unwrap();
+        assert_eq!(show(&found), "• uno\n• dos\n  y más");
+    }
+
+    #[test]
+    fn code_in_a_list_has_only_its_own_spaces() {
+        let code = block(Kind::Code, 20, vec![words("if x:\n  y", 28, 1)]);
+        let point = item(20, 0, "• ", vec![words("uno", 20, 0), code]);
+        let found = discord(vec![block(Kind::List, 20, vec![point])]);
+        assert_eq!(found, "• uno\ncode:if x:\ncode:  y");
+    }
+
+    #[test]
+    fn a_line_from_right_to_left_goes_on() {
+        let bold = inline(Kind::Marked(Mark::Bold), vec![words("مهم", 440, 1)]);
+        let found = discord(vec![words("هذا السطر طويل ", 20, 0), bold]);
+        assert_eq!(found, "هذا السطر طويل [b مهم]");
+    }
+
+    #[test]
+    fn a_time_in_a_sentence_is_text() {
+        let line = |parts| block(Kind::Other, 0, parts);
+        let sentence = vec![
+            words("a las ", 0, 0),
+            inline(Kind::Marked(Mark::Bold), vec![words("10:30", 48, 0)]),
+            words(" cuesta ", 88, 0),
+            words("9.50", 152, 0),
+        ];
+        assert!(line(sentence).is_text());
+        assert!(!line(vec![words("10:30", 0, 0)]).is_text());
+        // The app's own time, beside the text or below it.
+        assert!(!line(vec![words("hola", 0, 0), words("10:30", 440, 0)]).is_text());
+        assert!(!line(vec![words("hola", 0, 0), words("10:30", 0, 1)]).is_text());
     }
 
     #[test]
