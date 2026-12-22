@@ -31,6 +31,11 @@ const BOUNCE: u32 = 40;
 /// Keys on Japanese keyboards that switch between two states. Windows counts one of the two as down.
 const SWITCHES: RangeInclusive<u16> = 0xF0..=0xF6;
 
+/// The longest time from one tap to the next. People who need more time have told Windows so.
+pub fn longest_gap() -> u32 {
+    unsafe { GetDoubleClickTime() }.max(400)
+}
+
 /// What the user does with the keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,8 +163,7 @@ impl Presses {
         Self {
             read,
             write,
-            // People who need more time have told Windows so.
-            gap: unsafe { GetDoubleClickTime() }.max(400),
+            gap: longest_gap(),
             held,
             alone: Progress::default(),
             together: Progress::default(),

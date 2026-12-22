@@ -20,7 +20,7 @@ const models = { deepseek: [{ id: 'flash', name: 'Flash' }, { id: 'pro', name: '
 const view = (more: object = {}, settings: object = {}) => ({
   settings: { myLanguage: 'English', read: ctrl, write: ctrl, taxi: true, keepBoth: false, engine: null, models: {}, apps: ['discord'], ...settings },
   languages: ['English', 'Hebrew'], models, keys: [], account: null, saved: [], plans: [], installed: false,
-  downloading: null, installFailure: null, taken: [], problem: null, ...more,
+  downloading: null, installFailure: null, taken: [], gap: 500, problem: null, ...more,
 });
 const problem = (code: string) => ({ code, detail: '' });
 
@@ -209,10 +209,31 @@ test('records a held Ctrl only once it has been held', async () => {
   tapCtrl();
   tapCtrl();
   keyDown({ key: 'Control', ctrlKey: true });
-  await settle(450);
-  expect(saved()).toEqual([]);
-  await settle(100);
+  await settle(550);
+  expect(saved()).toEqual([]); // they may still be looking for the E
+  key('keyup', { key: 'Control' });
+  await settle();
   expect(saved()[0].read).toEqual({ way: 'hold', keys: 'Ctrl' });
+  at('read-keys').click();
+  keyDown({ key: 'Control', ctrlKey: true });
+  await settle(550);
+  keyDown({ key: 'e', code: 'KeyE', keyCode: 69, ctrlKey: true });
+  await settle();
+  expect(saved()[1].read).toEqual({ way: 'hold', keys: 'Ctrl+E' });
+});
+
+test('a double-tap may take as long as in Windows', async () => {
+  for (const [gap, times] of [[500, 0], [900, 1]]) {
+    const now = view({ gap }, { engine: 'local', read: { way: 'twice', keys: 'Ctrl+E' } });
+    await open(now, { save: () => now });
+    at('read-keys').click();
+    tapCtrl();
+    await settle(600);
+    tapCtrl();
+    await settle();
+    expect(saved().length).toBe(times);
+    press('Escape');
+  }
 });
 
 test('keys that do not fit change nothing, and it goes on asking', async () => {
