@@ -42,7 +42,7 @@
 
 /* Where things stand */
 .read { grid-column: 2; justify-self: start; max-width: 100% }
-.mine { grid-column: 3; width: 100% }
+.mine { grid-column: 3; justify-self: end } /* the taxi has its place to the left of it */
 .facts { grid-column: 2 / -1; font-size: 1.12rem; line-height: 1.5 }
 .note { color: var(--ground-soft); font-size: 16px }
 #game .note { grid-column: 1 / -1; grid-row: 1; justify-self: end; line-height: 1.9rem }
@@ -73,19 +73,20 @@
 .tongues ul { display: flex; flex-wrap: wrap; gap: .1em .62em; margin: 14px 0 0; padding: 0; list-style: none; font: 500 clamp(1.5rem, 3.1cqw, 3rem)/1.32 var(--speech) }
 .tongues li:nth-child(3n + 2) { color: var(--ground-soft) }
 
-@container (max-width: 760px) {
+/* One column. In a wide but low window, what they say must still fit the height. */
+@media (max-width: 1000px) {
   .exchange, #since .exchange { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px }
   .theirs { display: block }
   :is(#game, #since, #apps, #who, #warning) .exchange > * { grid-column: 1; grid-row: auto }
   .theirs .name { font-size: 1.15rem }
-  [data-voice=es] .big { font-size: 19.2cqw }
-  [data-voice=ja] .big { font-size: 21cqw }
-  [data-voice=tr] .big { font-size: 20.4cqw }
-  [data-voice=ko] .big { font-size: 15.2cqw }
+  [data-voice=es] .big { font-size: min(19.2cqw, 17vh) }
+  [data-voice=ja] .big { font-size: min(21cqw, 15vh) }
+  [data-voice=tr] .big { font-size: min(20.4cqw, 19vh) }
+  [data-voice=ko] .big { font-size: min(15.2cqw, 13vh) }
   [data-voice=ko] .big .line:last-child { font-size: 2.2em }
-  [data-voice=de] .big { font-size: 13.2cqw }
-  [data-voice=zh-Hans] .big { font-size: 21.5cqw }
-  #since[data-voice=zh-Hans] .big { font-size: 22cqw }
+  [data-voice=de] .big { font-size: min(13.2cqw, 12vh) }
+  [data-voice=zh-Hans] .big { font-size: min(21.5cqw, 19vh) }
+  #since[data-voice=zh-Hans] .big { font-size: min(22cqw, 15vh) }
   #since .big { margin: 0 .16em 0 auto; padding: 0 }
   .facts { font-size: 1.05rem }
   .kinds { grid-template-columns: minmax(0, 1fr) }

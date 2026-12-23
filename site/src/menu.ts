@@ -25,9 +25,11 @@ function place() {
   const under = innerHeight - at.bottom - 2 * edge;
   const over = at.top - 2 * edge;
   const down = height <= under || under >= over;
-  list.style.maxHeight = `${Math.max(down ? under : over, 160)}px`;
-  const tall = Math.min(height, down ? under : over);
-  list.style.top = `${down ? at.bottom + edge : at.top - edge - tall}px`;
+  // In a very low window it covers the button rather than showing only one language.
+  const tall = Math.min(height, Math.max(down ? under : over, Math.min(160, innerHeight - 2 * edge)));
+  const top = down ? at.bottom + edge : at.top - edge - tall;
+  list.style.maxHeight = `${tall}px`;
+  list.style.top = `${Math.max(edge, Math.min(top, innerHeight - edge - tall))}px`;
   list.style.left = `${Math.max(edge, Math.min(at.right - width, document.documentElement.clientWidth - width - edge))}px`;
 }
 
@@ -40,8 +42,8 @@ function open(at: HTMLElement) {
     const mine = list!;
     problem.textContent = '';
     const worked = await (id ? language.setLocale(id) : language.resetLocale().then(() => true));
-    if (list !== mine) return;
-    if (worked === false) {
+    if (list !== mine || worked === undefined) return; // closed, or they have picked another one since
+    if (!worked) {
       problem.textContent = t('head.notLoaded');
       return place();
     }
@@ -86,6 +88,18 @@ function keys(event: KeyboardEvent) {
   }
 }
 
+/** The page was drawn again while the list is open: it belongs to the new button now. */
+export function followPage() {
+  if (!list || !opener) return;
+  const at = document.getElementById(opener.id);
+  if (!at) return close();
+  opener = at;
+  at.setAttribute('aria-expanded', 'true');
+  list.setAttribute('aria-label', t('head.yourLanguage'));
+  list.querySelector('span')!.textContent = t('head.automatic');
+  place();
+}
+
 const toggle = (at: HTMLElement) => {
   const again = opener === at;
   close();
@@ -97,7 +111,7 @@ document.addEventListener('pointerdown', (event) => {
   if (list && !list.contains(on) && !opener?.contains(on)) close();
 });
 addEventListener('resize', () => close());
-addEventListener('scroll', () => { if (opener && !opener.closest('header')) place(); }, { passive: true });
+addEventListener('scroll', place, { passive: true });
 
 export const languageButton = () => {
   const button = h('button', {

@@ -55,15 +55,17 @@ header { position: sticky; top: 0; z-index: 10; display: flex; align-items: cent
   :root:not([data-theme=light]) .logo .by-day { display: none }
   :root:not([data-theme=light]) .logo .by-night { display: block }
 }
-.choices { display: flex; align-items: center; gap: 8px }
+.choices { display: flex; min-width: 0; align-items: center; gap: 8px }
 .your-language, .theme {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 12px;
   border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); font-size: 16px;
 }
 .your-language .label { color: var(--soft) }
-.your-language .now { font-weight: 600 }
-.theme { width: 44px; padding: 0 }
+.your-language { min-width: 0 }
+.your-language .icon { flex: none }
+.your-language .now { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+.theme { flex: none; width: 44px; padding: 0 }
 .theme .icon { width: 20px; height: 20px }
 .your-language:hover, .theme:hover, .your-language[aria-expanded=true] { background: var(--hover) }
 
@@ -112,6 +114,10 @@ h1 { font: 600 clamp(2.15rem, 4.3vw, 4.8rem)/1.03 var(--speech); letter-spacing:
 header .get { min-height: 44px; margin-inline: auto 4px; padding: 4px 16px 6px; border-bottom-width: 4px; border-radius: 11px; font-size: 1rem }
 body.has-button header .get { visibility: hidden }
 
+/* What index.html has for a visit without the script */
+.without-script { display: grid; justify-items: start; gap: 18px; max-width: 44em; padding: 32px var(--edge-of-page); visibility: hidden; animation: appear 1ms 3s forwards }
+@keyframes appear { to { visibility: visible } }
+
 /* The key stands at the bottom left, where it is on a keyboard, under the names. */
 .bar { position: fixed; z-index: 9; inset: auto auto 22px var(--edge-of-page) }
 .bar .get { display: none }
@@ -122,7 +128,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0 28px }
 footer nav a { display: inline-flex; align-items: center; min-height: 44px }
 footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
 
-@media (max-width: 720px) {
+/* From here on, one column with the bar at the bottom. The scenes use the same width, see poster.css and exchange.css. */
+@media (max-width: 1000px) {
   :root { --bar: calc(74px + env(safe-area-inset-bottom)); font-size: 16px }
   header { position: static; padding-block: 8px }
   header .get { display: none }
@@ -135,7 +142,12 @@ footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
   .go .get { display: none }
   .why { font-size: 15px }
   .bar { inset: auto 0 0; display: flex; align-items: stretch; gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line) }
-  .bar .get { display: inline-flex; flex: 1; min-height: 56px; padding-inline: 12px; font-size: 1.05rem }
+  .bar .get { display: inline-flex; flex: 1; max-width: 26rem; margin-inline-start: auto; min-height: 56px; padding-inline: 12px; font-size: 1.05rem }
   .languages { width: min(400px, calc(100vw - 16px)) }
   footer { padding: 28px var(--edge-of-page) 32px }
+}
+/* The smallest phones */
+@media (max-width: 350px) {
+  .logo img { width: 118px }
+  .your-language .icon-down { display: none }
 }

@@ -26,7 +26,7 @@ function announce(...content: (string | Node)[]) {
 export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange {
   queueMicrotask(liveRegion);
   const person = writer(scene);
-  const locale = getLocale();
+  const locale = getLocale() || 'en';
   const original = person.says[scene]!;
   const meaning = scene === 'since'
     ? t('theirs.since', { language: nameInText(person.language) })
@@ -48,14 +48,14 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
   }, nameOf(locale), icon('down'));
   const fromTo = fill(t('app.fromTo', { from: '{from}', to: '{to}' }),
     { from: h('span', { class: 'from' }, nameOf(person.language)), to: picker });
-  const read = h('div', { class: 'read' },
+  const read = h('div', { class: 'read', id: `translation-${scene}` },
     h('p', { class: 'source' }, h('b', {}, t('app.message')), ' ',
       h('span', { lang: person.language }, original.replaceAll('\n', person.language === 'ja' ? '' : ' '))),
     h('h2', { class: 'meaning', id: `meaning-${scene}` }, ...lines(meaning)),
     h('p', { class: 'foot' }, h('img', { src: taxiArt, alt: '', width: 26, height: 26 }), ...fromTo));
   const readButton = h('button', {
     class: 'target-button', 'aria-label': t('app.fromTo', { from: nameOf(person.language), to: nameOf(locale) }),
-    'aria-expanded': 'true', onclick: sampleClick(toggleRead),
+    'aria-expanded': 'true', 'aria-controls': read.id, onclick: sampleClick(toggleRead),
   });
 
   function taxi(toggle: () => void, label: string) {
@@ -64,7 +64,7 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
   }
 
   const theirs = h('div', { class: 'theirs' },
-    h('p', { class: 'name' }, person.name),
+    h('p', { class: 'name', lang: person.language }, person.name),
     h('p', { class: 'big', lang: person.language }, ...lines(original)),
     readButton, taxi(toggleRead, readButton.getAttribute('aria-label')!));
   const hint = h('p', { class: 'hint' },
@@ -133,6 +133,7 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
 
   function toggleRead() {
     open = !open;
+    if (!open && read.contains(document.activeElement)) readButton.focus({ preventScroll: true });
     read.classList.toggle('closed', !open);
     read.inert = !open;
     readButton.setAttribute('aria-expanded', String(open));

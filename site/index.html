@@ -29,9 +29,13 @@ try { const theme = localStorage.getItem('wordtaxi-site-theme'); if (theme) docu
 <link rel="stylesheet" href="/src/page.css">
 </head>
 <body>
-<noscript>
-<p>WordTaxi takes your words to any language. Read messages in your language and reply in theirs, right in the chat. Free, for Windows. <a href="https://github.com/Shilo/WordTaxi/releases/latest">Download for Windows</a></p>
-</noscript>
+<!-- The script replaces this. It shows by itself after a moment if the script can't run or never arrives. -->
+<main class="without-script">
+<h1>Takes your words to any language.</h1>
+<p>Read messages in your language and reply in theirs, right in the chat. Free and open source, for Windows.</p>
+<a class="get" href="https://github.com/Shilo/WordTaxi/releases/latest">Download for Windows</a>
+</main>
+<noscript><style>.without-script { visibility: visible }</style></noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
