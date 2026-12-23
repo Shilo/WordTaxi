@@ -22,6 +22,7 @@ describe('the words of the site', () => {
       fromTo: bubble.fromTo,
       nowIn: bubble.nowIn,
       undo: bubble.undo.twice,
+      undoOnce: bubble.undo.once,
       changeTo: bubble.changeTo,
       worksIn: settings.worksIn,
     });

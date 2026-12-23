@@ -105,6 +105,7 @@
     "fromTo": "Dari {from} ke {to}",
     "nowIn": "Sekarang dalam bahasa {language}",
     "undo": "Tekan {keys} dua kali untuk mengurungkan",
+    "undoOnce": "Tekan {keys} untuk mengurungkan",
     "changeTo": "Ke {language}. Ganti bahasa",
     "worksIn": "Berfungsi di"
   }

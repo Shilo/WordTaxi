@@ -105,6 +105,7 @@
     "fromTo": "{from} → {to}",
     "nowIn": "Artık {language}",
     "undo": "Geri almak için iki kez {keys}",
+    "undoOnce": "Geri almak için {keys}",
     "changeTo": "Şu dile: {language}. Dili değiştir",
     "worksIn": "Çalıştığı yerler"
   }

@@ -105,6 +105,7 @@
     "fromTo": "从{from}译为{to}",
     "nowIn": "已译为{language}",
     "undo": "连按两下 {keys} 撤销",
+    "undoOnce": "按 {keys} 撤销",
     "changeTo": "译为{language}。更改语言",
     "worksIn": "启用的应用"
   }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooser } from './chooser';
 import { ctrlKey } from './ctrl';
 import { exchange } from './exchange';
@@ -10,6 +10,8 @@ function mount(enter = false) {
   document.body.append(sample.element, key);
   const reply = sample.element.querySelector<HTMLButtonElement>('.box button')!;
   const message = sample.element.querySelector<HTMLButtonElement>('.theirs > button')!;
+  reply.closest('.box')!.getBoundingClientRect = () => new DOMRect(0, 200, 300, 100);
+  message.parentElement!.getBoundingClientRect = () => new DOMRect(0, 20, 300, 100);
   reply.focus();
   return { sample, key, reply, message };
 }
@@ -26,7 +28,12 @@ function tap(at: number, init?: KeyboardEventInit) {
   keyboard('keyup', at + 30, init);
 }
 
+beforeEach(() => vi.stubGlobal('innerHeight', 844));
+
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
   window.dispatchEvent(new Event('blur'));
 });
@@ -109,6 +116,55 @@ describe('Ctrl in the sample', () => {
     expect(sample.element.querySelector('.read')?.classList.contains('closed')).toBe(true);
   });
 
+  it('uses the visible reply without scrolling', () => {
+    const { sample, key, reply } = mount();
+    const scroll = vi.spyOn(reply.closest('.box')!, 'scrollIntoView');
+    key.click();
+    expect(key.hasAttribute('aria-disabled')).toBe(false);
+    expect(sample.element.dataset.state).toBe('theirs');
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('scrolls to the closest unsent reply and swaps once at scrollend', () => {
+    const { sample, key, reply } = mount(true);
+    const next = exchange('apps');
+    const far = exchange('warning');
+    document.body.append(next.element, far.element);
+    let top = innerHeight + 100;
+    const nextBox = next.element.querySelector<HTMLElement>('.box')!;
+    nextBox.getBoundingClientRect = () => new DOMRect(0, top, 300, 100);
+    far.element.querySelector<HTMLElement>('.box')!.getBoundingClientRect =
+      () => new DOMRect(0, top + 500, 300, 100);
+    const scroll = vi.spyOn(nextBox, 'scrollIntoView');
+    reply.closest('.box')!.getBoundingClientRect = () => new DOMRect(0, innerHeight + 10, 300, 100);
+    sample.element.querySelector<HTMLButtonElement>('.enter')!.click();
+    key.focus();
+    key.click();
+    key.click();
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center', behavior: 'smooth' });
+    expect(next.element.dataset.state).toBe('own');
+    top = 180;
+    document.dispatchEvent(new Event('scrollend'));
+    document.dispatchEvent(new Event('scrollend'));
+    expect(next.element.dataset.state).toBe('theirs');
+    expect(key.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it.each([false, true])('finishes without scrollend (reduced motion %s)', (reduced) => {
+    vi.useFakeTimers();
+    if (reduced) vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const { sample, key, reply } = mount();
+    const box = reply.closest('.box')!;
+    let top = innerHeight + 10;
+    box.getBoundingClientRect = () => new DOMRect(0, top, 300, 100);
+    const scroll = vi.spyOn(box, 'scrollIntoView').mockImplementation(() => { top = 180; });
+    key.click();
+    expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+    expect(sample.element.dataset.state).toBe('own');
+    vi.advanceTimersByTime(reduced ? 0 : 950);
+    expect(sample.element.dataset.state).toBe('theirs');
+    expect(key.hasAttribute('aria-busy')).toBe(false);
+  });
   it('sends only with the sample Enter button and can reset', () => {
     const { sample } = mount(true);
     tap(100);

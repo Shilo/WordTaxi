@@ -1,4 +1,4 @@
-import { h } from './dom';
+import { h, icon } from './dom';
 import { t } from './i18n';
 
 interface Target {
@@ -18,6 +18,7 @@ let pressed: { target: Target; at: number; code: string } | undefined;
 let tapped: typeof pressed;
 let frame = 0;
 let started = false;
+let arriving: HTMLButtonElement | undefined;
 const tapLimit = 300;
 const gapLimit = 500;
 
@@ -28,7 +29,7 @@ function targetOf(element: EventTarget | null) {
 }
 
 function connected(target: Target | undefined) {
-  return target?.element.isConnected ? target : undefined;
+  return target?.element.isConnected && !target.element.hasAttribute('data-sent') ? target : undefined;
 }
 
 function scopedTarget() {
@@ -42,12 +43,28 @@ function keyTarget() {
   return scopedTarget() ?? (hasMouse && atPage ? connected(shown) : undefined);
 }
 
-function nearest() {
+function replyBox(element: HTMLElement) {
+  return element.querySelector<HTMLElement>('.box') ?? element;
+}
+
+function visible({ top, bottom }: DOMRect, whole = false) {
+  const bar = document.querySelector<HTMLElement>('.bar')?.getBoundingClientRect();
+  const bottomEdge = bar && bar.width > innerWidth / 2 ? bar.top : innerHeight;
+  const header = document.querySelector('header');
+  const topEdge = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+  const visibleHeight = Math.min(bottom, bottomEdge) - Math.max(top, topEdge);
+  // A reply that is higher than the screen can't be seen whole.
+  const enough = whole ? Math.min(bottom - top, bottomEdge - topEdge) - 1 : Math.min(44, (bottom - top) / 2);
+  return visibleHeight > 0 && visibleHeight >= enough;
+}
+
+function nearest(inSight = true) {
   let closest: Target | undefined;
   let distance = Infinity;
   for (const element of document.querySelectorAll<HTMLElement>('.mine[data-ctrl-target]:not([data-sent])')) {
-    const { top, bottom } = element.getBoundingClientRect();
-    if (bottom <= 0 || top >= innerHeight) continue;
+    const box = replyBox(element).getBoundingClientRect();
+    if (inSight && !visible(box)) continue;
+    const { top, bottom } = box;
     const next = Math.abs((top + bottom) / 2 - innerHeight / 2);
     if (next < distance) {
       distance = next;
@@ -61,8 +78,6 @@ function paintKey() {
   const key = document.querySelector<HTMLButtonElement>('.ctrl-key');
   if (!key) return;
   key.classList.toggle('down', !!pressed);
-  key.classList.toggle('works', !!shown);
-  key.setAttribute('aria-disabled', String(!shown));
 }
 
 function show(target: Target | undefined) {
@@ -178,14 +193,49 @@ export function ctrlTarget(element: HTMLElement, toggle: () => void) {
   schedule();
 }
 
+function useKey(key: HTMLButtonElement) {
+  if (arriving?.isConnected) return;
+  const active = connected(shown);
+  const target = active && visible(replyBox(active.element).getBoundingClientRect()) ? active : nearest() ?? nearest(false);
+  if (!target) return;
+  const box = replyBox(target.element);
+  if (visible(box.getBoundingClientRect(), true)) {
+    show(target);
+    target.toggle();
+    return;
+  }
+
+  cancel();
+  arriving = key;
+  key.setAttribute('aria-busy', 'true');
+  const finish = () => {
+    clearTimeout(deadline);
+    document.removeEventListener('scrollend', onArrival);
+    key.removeAttribute('aria-busy');
+    if (arriving === key) arriving = undefined;
+    if (!key.isConnected || !connected(target)) return;
+    if (!visible(box.getBoundingClientRect())) box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    show(target);
+    target.toggle();
+  };
+  const onArrival = () => {
+    if (visible(box.getBoundingClientRect(), true)) finish();
+  };
+  const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Some browsers have no scrollend, and even those that do don't fire it if the scroll position didn't change.
+  const deadline = window.setTimeout(finish, instant ? 0 : 950);
+  document.addEventListener('scrollend', onArrival);
+  box.scrollIntoView({ block: 'center', behavior: instant ? 'instant' : 'smooth' });
+}
+
 export function ctrlKey() {
   listen();
   schedule();
-  return h('button', {
+  const key = h('button', {
     class: 'ctrl ctrl-key',
-    'aria-disabled': 'true',
-    onclick: sampleClick(() => (connected(shown) ?? nearest())?.toggle()),
-  }, t('app.key'));
+    onclick: sampleClick(() => useKey(key)),
+  }, t('app.key'), icon('tap'));
+  return key;
 }
 
 export function sampleClick(action: () => void) {

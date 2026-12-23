@@ -20,6 +20,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 
 /** The app's drawings, and a few in the same hand. */
 const icons = {
+  tap: 'M6.4 9.6V3.2a1.3 1.3 0 0 1 2.6 0v4.1l3.1.7a1.7 1.7 0 0 1 1.3 1.9l-.4 2.7a2.1 2.1 0 0 1-2.1 1.8H8.3a2.7 2.7 0 0 1-2.1-1L3 9.9a1.15 1.15 0 0 1 1.7-1.5Z',
   close: 'M4 4l8 8M12 4l-8 8',
   down: 'M4 6l4 4 4-4',
   out: 'M6 4h6v6M12 4L4 12',

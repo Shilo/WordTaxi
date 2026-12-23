@@ -73,7 +73,8 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
   const before = h('p', { class: 'source' });
   const now = h('p');
   const undo = h('button', { class: 'undo', onclick: sampleClick(toggleDraft) },
-    ...fill(t('app.undo', { keys: '{keys}' }), { keys: key() }));
+    h('span', { class: 'for-keys' }, ...fill(t('app.undo', { keys: '{keys}' }), { keys: key() })),
+    h('span', { class: 'for-touch' }, ...fill(t('app.undoOnce', { keys: '{keys}' }), { keys: key() })));
   const wrote = h('div', { class: 'wrote', inert: true }, before, h('div', { class: 'wrote-foot' }, now, undo));
   const again = h('button', { class: 'again', onclick: sampleClick(reset) }, t('sample.again'));
   const sentNote = h('div', { class: 'sent-note', inert: true }, h('p', {}, t('sample.sent')), again);

@@ -105,6 +105,7 @@
     "fromTo": "{from} → {to}",
     "nowIn": "Maintenant en {language}",
     "undo": "Appuyez deux fois sur {keys} pour annuler",
+    "undoOnce": "Appuyez sur {keys} pour annuler",
     "changeTo": "Traduction en {language}. Changer la langue",
     "worksIn": "Fonctionne dans"
   }

@@ -105,6 +105,7 @@
     "fromTo": "{from} → {to}",
     "nowIn": "{language} 번역 완료",
     "undo": "{keys} 두 번 눌러 되돌리기",
+    "undoOnce": "{keys} 눌러 되돌리기",
     "changeTo": "번역 언어: {language}. 언어 변경",
     "worksIn": "사용할 앱"
   }

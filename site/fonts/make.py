@@ -94,6 +94,17 @@ def turkish(font):
     glyphs.glyphOrder = font.getGlyphOrder()
 
 
+def center(font):
+    """Dela's signs for text from the top down, such as the comma, are as wide as on a line. A browser puts them
+    into the middle of the column by that width, which moves them out of it. So they get the width of a column."""
+    for feature in font["GSUB"].table.FeatureList.FeatureRecord:
+        if feature.FeatureTag == "vert":
+            for index in feature.Feature.LookupListIndex:
+                for table in font["GSUB"].table.LookupList.Lookup[index].SubTable:
+                    for name in getattr(table, "ExtSubTable", table).mapping.values():
+                        font["hmtx"][name] = (font["head"].unitsPerEm, font["hmtx"][name][1])
+
+
 def person(language):
     """What this person writes and hears, and the name."""
     return re.search(rf"language: '{language}',(.*?)\n  }},", cast, re.S)[1]
@@ -113,6 +124,8 @@ owners = []
 for name, path, letters, axes in FONTS:
     data = (Path(sys.argv[1]) / f"{name}.ttf").read_bytes() if len(sys.argv) > 1 else urlopen(SOURCE + path).read()
     font = TTFont(BytesIO(data))
+    if name == "dela":
+        center(font)
     if name == "fredoka":
         font.data = data
         turkish(font)

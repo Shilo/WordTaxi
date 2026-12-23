@@ -10,7 +10,8 @@ export type Translator = (typeof TRANSLATORS)[number];
 export interface Person {
   language: Locale;
   name: string;
-  /** What they write, a line for each of their messages. Only the stand-in has all of them. */
+  /** What they write, a line for each of their messages. Only the stand-in has all of them. Chinese has no
+   * spaces, so \u200b says where a line may break. */
   says: Partial<Record<Scene, string>>;
   /** Your reply in their language, the way someone there types it. */
   hears: Record<Exclude<Scene, 'who'>, string> & Record<`who-${Translator}`, string>;
@@ -35,7 +36,7 @@ const people = {
   nagi: {
     language: 'ja',
     name: 'なぎ',
-    says: { since: 'え、\nいつから\n日本語\n話せるの？' },
+    says: { since: 'え、\nいつから\n日本語\n話せるの' },
     hears: {
       game: '明日もう一戦やる？',
       since: '話せないよ、Ctrlキーを2回押すだけ',
@@ -92,11 +93,11 @@ const people = {
     language: 'zh-Hans',
     name: '小满',
     says: {
-      game: '哈哈哈离谱\n这把也太爽了',
+      game: '哈哈哈离谱\n这把也\u200b太爽了',
       since: '等下\n你什么时候会中文了？',
-      apps: '我也想要！\n哪些软件能用？',
-      who: '等等\n那咱们聊天谁能看到啊？',
-      warning: '我下好了\nWindows 怎么弹警告了？',
+      apps: '我也想要！\n哪些软件\u200b能用？',
+      who: '等等\n那咱们聊天\u200b谁能看到啊？',
+      warning: '我下好了\nWindows \u200b怎么弹\u200b警告了？',
     },
     hears: {
       game: '明天再打一把？',

@@ -200,18 +200,36 @@
   font-size: 1rem;
 }
 .exchange .enter .icon { flex-shrink: 0 }
-.ctrl-key.works {
+.ctrl-key {
+  position: relative;
+  border-color: var(--on-taxi);
+  background: var(--taxi);
+  color: var(--on-taxi);
+  box-shadow: 0 0 0 1px var(--edge); /* so that it has a shape on dark ground too */
+}
+@media (hover: hover) { .ctrl-key:hover { background: var(--taxi-hover) } }
+.ctrl-key:focus-visible {
+  outline: 2px solid #f4f2ec;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--on-taxi);
+}
+.ctrl-key .icon-tap {
+  position: absolute;
+  inset-inline-end: .6em;
+  inset-block-end: .43em;
+  inline-size: 1.4em;
+  block-size: 1.4em;
+}
+.exchange :is(.hint, .undo) kbd {
   border-color: var(--on-taxi);
   background: var(--taxi);
   color: var(--on-taxi);
 }
-.ctrl-key.works:hover { background: var(--taxi-hover) }
 .exchange .enter:hover { background: var(--hover) }
 .ctrl-key:is(.down, :active), .exchange .enter:active {
   transform: translateY(4px);
   border-block-end-width: 2px;
 }
-.ctrl-key[aria-disabled='true'] { cursor: default }
 
 .exchange-live {
   position: absolute;

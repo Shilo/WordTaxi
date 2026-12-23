@@ -83,6 +83,7 @@
     "app.fromTo": "6eeb9b3a",
     "app.nowIn": "cc70e261",
     "app.undo": "1236da12",
+    "app.undoOnce": "2e116949",
     "app.changeTo": "10859733",
     "app.worksIn": "2b7553ab"
   }

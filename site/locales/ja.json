@@ -105,6 +105,7 @@
     "fromTo": "{from}から{to}へ",
     "nowIn": "{language}に翻訳しました",
     "undo": "{keys}を2回押して元に戻す",
+    "undoOnce": "{keys}を押して元に戻す",
     "changeTo": "訳文は{language}です。言語を変更",
     "worksIn": "使えるアプリ"
   }

@@ -105,6 +105,7 @@
     "fromTo": "De {from} a {to}",
     "nowIn": "Ahora en {language}",
     "undo": "Presiona dos veces {keys} para deshacer",
+    "undoOnce": "Presiona {keys} para deshacer",
     "changeTo": "A {language}. Cambiar el idioma",
     "worksIn": "Funciona en"
   }

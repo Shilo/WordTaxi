@@ -46,7 +46,7 @@ kbd { font-size: .86em; line-height: 1.45; vertical-align: .06em }
 
 /* Top. It stays, because the button to press next is in it as soon as the first one is out of sight. */
 header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--edge-of-page); background: var(--page) }
-.logo { display: block; flex: none; border-radius: 8px }
+.logo { display: grid; align-items: center; flex: none; min-height: 44px; border-radius: 8px }
 .logo img { display: block; width: clamp(138px, 13vw, 184px); height: auto }
 .logo .by-night { display: none }
 :root[data-theme=dark] .logo .by-day { display: none }
@@ -106,7 +106,7 @@ h1 { font: 600 clamp(2.15rem, 4.3vw, 4.8rem)/1.03 var(--speech); letter-spacing:
   border: 2px solid var(--on-taxi); border-bottom-width: 5px; border-radius: 13px;
   background: var(--taxi); color: var(--on-taxi); font: 600 1.15rem/1.15 var(--speech); text-decoration: none; text-align: center;
 }
-.get:hover { background: var(--taxi-hover) }
+@media (hover: hover) { .get:hover { background: var(--taxi-hover) } }
 .get:active { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px }
 .get .icon { flex: none; stroke-width: 2 }
 .by-hand { overflow-wrap: anywhere; user-select: all }
@@ -125,7 +125,7 @@ body.has-button header .get { visibility: hidden }
 /* End */
 footer { padding: 40px var(--edge-of-page) 64px calc(var(--edge-of-page) + var(--names)); font-size: 16px }
 footer nav { display: flex; flex-wrap: wrap; gap: 0 28px }
-footer nav a { display: inline-flex; align-items: center; min-height: 44px }
+footer nav a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px }
 footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
 
 /* From here on, one column with the bar at the bottom. The scenes use the same width, see poster.css and exchange.css. */
@@ -133,7 +133,8 @@ footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
   :root { --bar: calc(74px + env(safe-area-inset-bottom)); font-size: 16px }
   header { position: static; padding-block: 8px }
   header .get { display: none }
-  .start { padding-inline: var(--edge-of-page) }
+  .start { padding-inline: var(--edge-of-page); padding-bottom: 12px }
+  p.why { min-height: 0 }
   .your-language { gap: 6px; padding: 0 10px }
   .your-language .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   .pitch { margin-top: 8px; gap: 4px 20px }
@@ -142,6 +143,7 @@ footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
   .go .get { display: none }
   .why { font-size: 15px }
   .bar { inset: auto 0 0; display: flex; align-items: stretch; gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line) }
+  .bar .ctrl-key { block-size: auto; min-block-size: 3.3rem }
   .bar .get { display: inline-flex; flex: 1; max-width: 26rem; margin-inline-start: auto; min-height: 56px; padding-inline: 12px; font-size: 1.05rem }
   .languages { width: min(400px, calc(100vw - 16px)) }
   footer { padding: 28px var(--edge-of-page) 32px }

@@ -59,7 +59,7 @@ function under(scene: Exclude<Scene, 'game'>, part: ReturnType<typeof exchange>)
     case 'apps':
       return facts(apps(), h('div', { class: 'tongues' },
         h('h3', {}, t('apps.languages')),
-        h('ul', {}, ...TONGUES.map((id) => h('li', { lang: id, dir: 'auto' }, localeName(id))))));
+        h('ul', {}, ...TONGUES.map((id) => h('li', { lang: id, dir: 'auto' }, localeName(id, id === 'yue' ? 'zh-HK' : id))))));
     case 'who':
       return facts(chooser(part.setTranslator), p(t('who.only')));
     case 'warning':
