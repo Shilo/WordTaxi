@@ -81,8 +81,8 @@
 .tongues ul { display: flex; flex-wrap: wrap; gap: .1em .62em; margin: 14px 0 0; padding: 0; list-style: none; font: 500 clamp(1.5rem, 3.1cqw, 3rem)/1.32 Fredoka, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif }
 .tongues li:nth-child(3n + 2) { color: var(--ground-soft) }
 
-/* The reply shares its half with the taxi and the Enter key */
-@media (min-width: 1000.02px) and (max-width: 1250px) { #since .box { font-size: 1.5rem } }
+/* The reply shares its half with the taxi and the Enter key. The longest word (Turkish) must fit into one line. */
+@media (min-width: 1000.02px) { #since .box { font-size: clamp(1.25rem, min(5cqw - 31px, 2.9cqw), 3.3rem) } }
 
 /* One column. In a wide but low window, what they say must still fit the height. */
 @media (max-width: 1000px) {
