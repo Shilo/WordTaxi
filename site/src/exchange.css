@@ -86,7 +86,7 @@
   text-wrap: balance; /* never one word alone at the end */
 }
 /* Chinese goes to the next line after a comma, not inside a word. */
-.exchange :is(.draft, .draft-reserve):lang(zh) { word-break: keep-all }
+.exchange :is(.draft, .draft-reserve, .meaning):lang(zh) { word-break: keep-all }
 .exchange .meaning .line { text-wrap: balance }
 .exchange .draft-reserve { visibility: hidden }
 .exchange[data-state='sent'] .box { border-style: double }
