@@ -32,16 +32,18 @@ function connected(target: Target | undefined) {
   return target?.element.isConnected && !target.element.hasAttribute('data-sent') ? target : undefined;
 }
 
+/** What they point at, or else what has the focus, unless they scrolled away from it. */
 function scopedTarget() {
-  return connected(pointed) ?? targetOf(document.activeElement);
+  const focused = targetOf(document.activeElement);
+  return connected(pointed) ?? (focused && visible(replyBox(focused.element).getBoundingClientRect()) ? focused : undefined);
 }
 
 /** What the keys of the keyboard act on. */
 function keyTarget() {
-  const focused = document.activeElement;
-  const inSample = !!focused?.closest('.exchange');
-  const inList = !!focused?.closest('.languages');
-  return scopedTarget() ?? (inSample || (hasMouse && !inList) ? connected(shown) : undefined);
+  // The open list of languages comes first.
+  if (document.querySelector('.languages')) return undefined;
+  const inSample = !!document.activeElement?.closest('.exchange');
+  return scopedTarget() ?? (inSample || hasMouse ? connected(shown) : undefined);
 }
 
 function replyBox(element: HTMLElement) {

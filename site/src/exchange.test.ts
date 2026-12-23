@@ -136,14 +136,36 @@ describe('Ctrl in the sample', () => {
     tap(1000);
     tap(1100);
     expect(sample.element.dataset.state).toBe('theirs');
+  });
+
+  it('leaves Ctrl alone while the list of languages is open, also over a message', () => {
+    const { sample, reply } = mount();
     const list = document.createElement('div');
     list.className = 'languages';
     document.body.append(list);
-    list.append(elsewhere);
-    elsewhere.focus();
-    tap(2000);
-    tap(2100);
+    reply.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+    tap(100);
+    tap(200);
+    expect(sample.element.dataset.state).toBe('own');
+    list.remove();
+    tap(1000);
+    tap(1100);
     expect(sample.element.dataset.state).toBe('theirs');
+  });
+
+  it('does not swap a reply that has the focus but is out of sight', () => {
+    const { sample, reply } = mount();
+    const next = exchange('since');
+    document.body.append(next.element);
+    reply.closest('.box')!.getBoundingClientRect = () => new DOMRect(0, -400, 300, 100);
+    next.element.querySelector('.box')!.getBoundingClientRect = () => new DOMRect(0, 300, 300, 100);
+    reply.focus();
+    reply.blur();
+    reply.focus();
+    tap(100);
+    tap(200);
+    expect(sample.element.dataset.state).toBe('own');
+    expect(next.element.dataset.state).toBe('theirs');
   });
 
   it('uses the visible reply without scrolling', () => {
