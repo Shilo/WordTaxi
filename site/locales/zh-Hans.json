@@ -1,0 +1,111 @@
+{
+  "page": {
+    "title": "WordTaxi：让你的话用任何语言说出来",
+    "description": "让你的话用任何语言说出来。不离开聊天窗口，就能用自己的语言读消息，用对方的语言回复。"
+  },
+  "head": {
+    "home": "WordTaxi，返回页首",
+    "yourLanguage": "你的语言",
+    "automatic": "自动",
+    "notLoaded": "无法加载该语言，请重试。",
+    "dark": "深色模式"
+  },
+  "start": {
+    "catchphrase": "让你的话用任何语言说出来。",
+    "what": "不离开聊天窗口，就能用自己的语言读消息，用对方的语言回复。",
+    "free": "免费开源，适用于 Windows。",
+    "download": "下载 Windows 版",
+    "warns": "Windows 可能会先弹出警告。看看为什么。",
+    "copyLink": "复制电脑下载链接",
+    "copied": "已复制，请在电脑上打开。",
+    "notCopied": "无法复制，链接在这里：",
+    "phone": "WordTaxi 适用于 Windows，不能在手机上运行。",
+    "sample": "这是一段示例聊天，译文已提前写好。"
+  },
+  "theirs": {
+    "game": "哈哈哈不是吧\n这场也太精彩了",
+    "since": "等下，你什么时候会说{language}了？",
+    "apps": "我也想用\n能在哪些软件里用啊？",
+    "who": "等等\n那谁能看到咱们的聊天啊？？",
+    "warning": "行，我下好了\nWindows 怎么又弹警告了？"
+  },
+  "mine": {
+    "game": "明天再打一把？",
+    "since": "不会啊，我就按了两下 Ctrl",
+    "apps": "Discord 能用，网页聊天和别的 Windows 软件也能自己加",
+    "who-pc": "没人看，在我电脑上翻的",
+    "who-chatgpt": "只有 OpenAI，而且只看我翻译的那段",
+    "who-key": "只有我选的服务，而且只看我翻译的那段",
+    "warning": "还没签名呢，先点“更多信息”，再点“仍要运行”"
+  },
+  "sample": {
+    "yourReply": "你的回复",
+    "tryKeys": "连按两下 {key} 翻译回复",
+    "tryTap": "点一下 {key} 翻译回复",
+    "translate": "翻译回复",
+    "enterKey": "Enter",
+    "enter": "在示例中发送",
+    "sent": "回复已发送。WordTaxi 不会替你发送。",
+    "again": "重新开始",
+    "nowIn": "回复已翻译为{language}：{text}",
+    "back": "已恢复原文：{text}",
+    "opened": "已显示译文：{text}",
+    "closed": "已关闭译文"
+  },
+  "since": {
+    "read": "把鼠标指针移到消息上，连按两下 {key}，就能看到用自己的语言写的译文。",
+    "write": "写好回复后连按两下 {key}，原输入框里的文字就会换成对方的语言。译文还开着时再连按两下，就会恢复原文。",
+    "send": "WordTaxi 不会替你发送。Enter 由你自己按。"
+  },
+  "apps": {
+    "discord": "Discord",
+    "discordHow": "WordTaxi 最初是为 Discord 做的。出租车出现在按键后会被翻译的消息或回复旁边。",
+    "windows": "Edge、Chrome 或 Firefox 里的聊天，以及大多数 Windows 软件",
+    "windowsHow": "在设置的“{worksIn}”里添加。出租车只会出现在回复旁边。",
+    "hidden": "Gajim 等无法直接读取文字的软件",
+    "hiddenHow": "WordTaxi 从屏幕图像里读取消息，有时会认错字。翻译回复时会临时用一下剪贴板，随后恢复原来的内容。如果 Windows 开启了剪贴板历史记录，回复会出现在记录里。这些软件里不会显示出租车。",
+    "languages": "WordTaxi 能翻译成 40 种语言，界面也支持这 40 种语言："
+  },
+  "who": {
+    "legend": "翻译服务",
+    "sees": "谁会收到文字",
+    "costs": "费用",
+    "good": "特点",
+    "pc": "这台电脑",
+    "pcSees": "没人收到",
+    "pcCosts": "免费。需下载 1.4 GB，占用 2.3 GB 内存。",
+    "pcGood": "不太擅长翻译俚语，不能帮你写回复。",
+    "chatgpt": "ChatGPT",
+    "chatgptSees": "OpenAI",
+    "chatgptCosts": "需要 Plus 或 Pro 套餐，翻译会计入套餐用量。",
+    "chatgptGood": "擅长翻译俚语，也能帮你写回复，由你自己粘贴。",
+    "key": "API 密钥",
+    "keySees": "你选的服务：DeepSeek、Claude 或 OpenCode",
+    "keyCosts": "按用量向所选服务付费。",
+    "keyGood": "能帮你写回复，由你自己粘贴。",
+    "only": "在线翻译服务只会收到你指定的文字。屏幕图像留在电脑上。WordTaxi 不记日志，也不上报使用数据。"
+  },
+  "warning": {
+    "why": "安装程序还没有签名，Windows 可能会提示“Windows 已保护你的电脑”。",
+    "how": "先选“更多信息”，再选“仍要运行”。不需要管理员权限。",
+    "then": "第一次启动时，先选自己的语言和翻译服务。之后 WordTaxi 会在时钟旁待命。",
+    "early": "这是早期版本。如果遇到问题，可以{tell}。",
+    "tell": "到 GitHub 告诉我们"
+  },
+  "end": {
+    "source": "源代码",
+    "terms": "条款和隐私",
+    "license": "MIT 许可证",
+    "brand": "标志",
+    "others": "WordTaxi 独立于此处提到的公司。"
+  },
+  "app": {
+    "key": "Ctrl",
+    "message": "消息：",
+    "fromTo": "从{from}译为{to}",
+    "nowIn": "已译为{language}",
+    "undo": "连按两下 {keys} 撤销",
+    "changeTo": "译为{language}。更改语言",
+    "worksIn": "启用的应用"
+  }
+}

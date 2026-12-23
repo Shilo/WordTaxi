@@ -1,0 +1,111 @@
+{
+  "page": {
+    "title": "WordTaxi: 내 말을 어떤 언어로든",
+    "description": "내 말을 어떤 언어로든. 채팅창에서 바로 내 언어로 메시지를 읽고 상대방 언어로 답장해요."
+  },
+  "head": {
+    "home": "WordTaxi, 페이지 맨 위로",
+    "yourLanguage": "내 언어",
+    "automatic": "자동",
+    "notLoaded": "언어를 불러오지 못했어요. 다시 시도해 보세요.",
+    "dark": "다크 모드"
+  },
+  "start": {
+    "catchphrase": "내 말을 어떤 언어로든.",
+    "what": "채팅창에서 바로 내 언어로 메시지를 읽고 상대방 언어로 답장해요.",
+    "free": "Windows용 무료 오픈 소스예요.",
+    "download": "Windows용 다운로드",
+    "warns": "Windows에서 경고가 뜰 수 있어요. 이유를 확인해 보세요.",
+    "copyLink": "PC용 링크 복사",
+    "copied": "복사했어요. PC에서 열어 보세요.",
+    "notCopied": "복사하지 못했어요. 주소는 다음과 같아요.",
+    "phone": "WordTaxi는 Windows에서만 쓸 수 있어요. 휴대폰에서는 실행되지 않아요.",
+    "sample": "채팅 예시예요. 번역은 미리 준비했어요."
+  },
+  "theirs": {
+    "game": "ㅋㅋㅋ 말도 안 돼\n진짜 대박 경기였네",
+    "since": "어, 언제부터 {language} 할 줄 알았어?",
+    "apps": "나도 써 보고 싶어\n어디서 쓸 수 있어?",
+    "who": "잠깐만\n그럼 우리 얘기 누가 봐??",
+    "warning": "일단 받았어\n근데 Windows가 왜 경고 띄워?"
+  },
+  "mine": {
+    "game": "내일 한 판 더?",
+    "since": "나 못해 ㅋㅋ Ctrl 두 번 누르는 거야",
+    "apps": "디스코드에서 되고, 브라우저 채팅이나 다른 윈도우 앱도 추가할 수 있어",
+    "who-pc": "아무도 안 봐, 내 컴퓨터에서 번역해",
+    "who-chatgpt": "OpenAI만 봐, 그것도 번역하는 글만",
+    "who-key": "내가 고른 서비스만 봐, 그것도 번역하는 글만",
+    "warning": "아직 서명이 안 돼 있어서 그래. ‘추가 정보’ 누르고 ‘실행’ 눌러"
+  },
+  "sample": {
+    "yourReply": "내 답장",
+    "tryKeys": "{key} 키를 두 번 눌러 답장 번역",
+    "tryTap": "{key} 키를 탭해서 답장 번역",
+    "translate": "답장 번역",
+    "enterKey": "Enter",
+    "enter": "예시에서 답장 보내기",
+    "sent": "답장을 보냈어요. WordTaxi가 대신 보내는 일은 없어요.",
+    "again": "다시 시작",
+    "nowIn": "답장 언어: {language}. 내용: {text}",
+    "back": "원래 글로 되돌렸어요. 내용: {text}",
+    "opened": "번역을 표시했어요. 내용: {text}",
+    "closed": "번역을 닫았어요"
+  },
+  "since": {
+    "read": "메시지에 마우스를 올리고 {key} 키를 두 번 누르면 내 언어로 번역이 표시돼요.",
+    "write": "답장을 쓰고 {key} 키를 두 번 누르면 같은 입력칸에서 상대방 언어로 바뀌어요. 번역이 열려 있을 때 다시 두 번 누르면 원래 글로 돌아와요.",
+    "send": "WordTaxi는 대신 보내지 않아요. Enter는 직접 눌러요."
+  },
+  "apps": {
+    "discord": "Discord",
+    "discordHow": "처음엔 Discord용으로 만들었어요. 택시는 키를 눌렀을 때 번역될 메시지나 답장 옆에 나타나요.",
+    "windows": "Edge, Chrome, Firefox의 채팅과 대부분의 Windows 앱",
+    "windowsHow": "설정의 ‘{worksIn}’에서 추가하세요. 택시는 내 답장 옆에만 나타나요.",
+    "hidden": "Gajim처럼 텍스트를 직접 읽을 수 없는 앱",
+    "hiddenHow": "WordTaxi가 화면 이미지에서 메시지를 읽어서 글자를 잘못 읽을 수 있어요. 답장을 번역할 때는 클립보드를 잠깐 사용하고 원래 내용을 돌려놓아요. Windows의 클립보드 기록이 켜져 있으면 답장이 기록에 남아요. 이런 앱에서는 택시가 나타나지 않아요.",
+    "languages": "WordTaxi는 40개 언어로 번역하고, 화면도 같은 40개 언어로 표시할 수 있어요."
+  },
+  "who": {
+    "legend": "번역기 선택",
+    "sees": "텍스트를 받는 곳",
+    "costs": "비용",
+    "good": "알아두기",
+    "pc": "이 PC",
+    "pcSees": "아무도 받지 않아요",
+    "pcCosts": "무료예요. 1.4GB를 다운로드하고 메모리 2.3GB가 필요해요.",
+    "pcGood": "은어나 속어 번역에 약해요. 답장을 대신 써 주지는 못해요.",
+    "chatgpt": "ChatGPT",
+    "chatgptSees": "OpenAI",
+    "chatgptCosts": "Plus 또는 Pro 플랜이 필요해요. 번역은 플랜 사용량에 포함돼요.",
+    "chatgptGood": "은어나 속어 번역에 강해요. 답장도 써 줄 수 있어요. 붙여넣기는 직접 해요.",
+    "key": "API 키",
+    "keySees": "DeepSeek, Claude, OpenCode 중 선택한 서비스",
+    "keyCosts": "선택한 서비스에 사용한 만큼 내요.",
+    "keyGood": "답장도 써 줄 수 있어요. 붙여넣기는 직접 해요.",
+    "only": "온라인 번역기에는 요청한 텍스트만 보내요. 화면 이미지는 PC 밖으로 나가지 않아요. 로그를 남기지 않고 사용 정보도 전송하지 않아요."
+  },
+  "warning": {
+    "why": "설치 파일에 아직 서명이 없어서 ‘Windows의 PC 보호’ 경고가 나올 수 있어요.",
+    "how": "‘추가 정보’를 누르고 ‘실행’을 선택하세요. 관리자 권한은 필요 없어요.",
+    "then": "처음 실행할 때 내 언어와 번역기를 골라요. 그다음부터 WordTaxi는 시계 옆에서 대기해요.",
+    "early": "아직 초기 버전이에요. 문제가 생기면 {tell}.",
+    "tell": "GitHub에 알려 주세요"
+  },
+  "end": {
+    "source": "소스 코드",
+    "terms": "이용 약관 및 개인정보 보호",
+    "license": "MIT 라이선스",
+    "brand": "로고",
+    "others": "WordTaxi는 여기에 나온 회사들과 별개의 프로젝트예요."
+  },
+  "app": {
+    "key": "Ctrl",
+    "message": "메시지:",
+    "fromTo": "{from} → {to}",
+    "nowIn": "{language} 번역 완료",
+    "undo": "{keys} 두 번 눌러 되돌리기",
+    "changeTo": "번역 언어: {language}. 언어 변경",
+    "worksIn": "사용할 앱"
+  }
+}

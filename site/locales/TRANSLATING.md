@@ -1,6 +1,6 @@
 # Translating the website
 
-`en.json` is the source. After changing it: `npx whisper-i18n todo`, translate what it lists, `npx whisper-i18n apply <file>`. The steps and rules are in `node_modules/whisper-i18n/skills/whisper-translate/SKILL.md`. The app's own rules in [src/locales/TRANSLATING.md](../../src/locales/TRANSLATING.md) hold here too: tone, names, keys and terms.
+`en.json` is the source. After changing it: `npx whisper-i18n todo`, translate what it lists, `npx whisper-i18n apply <file> --dir site/locales` (the app has a `sample` group too). The steps and rules are in `node_modules/whisper-i18n/skills/whisper-translate/SKILL.md`. The app's own rules in [src/locales/TRANSLATING.md](../../src/locales/TRANSLATING.md) hold here too: tone, names, keys and terms.
 
 After changing Chinese, Japanese or Korean, run `uv run site/fonts/make.py`, or new characters show in another font.
 
@@ -16,7 +16,7 @@ The page is a story in five short chats. Friends write to the visitor in their o
 | `app` | The app | Never translate these here. They are copied from `src/locales`, and a test compares them. |
 | The rest | The page | Like a helpful friend: plain, short words. |
 
-What each friend writes in their own language, and what they get as an answer, is in [src/cast.ts](../src/cast.ts). The `mine` texts of Spanish, Japanese, Turkish, Korean, German and Chinese are the same lines.
+What each friend writes in their own language, and what they get as an answer, is in [src/cast.ts](../src/cast.ts). The `mine` texts of Japanese, Turkish, Korean, German and Chinese are the same lines. Spanish is not: Toño writes like someone from Mexico, `mine` fits every country.
 
 ## Things to keep
 

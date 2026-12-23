@@ -44,7 +44,9 @@
 .read { grid-column: 2; justify-self: start; max-width: 100% }
 .mine { grid-column: 3; width: 100% }
 .facts { grid-column: 2 / -1; font-size: 1.12rem; line-height: 1.5 }
-.note { grid-column: 2 / -1; color: var(--ground-soft); font-size: 16px }
+.note { color: var(--ground-soft); font-size: 16px }
+#game .note { grid-column: 1 / -1; grid-row: 1; justify-self: end; line-height: 1.9rem }
+#game .theirs { grid-row: 1 }
 .facts p { max-width: 38em }
 .facts p + p { margin-top: .7em }
 .facts .strong { font: 600 1.6rem/1.25 var(--speech) }

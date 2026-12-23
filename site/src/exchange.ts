@@ -42,7 +42,7 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
     draft, reserve, draftButton);
 
   const picker = h('button', {
-    id: `read-language-${scene}`, class: 'pick',
+    id: `read-language-${scene}`, class: 'pick', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
     'aria-label': t('app.changeTo', { language: nameOf(locale) }),
     onclick: () => document.dispatchEvent(new CustomEvent('your-language', { detail: picker })),
   }, nameOf(locale), icon('down'));

@@ -19,6 +19,7 @@ function place() {
   if (!list || !opener) return;
   const edge = 8;
   const at = opener.getBoundingClientRect();
+  if (at.bottom < 0 || at.top > innerHeight) return close(); // they scrolled away from it
   list.style.maxHeight = '';
   const { width, height } = list.getBoundingClientRect();
   const under = innerHeight - at.bottom - 2 * edge;
@@ -33,25 +34,36 @@ function place() {
 function open(at: HTMLElement) {
   opener = at;
   const chosen = language.getChoice();
+  /** The list stays until the language is there. If they went on to something else, it is gone by then,
+   * and the focus stays with them. */
   const pick = (id?: string) => async () => {
-    const from = at.id;
+    const mine = list!;
+    problem.textContent = '';
+    const worked = await (id ? language.setLocale(id) : language.resetLocale().then(() => true));
+    if (list !== mine) return;
+    if (worked === false) {
+      problem.textContent = t('head.notLoaded');
+      return place();
+    }
     close();
-    await (id ? language.setLocale(id) : language.resetLocale());
     // The page was drawn again, so this is a new button.
-    (from ? document.getElementById(from) : document.getElementById('your-language'))?.focus({ preventScroll: true });
+    document.getElementById(at.id)?.focus({ preventScroll: true });
   };
+  const problem = h('p', { role: 'alert' });
   const option = (own: string, isChosen: boolean, id?: string) =>
-    h('button', { role: 'menuitemradio', 'aria-checked': isChosen, lang: id, tabindex: -1, onclick: pick(id) },
+    h('button', { role: 'menuitemradio', 'aria-checked': String(isChosen), lang: id, tabindex: -1, onclick: pick(id) },
       h('span', {}, own), isChosen && icon('tick'));
   list = h('div', { class: 'languages', role: 'menu', 'aria-label': t('head.yourLanguage') },
     option(t('head.automatic'), !chosen),
-    ...LOCALES.map((id) => option(ownName(id), chosen === id, id)));
+    ...LOCALES.map((id) => option(ownName(id), chosen === id, id)),
+    problem);
   list.addEventListener('keydown', keys);
   document.body.append(list);
   at.setAttribute('aria-expanded', 'true');
   place();
   const items = [...list.querySelectorAll('button')];
   (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0]).focus({ preventScroll: true });
+  document.activeElement?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 function keys(event: KeyboardEvent) {

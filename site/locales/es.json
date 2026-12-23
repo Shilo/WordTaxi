@@ -1,0 +1,111 @@
+{
+  "page": {
+    "title": "WordTaxi: Lleva tus palabras a cualquier idioma",
+    "description": "Lleva tus palabras a cualquier idioma. Lee los mensajes en tu idioma y responde en el suyo, en el mismo chat."
+  },
+  "head": {
+    "home": "WordTaxi, al inicio de la página",
+    "yourLanguage": "Tu idioma",
+    "automatic": "Automático",
+    "notLoaded": "No se pudo cargar ese idioma. Inténtalo de nuevo.",
+    "dark": "Modo oscuro"
+  },
+  "start": {
+    "catchphrase": "Lleva tus palabras a cualquier idioma.",
+    "what": "Lee los mensajes en tu idioma y responde en el suyo, en el mismo chat.",
+    "free": "Gratis y de código abierto, para Windows.",
+    "download": "Descargar para Windows",
+    "warns": "Puede que Windows te avise primero. Aquí te decimos por qué.",
+    "copyLink": "Copiar el enlace para tu PC",
+    "copied": "Copiado. Ábrelo en tu PC.",
+    "notCopied": "No se pudo copiar. La dirección es:",
+    "phone": "WordTaxi funciona en Windows, no en teléfonos.",
+    "sample": "Chat de ejemplo. Las traducciones se escribieron de antemano."
+  },
+  "theirs": {
+    "game": "jajaja no puede ser\nqué partidazo",
+    "since": "espera, ¿desde cuándo hablas {language}?",
+    "apps": "ok, yo también lo quiero\n¿dónde funciona?",
+    "who": "un momento\n¿¿entonces quién ve nuestro chat??",
+    "warning": "listo, ya lo descargué\n¿por qué se queja Windows ahora?"
+  },
+  "mine": {
+    "game": "¿revancha mañana?",
+    "since": "no lo hablo, solo presiono Ctrl dos veces",
+    "apps": "en Discord, y puedes agregar chats del navegador y otras apps de Windows",
+    "who-pc": "nadie, funciona en mi PC",
+    "who-chatgpt": "solo OpenAI, y solo lo que traduzco",
+    "who-key": "solo el servicio que elegí, y solo lo que traduzco",
+    "warning": "todavía no está firmado. Haz clic en “Más información” y luego en “Ejecutar de todas formas”"
+  },
+  "sample": {
+    "yourReply": "Tu respuesta",
+    "tryKeys": "Presiona dos veces {key} para traducir tu respuesta",
+    "tryTap": "Toca {key} para traducir tu respuesta",
+    "translate": "Traducir tu respuesta",
+    "enterKey": "Enter",
+    "enter": "Enviarla en este ejemplo",
+    "sent": "La enviaste tú. WordTaxi nunca lo hace.",
+    "again": "Empezar de nuevo",
+    "nowIn": "Tu respuesta ahora está en {language}: {text}",
+    "back": "Tus propias palabras están de vuelta: {text}",
+    "opened": "Se muestra la traducción: {text}",
+    "closed": "Traducción cerrada"
+  },
+  "since": {
+    "read": "Pon el puntero sobre un mensaje y presiona dos veces {key}. Un globo lo muestra en tu idioma.",
+    "write": "Escribe tu respuesta y presiona dos veces {key}. Pasa a su idioma, en el mismo cuadro. Otra vez, mientras el globo esté abierto, y vuelven tus propias palabras.",
+    "send": "WordTaxi nunca envía nada. Tú presionas Enter."
+  },
+  "apps": {
+    "discord": "Discord",
+    "discordHow": "Se hizo primero para él. El taxi está junto a lo que traducirán tus teclas: un mensaje o tu respuesta.",
+    "windows": "Chats en Edge, Chrome o Firefox, y la mayoría de los programas de Windows",
+    "windowsHow": "Agrégalos en “{worksIn}”, en la configuración. El taxi solo está junto a tu respuesta.",
+    "hidden": "Apps que ocultan su texto, como Gajim",
+    "hiddenHow": "WordTaxi lee el mensaje de una imagen de tu pantalla, así que puede haber alguna letra mal. Tu respuesta pasa por tu portapapeles, que luego recupera lo que tenía. Si el historial del portapapeles de Windows está activado, tu respuesta aparece ahí. En estas apps no hay taxi.",
+    "languages": "WordTaxi traduce a 40 idiomas, y sus propias ventanas también los hablan:"
+  },
+  "who": {
+    "legend": "Lo que traduce para ti",
+    "sees": "Quién ve el texto",
+    "costs": "Precio",
+    "good": "Bueno saberlo",
+    "pc": "Este equipo",
+    "pcSees": "Nadie",
+    "pcCosts": "Gratis. Descarga 1.4 GB y necesita 2.3 GB de memoria.",
+    "pcGood": "Entiende peor la jerga. No puede escribir una respuesta por ti.",
+    "chatgpt": "ChatGPT",
+    "chatgptSees": "OpenAI",
+    "chatgptCosts": "Necesita un plan Plus o Pro, y cuenta como uso de ese plan.",
+    "chatgptGood": "Entiende bien la jerga. También puede escribir una respuesta, que pegas tú.",
+    "key": "Clave de API",
+    "keySees": "DeepSeek, Claude u OpenCode, el que elijas",
+    "keyCosts": "Le pagas a ese servicio por lo que usas.",
+    "keyGood": "También puede escribir una respuesta, que pegas tú.",
+    "only": "Un traductor en línea solo recibe el texto que pides traducir. Las imágenes de tu pantalla se quedan en tu PC. Sin registros ni telemetría."
+  },
+  "warning": {
+    "why": "El instalador todavía no está firmado, así que Windows puede decir “Windows protegió su PC”.",
+    "how": "Elige “Más información” y luego “Ejecutar de todas formas”. No necesita permisos de administrador.",
+    "then": "La primera vez eliges tu idioma y qué traduce para ti. Después, WordTaxi espera junto al reloj.",
+    "early": "Es una versión temprana. Si algo sale mal, {tell}.",
+    "tell": "cuéntanoslo en GitHub"
+  },
+  "end": {
+    "source": "Código fuente",
+    "terms": "Términos y privacidad",
+    "license": "Licencia MIT",
+    "brand": "Logotipos",
+    "others": "WordTaxi es independiente de las empresas que se nombran aquí."
+  },
+  "app": {
+    "key": "Ctrl",
+    "message": "Mensaje:",
+    "fromTo": "De {from} a {to}",
+    "nowIn": "Ahora en {language}",
+    "undo": "Presiona dos veces {keys} para deshacer",
+    "changeTo": "A {language}. Cambiar el idioma",
+    "worksIn": "Funciona en"
+  }
+}

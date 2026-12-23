@@ -80,6 +80,8 @@ header { position: sticky; top: 0; z-index: 10; display: flex; align-items: cent
 .languages button:focus-visible { outline-offset: -2px }
 .languages [aria-checked=true] { font-weight: 600 }
 .languages .icon { flex: none }
+.languages p { grid-column: 1 / -1; padding: 6px 12px; color: var(--bad); font-size: 16px }
+.languages p:empty { display: none }
 
 /* Start */
 .start { padding: clamp(4px, 1.4vh, 20px) var(--edge-of-page) clamp(18px, 3vh, 34px) calc(var(--edge-of-page) + var(--names)) }

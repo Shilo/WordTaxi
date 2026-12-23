@@ -7,6 +7,7 @@
     "home": "WordTaxi, to the top of the page",
     "yourLanguage": "Your language",
     "automatic": "Automatic",
+    "notLoaded": "Couldn't load that language. Try again.",
     "dark": "Dark mode"
   },
   "start": {
@@ -42,7 +43,6 @@
     "tryKeys": "Double-tap {key} to translate your reply",
     "tryTap": "Tap {key} to translate your reply",
     "translate": "Translate your reply",
-    "undo": "Undo",
     "enterKey": "Enter",
     "enter": "Send it in this sample",
     "sent": "You sent it. WordTaxi never does.",
@@ -63,27 +63,27 @@
     "windows": "Chats in Edge, Chrome or Firefox, and most Windows programs",
     "windowsHow": "Add them under “{worksIn}” in the settings. The taxi stands beside your reply only.",
     "hidden": "Apps that hide their text, like Gajim",
-    "hiddenHow": "WordTaxi reads the message from a picture of your screen, so a letter can be wrong. For your reply it uses your clipboard for a moment, then puts back what was there. Your reply then also shows in the clipboard history of Windows, if you have that on. No taxi here.",
+    "hiddenHow": "WordTaxi reads the message from a picture of your screen, so a letter can be wrong. Your reply goes through your clipboard, which then gets its old content back. If the clipboard history of Windows is on, your reply shows up there. There is no taxi in these apps.",
     "languages": "WordTaxi translates into 40 languages, and its own windows speak them too:"
   },
   "who": {
     "legend": "What translates for you",
-    "sees": "Sees that text",
-    "costs": "Costs",
+    "sees": "Who sees the text",
+    "costs": "Cost",
     "good": "Good to know",
     "pc": "This PC",
     "pcSees": "Nobody",
-    "pcCosts": "Nothing. A 1.4 GB download, and 2.3 GB of memory.",
+    "pcCosts": "Free. Downloads 1.4 GB and needs 2.3 GB of memory.",
     "pcGood": "Weaker with slang. It can't write a reply for you.",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
     "chatgptCosts": "Needs a Plus or Pro plan, and counts toward its usage.",
-    "chatgptGood": "Good with slang. It can also write a reply, for you to paste.",
+    "chatgptGood": "Good with slang. It can also write a reply, which you paste yourself.",
     "key": "API key",
     "keySees": "DeepSeek, Claude or OpenCode, the one you pick",
     "keyCosts": "You pay that service for what you use.",
-    "keyGood": "It can also write a reply, for you to paste.",
-    "only": "WordTaxi reads only what you ask it to translate. It keeps no logs and has no telemetry."
+    "keyGood": "It can also write a reply, which you paste yourself.",
+    "only": "An online translator gets only the text you ask for. Pictures of your screen stay on your PC. No logs, no telemetry."
   },
   "warning": {
     "why": "The installer isn't signed yet, so Windows may say “Windows protected your PC”.",
@@ -97,7 +97,7 @@
     "terms": "Terms & privacy",
     "license": "MIT license",
     "brand": "Logos",
-    "others": "WordTaxi isn't connected with Discord, OpenAI or the other companies named here."
+    "others": "WordTaxi is independent of the companies named here."
   },
   "app": {
     "key": "Ctrl",

@@ -52,10 +52,8 @@ function apps() {
   ]));
 }
 
-function under(scene: Scene, part: ReturnType<typeof exchange>) {
+function under(scene: Exclude<Scene, 'game'>, part: ReturnType<typeof exchange>) {
   switch (scene) {
-    case 'game':
-      return h('p', { class: 'note' }, t('start.sample'));
     case 'since':
       return facts(p(...fill(t('since.read'), { key: key() })), p(...fill(t('since.write'), { key: key() })), h('p', { class: 'strong' }, t('since.send')));
     case 'apps':
@@ -74,7 +72,8 @@ function under(scene: Scene, part: ReturnType<typeof exchange>) {
 
 function scene(name: Scene) {
   const part = exchange(name, { enter: name === 'since' });
-  part.element.append(under(name, part)); // what stands beside whom is a matter of the grid
+  if (name === 'game') part.element.prepend(h('p', { class: 'note' }, t('start.sample')));
+  else part.element.append(under(name, part)); // what stands beside whom is a matter of the grid
   return h('section', { class: 'scene', id: name, 'data-voice': writer(name).language }, part.element);
 }
 
@@ -90,7 +89,8 @@ export function page() {
     h('h1', {}, t('start.catchphrase')),
     h('div', { class: 'pitch' },
       h('p', {}, h('span', { class: 'what' }, t('start.what')), ' ', h('span', {}, t('start.free'))),
-      h('div', { class: 'go' }, first, h('a', { class: 'why', href: '#warning' }, t('start.warns')))));
+      h('div', { class: 'go' }, first,
+        onPhone ? h('p', { class: 'why' }, t('start.phone')) : h('a', { class: 'why', href: '#warning' }, t('start.warns')))));
 
   const main = h('main', { class: onPhone ? 'on-phone' : undefined }, start, ...SCENES.map(scene));
   const bar = h('div', { class: 'bar' }, ctrlKey(), getIt());
@@ -101,7 +101,7 @@ export function page() {
   watch = new IntersectionObserver((seen) => {
     for (const { target, isIntersecting } of seen) isIntersecting ? inSight.add(target) : inSight.delete(target);
     document.body.classList.toggle('has-button', inSight.size > 0);
-  });
+  }, { rootMargin: '-72px 0px 0px' }); // what is behind the header is not in sight
   watch.observe(first);
   watch.observe(last);
 
