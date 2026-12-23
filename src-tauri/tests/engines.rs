@@ -1,6 +1,11 @@
 //! Real services. Run with `cargo test --test engines -- --ignored --nocapture`.
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    net::TcpStream,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use tokio::time::{sleep, timeout};
 use wordtaxi::{
     App,
     marked::{Kind, Mark, Marked, Run},
@@ -133,6 +138,64 @@ async fn the_local_model_keeps_the_look() {
         println!("{seconds:.1} s\n{old:.700}\n->\n{new:.700}\n");
         assert_eq!(new.lines().count(), old.lines().count());
     }
+}
+
+/// Its memory is free again while nobody translates. Also in WORDTAXI_FOLDER.
+#[tokio::test]
+#[ignore = "needs the model"]
+async fn the_local_model_goes_when_idle_and_comes_back() {
+    let folder = std::env::var_os("WORDTAXI_FOLDER").expect("WORDTAXI_FOLDER");
+    let mut app = app(folder.into(), Engine::Local);
+    let idle = Duration::from_secs(2);
+    Arc::get_mut(&mut app).unwrap().local.idle = idle;
+    let translate = async |text: &str| {
+        translate::translate(&app, &text.into(), "English", Direction::Theirs).await
+    };
+    let line = |i| format!("El día {i} compré pan para {i} personas y luego volví a casa.\n");
+    let long: String = (2..10).map(line).collect();
+
+    let (first, _) = app.local.start().await.unwrap();
+    let left = end_of(&first).await;
+    println!("ended {:.1} s after loading", left.as_secs_f32());
+    assert!(left > idle * 3 / 4);
+
+    let start = Instant::now();
+    translate("hola, ¿qué tal?").await.unwrap();
+    println!("back in {:.1} s", start.elapsed().as_secs_f32());
+    let (second, _) = app.local.start().await.unwrap();
+    assert_ne!(second, first);
+
+    let start = Instant::now();
+    translate(&long).await.unwrap();
+    println!("a long one took {:.1} s", start.elapsed().as_secs_f32());
+    assert!(start.elapsed() > idle * 3 / 2, "too short to show anything");
+    let (same, _) = app.local.start().await.unwrap();
+    assert_eq!(same, second, "it ended in the middle");
+
+    let given_up = timeout(idle / 2, translate(&long)).await;
+    assert!(given_up.is_err(), "too short to give up on");
+    let left = end_of(&second).await;
+    println!("ended {:.1} s after giving up", left.as_secs_f32());
+    assert!(left > idle * 3 / 4);
+
+    // As when the user picks another translator, and then this one again.
+    let (third, _) = app.local.start().await.unwrap();
+    app.local.stop().await;
+    let left = end_of(&third).await;
+    println!("ended {:.1} s after stopping it", left.as_secs_f32());
+    assert!(left < idle / 2);
+    translate("hola, ¿qué tal?").await.unwrap();
+}
+
+/// Waits until the model's process is gone: then nothing takes connections there anymore.
+async fn end_of(url: &str) -> Duration {
+    let address = url.trim_start_matches("http://").parse().unwrap();
+    let start = Instant::now();
+    while TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_ok() {
+        assert!(start.elapsed() < Duration::from_secs(10), "it doesn't end");
+        sleep(Duration::from_millis(50)).await;
+    }
+    start.elapsed()
 }
 
 /// Lines of these kinds, with some marks in Markdown.
