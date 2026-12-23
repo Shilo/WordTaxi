@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 SITE = HERE.parent
 SOURCE = "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/"
 # The Latin letters of all languages of the site, and the punctuation of the others.
-LATIN = {chr(c) for c in [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2027), 0x2030, 0x2039, 0x203A, 0x20AC, 0x2192]}
+LATIN = {chr(c) for c in [*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2027), 0x202F, 0x2030, 0x2039, 0x203A, 0x20AC, 0x2192]}
 
 
 def words(value):

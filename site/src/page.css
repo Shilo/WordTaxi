@@ -29,9 +29,13 @@
 :lang(ja) { --speech: 'Fredoka letters', 'M PLUS', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif }
 :lang(ko) { --speech: 'Fredoka letters', Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif }
 :lang(zh) { --speech: 'Fredoka letters', 'Noto SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif }
-html:lang(ja) { font-family: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif; line-break: strict; word-break: auto-phrase }
-html:lang(ko) { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all }
+html:lang(ja) { font-family: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif }
+html:lang(ko) { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif }
 html:lang(zh) { font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', system-ui, sans-serif }
+/* Lines break as each text needs it, also a Chinese one on a Korean page */
+[lang] { word-break: normal }
+[lang=ja] { line-break: strict; word-break: auto-phrase }
+[lang=ko] { word-break: keep-all }
 
 body { background: var(--page); padding-bottom: var(--bar) }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
@@ -85,7 +89,7 @@ header { position: sticky; top: 0; z-index: 10; display: flex; align-items: cent
 
 /* Start */
 .start { padding: clamp(4px, 1.4vh, 20px) var(--edge-of-page) clamp(18px, 3vh, 34px) calc(var(--edge-of-page) + var(--names)) }
-h1 { font: 600 clamp(2.15rem, 4.55vw, 5rem)/1.03 var(--speech); letter-spacing: -.012em; text-wrap: balance }
+h1 { font: 600 clamp(2.15rem, 4.3vw, 4.8rem)/1.03 var(--speech); letter-spacing: -.012em; text-wrap: balance }
 :is(h1, .meaning, .draft):is(:lang(ja), :lang(ko), :lang(zh)) { letter-spacing: 0; line-height: 1.2 }
 .pitch { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; margin-top: clamp(10px, 1.6vh, 18px) }
 .pitch p { max-width: 36em; font-size: 1.12rem; line-height: 1.42 }

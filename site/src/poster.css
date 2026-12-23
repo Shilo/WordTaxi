@@ -25,19 +25,19 @@
 .theirs { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid }
 .theirs .name { grid-column: 1; font: 500 1.45rem/1.3 var(--speech); color: var(--ground-soft); overflow-wrap: anywhere }
 .big { grid-column: 2 / -1; overflow-wrap: break-word }
-.big .line { display: block }
+.big .line { display: block; text-wrap: balance } /* never one word alone at the end */
 
 /* Loud and quick, all in one breath */
 [data-voice=es] .big { font: 700 11.1cqw/.87 Fredoka, sans-serif; letter-spacing: -.028em; margin-top: -.06em }
 /* From the top down, as in a book */
 [data-voice=ja] .big { font: 400 min(17vh, 10.6cqw, 13rem)/1.1 Dela, 'Yu Gothic UI', sans-serif; writing-mode: vertical-rl }
 /* Tall and close, to say more at once */
-[data-voice=tr] .big { font: 700 10.9cqw/.94 Fredoka, sans-serif; font-stretch: 75%; letter-spacing: -.012em }
+[data-voice=tr] .big { font: 700 9.8cqw/.94 Fredoka, sans-serif; font-stretch: 75%; letter-spacing: -.012em }
 /* Every syllable is a block, and the last ones get louder */
 [data-voice=ko] .big { font: 400 9cqw/1.04 Bagel, 'Malgun Gothic', sans-serif; letter-spacing: -.02em; word-break: keep-all }
 [data-voice=ko] .big .line:last-child { font-size: 2.05em; line-height: .98 }
 /* Thin and dry */
-[data-voice=de] .big { font: 300 6.6cqw/1.06 Fredoka, sans-serif; font-stretch: 112%; letter-spacing: -.02em }
+[data-voice=de] .big { font: 300 7.2cqw/1.02 Fredoka, sans-serif; font-stretch: 112%; letter-spacing: -.02em }
 [data-voice=zh-Hans] .big { font: 400 13.5cqw/1.04 Huangyou, 'Microsoft YaHei UI', sans-serif }
 
 /* Where things stand */
@@ -80,11 +80,11 @@
   .theirs .name { font-size: 1.15rem }
   [data-voice=es] .big { font-size: 19.2cqw }
   [data-voice=ja] .big { font-size: 21cqw }
-  [data-voice=tr] .big { font-size: 21.5cqw }
+  [data-voice=tr] .big { font-size: 20.4cqw }
   [data-voice=ko] .big { font-size: 15.2cqw }
   [data-voice=ko] .big .line:last-child { font-size: 2.2em }
   [data-voice=de] .big { font-size: 13.2cqw }
-  [data-voice=zh-Hans] .big { font-size: 24cqw }
+  [data-voice=zh-Hans] .big { font-size: 21.5cqw }
   #since[data-voice=zh-Hans] .big { font-size: 22cqw }
   #since .big { margin: 0 .16em 0 auto; padding: 0 }
   .facts { font-size: 1.05rem }

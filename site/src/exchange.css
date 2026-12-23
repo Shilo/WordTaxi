@@ -230,6 +230,11 @@
   .exchange .enter .icon { display: none }
 }
 
+/* The smallest phones: the longest words of French and Turkish still fit into one line. */
+@container (max-width: 320px) {
+  .exchange .box { font-size: 1.3rem }
+}
+
 @media (max-width: 820px) {
   .ctrl-key { inline-size: 4.95rem; block-size: 3.3rem; font-size: 1.05rem }
 }
