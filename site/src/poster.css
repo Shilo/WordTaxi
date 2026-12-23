@@ -60,9 +60,10 @@
 #since .exchange { grid-template-columns: var(--names) minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr }
 #since .theirs { grid-row: 1 / span 3 }
 #since .name { grid-row: 1 }
-#since .big { grid-column: 3; padding-inline-start: .06em; margin-inline-start: .1em; margin-right: .12em }
+#since .big { grid-column: 3; padding-inline-start: .06em; margin-inline-start: .1em; margin-right: .12em; margin-left: .17em }
 #since :is(.read, .mine, .facts) { grid-column: 2 }
 #since .read { grid-row: 1 }
+#since .meaning { max-inline-size: 13em }
 #since .mine { grid-row: 2 }
 #since .facts { grid-row: 3; margin-top: 12px }
 #since .line + .line { margin: 0 }
