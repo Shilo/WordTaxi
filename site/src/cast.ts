@@ -11,7 +11,7 @@ export interface Person {
   language: Locale;
   name: string;
   /** What they write, a line for each of their messages. Only the stand-in has all of them. Chinese has no
-   * spaces, so \u200b says where a line may break. */
+   * spaces, so \u200b says where a line may break, and \u00a0 where not. */
   says: Partial<Record<Scene, string>>;
   /** Your reply in their language, the way someone there types it. */
   hears: Record<Exclude<Scene, 'who'>, string> & Record<`who-${Translator}`, string>;
@@ -101,7 +101,7 @@ const people = {
     },
     hears: {
       game: '明天再打一把？',
-      since: '不会啊，我就按了两下 Ctrl',
+      since: '不会啊，我就\u200b按了两下\u00a0Ctrl',
       apps: 'Discord 能用，网页聊天和别的 Windows 软件也能自己加',
       'who-pc': '没人看，在我电脑上翻的',
       'who-chatgpt': '只有 OpenAI，而且只看我翻译的那段',

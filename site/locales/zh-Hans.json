@@ -31,7 +31,7 @@
   },
   "mine": {
     "game": "明天再打一把？",
-    "since": "不会啊，我就按了两下 Ctrl",
+    "since": "不会啊，我就\u200b按了两下\u00a0Ctrl",
     "apps": "Discord 能用，网页聊天和别的 Windows 软件也能自己加",
     "who-pc": "没人看，在我电脑上翻的",
     "who-chatgpt": "只有 OpenAI，而且只看我翻译的那段",
