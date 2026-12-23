@@ -27,16 +27,16 @@
     "since": "eh bentar, sejak kapan kamu bisa bahasa {language}?",
     "apps": "ok aku juga mau\nbisa dipakai di mana aja?",
     "who": "bentar\nterus siapa yang bisa lihat chat kita??",
-    "warning": "ok, udah aku unduh\nkok Windows protes ya?"
+    "warning": "oke, udah aku download\nkok Windows protes ya?"
   },
   "mine": {
     "game": "besok tanding ulang?",
     "since": "nggak bisa kok, aku cuma tekan Ctrl dua kali",
-    "apps": "di Discord, terus bisa ditambah chat di browser dan aplikasi Windows lain",
+    "apps": "bisa di Discord. Chat browser dan aplikasi Windows lain juga bisa ditambah",
     "who-pc": "nggak ada, jalannya di PC-ku",
     "who-chatgpt": "cuma OpenAI, dan cuma yang aku terjemahkan",
     "who-key": "cuma layanan yang aku pilih, dan cuma yang aku terjemahkan",
-    "warning": "belum ditandatangani. Klik “Info lebih lanjut” (More info), lalu “Tetap jalankan” (Run anyway)"
+    "warning": "belum ditandatangani. Klik “Info lebih lanjut”, lalu “Tetap jalankan”"
   },
   "sample": {
     "yourReply": "Balasanmu",
@@ -45,26 +45,26 @@
     "translate": "Terjemahkan balasanmu",
     "enterKey": "Enter",
     "enter": "Kirim di contoh ini",
-    "sent": "Kamu yang mengirimnya. WordTaxi tidak pernah.",
+    "sent": "Kamu yang mengirimnya. WordTaxi tidak akan mengirim balasan untukmu.",
     "again": "Mulai lagi",
     "nowIn": "Balasanmu sekarang dalam bahasa {language}: {text}",
-    "back": "Kata-katamu sendiri sudah kembali: {text}",
+    "back": "Teks awalmu sudah kembali: {text}",
     "opened": "Terjemahan ditampilkan: {text}",
     "closed": "Terjemahan ditutup"
   },
   "since": {
-    "read": "Arahkan mouse ke sebuah pesan dan tekan {key} dua kali. Sebuah balon menampilkannya dalam bahasamu.",
-    "write": "Ketik balasanmu dan tekan {key} dua kali. Balasanmu berganti ke bahasa mereka, di kotak yang sama. Sekali lagi selagi balonnya terbuka, dan kata-katamu sendiri kembali.",
+    "read": "Arahkan kursor ke pesan dan tekan {key} dua kali. Terjemahannya muncul dalam bahasamu.",
+    "write": "Ketik balasanmu dan tekan {key} dua kali. Terjemahannya muncul di kotak yang sama, dalam bahasa lawan bicaramu. Untuk mengembalikan teks awal, tekan tombol itu dua kali lagi selagi terjemahan masih terbuka.",
     "send": "WordTaxi tidak pernah mengirim apa pun. Kamu sendiri yang menekan Enter."
   },
   "apps": {
     "discord": "Discord",
-    "discordHow": "WordTaxi pertama kali dibuat untuk Discord. Taksinya ada di samping teks yang akan diterjemahkan tombolmu: sebuah pesan atau balasanmu.",
+    "discordHow": "WordTaxi awalnya dibuat untuk Discord. Taksi menunjukkan teks yang akan diterjemahkan saat kamu memakai pintasan: pesan atau balasanmu.",
     "windows": "Chat di Edge, Chrome, atau Firefox, dan sebagian besar program Windows",
     "windowsHow": "Tambahkan di “{worksIn}” dalam pengaturan. Taksinya hanya ada di samping balasanmu.",
     "hidden": "Aplikasi yang menyembunyikan teksnya, seperti Gajim",
-    "hiddenHow": "WordTaxi membaca pesan dari gambar layarmu, jadi mungkin ada huruf yang salah. Balasanmu lewat papan klip, yang setelah itu berisi seperti semula. Jika riwayat papan klip Windows aktif, balasanmu muncul di sana. Tidak ada taksi di aplikasi ini.",
-    "languages": "WordTaxi menerjemahkan ke 40 bahasa, dan jendelanya sendiri juga memakai semuanya:"
+    "hiddenHow": "WordTaxi membaca pesan dari tangkapan layar, jadi bisa salah membaca huruf. Untuk menerjemahkan balasan, WordTaxi memakai papan klip sebentar lalu mengembalikan isinya. Kalau riwayat papan klip Windows aktif, balasanmu tersimpan di sana. Taksi tidak muncul di aplikasi seperti ini.",
+    "languages": "WordTaxi bisa menerjemahkan ke 40 bahasa. Tampilannya juga tersedia dalam 40 bahasa itu:"
   },
   "who": {
     "legend": "Yang menerjemahkan untukmu",
@@ -77,18 +77,18 @@
     "pcGood": "Kurang bagus untuk bahasa gaul. Tidak bisa menulis balasan untukmu.",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
-    "chatgptCosts": "Butuh paket Plus atau Pro, dan dihitung dalam pemakaiannya.",
+    "chatgptCosts": "Perlu paket Plus atau Pro. Terjemahan dihitung dalam batas pemakaian paketmu.",
     "chatgptGood": "Bagus untuk bahasa gaul. Bisa juga menulis balasan, yang kamu tempel sendiri.",
     "key": "Kunci API",
     "keySees": "DeepSeek, Claude, atau OpenCode, sesuai pilihanmu",
     "keyCosts": "Kamu membayar layanan itu sesuai pemakaian.",
     "keyGood": "Bisa juga menulis balasan, yang kamu tempel sendiri.",
-    "only": "Penerjemah online hanya menerima teks yang kamu minta untuk diterjemahkan. Gambar layarmu tetap di PC-mu. Tanpa log, tanpa telemetri."
+    "only": "Penerjemah online hanya menerima teks yang kamu pilih. Tangkapan layar tetap di PC-mu. Tanpa log dan telemetri."
   },
   "warning": {
     "why": "Penginstalnya belum ditandatangani, jadi Windows mungkin menampilkan “Windows melindungi PC Anda”.",
-    "how": "Pilih “Info lebih lanjut” (More info), lalu “Tetap jalankan” (Run anyway). Tidak perlu hak administrator.",
-    "then": "Saat pertama dibuka, kamu memilih bahasamu dan yang menerjemahkan untukmu. Setelah itu, WordTaxi menunggu di samping jam.",
+    "how": "Pilih “Info lebih lanjut”, lalu “Tetap jalankan”. Tidak perlu hak administrator.",
+    "then": "Saat pertama membuka WordTaxi, pilih bahasa dan penerjemahmu. Setelah itu, WordTaxi ada di samping jam.",
     "early": "Ini versi awal. Jika ada yang tidak beres, {tell}.",
     "tell": "beri tahu kami di GitHub"
   },

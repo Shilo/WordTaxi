@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "WordTaxi : Emmène vos mots dans toutes les langues",
+    "title": "WordTaxi : Emmène vos mots dans toutes les langues",
     "description": "Emmène vos mots dans toutes les langues. Lisez les messages dans votre langue et répondez dans la leur, directement dans la discussion."
   },
   "head": {
@@ -18,25 +18,25 @@
     "warns": "Windows peut d’abord afficher un avertissement. Voici pourquoi.",
     "copyLink": "Copier le lien pour votre PC",
     "copied": "Copié. Ouvrez-le sur votre PC.",
-    "notCopied": "Impossible de copier. L’adresse est :",
+    "notCopied": "Impossible de copier. L’adresse est :",
     "phone": "WordTaxi fonctionne sous Windows, pas sur les téléphones.",
-    "sample": "Discussion d’exemple. Ses traductions ont été écrites à l’avance."
+    "sample": "Exemple de discussion. Les traductions sont déjà prêtes."
   },
   "theirs": {
     "game": "mdrrr c’est pas vrai\nquel match",
-    "since": "attends, depuis quand tu parles {language} ?",
-    "apps": "ok moi aussi je le veux\nça marche où ?",
-    "who": "attends\ndonc qui voit notre discussion ??",
-    "warning": "c’est bon, je l’ai téléchargé\npourquoi Windows râle maintenant ?"
+    "since": "attends, depuis quand tu parles {language} ?",
+    "apps": "ok je veux aussi\nça marche où ?",
+    "who": "attends\ndonc qui voit notre discussion ??",
+    "warning": "c’est bon, je l’ai téléchargé\npourquoi Windows râle maintenant ?"
   },
   "mine": {
-    "game": "revanche demain ?",
-    "since": "je le parle pas, j’appuie juste deux fois sur Ctrl",
+    "game": "revanche demain ?",
+    "since": "je sais pas le parler, j’appuie juste deux fois sur Ctrl",
     "apps": "sur Discord, et tu peux ajouter les chats du navigateur et d’autres applis Windows",
     "who-pc": "personne, ça tourne sur mon PC",
     "who-chatgpt": "juste OpenAI, et juste ce que je traduis",
     "who-key": "juste le service que j’ai choisi, et juste ce que je traduis",
-    "warning": "il n’est pas encore signé. Clique sur « Informations complémentaires », puis sur « Exécuter quand même »"
+    "warning": "il n’est pas encore signé. Clique sur « Informations complémentaires », puis sur « Exécuter quand même »"
   },
   "sample": {
     "yourReply": "Votre réponse",
@@ -47,24 +47,24 @@
     "enter": "L’envoyer dans cet exemple",
     "sent": "C’est vous qui l’avez envoyée. WordTaxi ne le fait jamais.",
     "again": "Recommencer",
-    "nowIn": "Votre réponse est maintenant en {language} : {text}",
-    "back": "Vos propres mots sont de retour : {text}",
-    "opened": "Traduction affichée : {text}",
+    "nowIn": "Votre réponse est maintenant en {language} : {text}",
+    "back": "Votre texte d’origine est revenu : {text}",
+    "opened": "Traduction affichée : {text}",
     "closed": "Traduction fermée"
   },
   "since": {
-    "read": "Placez la souris sur un message et appuyez deux fois sur {key}. Une bulle l’affiche dans votre langue.",
-    "write": "Écrivez votre réponse et appuyez deux fois sur {key}. Elle passe dans leur langue, dans la même zone de texte. Encore une fois, tant que la bulle est ouverte, et vos propres mots reviennent.",
+    "read": "Survolez un message et appuyez deux fois sur {key}. La traduction s’affiche dans votre langue.",
+    "write": "Écrivez votre réponse et appuyez deux fois sur {key}. La traduction s’affiche dans la même zone de texte, dans la langue de l’autre personne. Appuyez à nouveau deux fois sur la touche pendant que la traduction est affichée pour retrouver votre texte.",
     "send": "WordTaxi n’envoie jamais rien. C’est vous qui appuyez sur Entrée."
   },
   "apps": {
     "discord": "Discord",
-    "discordHow": "WordTaxi a d’abord été fait pour lui. Le taxi se tient à côté de ce que vos touches vont traduire : un message ou votre réponse.",
+    "discordHow": "WordTaxi a d’abord été conçu pour Discord. Le taxi indique ce que le raccourci va traduire : un message ou votre réponse.",
     "windows": "Les discussions dans Edge, Chrome ou Firefox, et la plupart des programmes Windows",
-    "windowsHow": "Ajoutez-les sous « {worksIn} » dans les paramètres. Le taxi se tient seulement à côté de votre réponse.",
+    "windowsHow": "Ajoutez-les sous « {worksIn} » dans les paramètres. Le taxi se tient seulement à côté de votre réponse.",
     "hidden": "Les applis qui cachent leur texte, comme Gajim",
-    "hiddenHow": "WordTaxi lit le message sur une image de votre écran, donc une lettre peut être fausse. Votre réponse passe par votre presse-papiers, qui retrouve ensuite son contenu. Si l’historique du presse-papiers de Windows est activé, votre réponse y apparaît. Il n’y a pas de taxi dans ces applis.",
-    "languages": "WordTaxi traduit vers 40 langues, et ses propres fenêtres les parlent aussi :"
+    "hiddenHow": "WordTaxi lit le message sur une image de votre écran et peut se tromper de lettre. Il utilise le presse-papiers pour traduire votre réponse, puis remet son ancien contenu. Si l’historique du presse-papiers de Windows est activé, votre réponse y reste. Ces applis n’affichent pas le taxi.",
+    "languages": "WordTaxi traduit dans 40 langues. Son interface est disponible dans ces mêmes langues :"
   },
   "who": {
     "legend": "Ce qui traduit pour vous",
@@ -77,18 +77,18 @@
     "pcGood": "Moins à l’aise avec l’argot. Ne peut pas écrire une réponse à votre place.",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
-    "chatgptCosts": "Nécessite un forfait Plus ou Pro, et compte dans son utilisation.",
+    "chatgptCosts": "Il faut un abonnement Plus ou Pro. Les traductions comptent dans les limites d’utilisation de votre abonnement.",
     "chatgptGood": "À l’aise avec l’argot. Peut aussi écrire une réponse, que vous collez vous-même.",
     "key": "Clé API",
     "keySees": "DeepSeek, Claude ou OpenCode, celui que vous choisissez",
-    "keyCosts": "Vous payez à ce service ce que vous utilisez.",
+    "keyCosts": "Vous payez le service choisi en fonction de votre utilisation.",
     "keyGood": "Peut aussi écrire une réponse, que vous collez vous-même.",
-    "only": "Un traducteur en ligne ne reçoit que le texte que vous demandez de traduire. Les images de votre écran restent sur votre PC. Pas de journaux, pas de télémétrie."
+    "only": "Le traducteur en ligne reçoit uniquement le texte que vous lui soumettez. Les images de votre écran restent sur votre PC. Pas de journaux ni de télémétrie."
   },
   "warning": {
-    "why": "Le programme d’installation n’est pas encore signé, donc Windows peut afficher « Windows a protégé votre ordinateur ».",
-    "how": "Choisissez « Informations complémentaires », puis « Exécuter quand même ». Aucun droit d’administrateur n’est nécessaire.",
-    "then": "Au premier démarrage, vous choisissez votre langue et ce qui traduit pour vous. Ensuite, WordTaxi attend à côté de l’horloge.",
+    "why": "Le programme d’installation n’est pas encore signé, donc Windows peut afficher « Windows a protégé votre ordinateur ».",
+    "how": "Choisissez « Informations complémentaires », puis « Exécuter quand même ». Aucun droit d’administrateur n’est nécessaire.",
+    "then": "Au premier démarrage, choisissez votre langue et votre traducteur. Ensuite, WordTaxi reste à côté de l’horloge.",
     "early": "C’est une première version. Si quelque chose ne va pas, {tell}.",
     "tell": "dites-le-nous sur GitHub"
   },

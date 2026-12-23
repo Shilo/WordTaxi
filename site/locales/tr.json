@@ -32,11 +32,11 @@
   "mine": {
     "game": "yarın rövanş?",
     "since": "konuşamıyorum ya, Ctrl’ye iki kere basıyorum",
-    "apps": "Discord’da çalışıyor, tarayıcıdaki sohbetleri ve başka Windows uygulamalarını da ekleyebiliyorsun",
+    "apps": "Discord’da. Tarayıcı sohbetleri ve başka Windows uygulamaları da eklenebiliyor",
     "who-pc": "kimse, benim bilgisayarda çalışıyor",
     "who-chatgpt": "sadece OpenAI, o da sadece çevirdiğimi",
     "who-key": "sadece seçtiğim servis, o da sadece çevirdiğimi",
-    "warning": "daha imzalanmadı. “Ek bilgi”ye, sonra “Yine de çalıştır”a tıkla"
+    "warning": "daha imzalanmadı. “Ek bilgi” → “Yine de çalıştır”"
   },
   "sample": {
     "yourReply": "Yanıtınız",

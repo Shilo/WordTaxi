@@ -1,7 +1,7 @@
 {
   "page": {
-    "title": "WordTaxi：让你的话用任何语言说出来",
-    "description": "让你的话用任何语言说出来。不离开聊天窗口，就能用自己的语言读消息，用对方的语言回复。"
+    "title": "WordTaxi：把你的话带进每一种语言",
+    "description": "把你的话带进每一种语言。不离开聊天窗口，就能用自己的语言读消息，用对方的语言回复。"
   },
   "head": {
     "home": "WordTaxi，返回页首",
@@ -11,7 +11,7 @@
     "dark": "深色模式"
   },
   "start": {
-    "catchphrase": "让你的话用任何语言说出来。",
+    "catchphrase": "把你的话带进每一种语言。",
     "what": "不离开聊天窗口，就能用自己的语言读消息，用对方的语言回复。",
     "free": "免费开源，适用于 Windows。",
     "download": "下载 Windows 版",
@@ -94,7 +94,7 @@
   },
   "end": {
     "source": "源代码",
-    "terms": "条款和隐私",
+    "terms": "条款与隐私",
     "license": "MIT 许可证",
     "brand": "标志",
     "others": "WordTaxi 独立于此处提到的公司。"

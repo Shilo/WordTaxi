@@ -53,11 +53,11 @@ const people = {
     hears: {
       game: 'yarın rövanş?',
       since: 'konuşamıyorum ya, Ctrl’ye iki kere basıyorum',
-      apps: 'Discord’da çalışıyor, tarayıcıdaki sohbetleri ve başka Windows uygulamalarını da ekleyebiliyorsun',
+      apps: 'Discord’da. Tarayıcı sohbetleri ve başka Windows uygulamaları da eklenebiliyor',
       'who-pc': 'kimse, benim bilgisayarda çalışıyor',
       'who-chatgpt': 'sadece OpenAI, o da sadece çevirdiğimi',
       'who-key': 'sadece seçtiğim servis, o da sadece çevirdiğimi',
-      warning: 'daha imzalanmadı. “Ek bilgi”ye, sonra “Yine de çalıştır”a tıkla',
+      warning: 'daha imzalanmadı. “Ek bilgi” → “Yine de çalıştır”',
     },
   },
   haram: {
@@ -67,11 +67,11 @@ const people = {
     hears: {
       game: '내일 한 판 더?',
       since: '나 못해 ㅋㅋ Ctrl 두 번 누르는 거야',
-      apps: '디스코드에서 되고, 브라우저 채팅이나 다른 윈도우 앱도 추가할 수 있어',
+      apps: '디스코드. 브라우저 채팅이나 다른 윈도우 앱도 추가할 수 있어',
       'who-pc': '아무도 안 봐, 내 컴퓨터에서 번역해',
       'who-chatgpt': 'OpenAI만 봐, 그것도 번역하는 글만',
       'who-key': '내가 고른 서비스만 봐, 그것도 번역하는 글만',
-      warning: '아직 서명이 안 돼 있어서 그래. ‘추가 정보’ 누르고 ‘실행’ 눌러',
+      warning: '아직 서명이 안 됐어. ‘추가 정보’ → ‘실행’',
     },
   },
   jörn: {

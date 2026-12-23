@@ -24,7 +24,7 @@
   },
   "theirs": {
     "game": "hahaha nicht dein Ernst\nwas für ein Spiel",
-    "since": "warte, seit wann sprichst du {language}?",
+    "since": "warte, seit wann kannst du {language}?",
     "apps": "ok, das will ich auch\nwo geht das?",
     "who": "Moment mal\nwer sieht dann unseren Chat??",
     "warning": "ok, hab's runtergeladen\nwieso meckert Windows jetzt?"
@@ -54,17 +54,17 @@
   },
   "since": {
     "read": "Zeig auf eine Nachricht und drück zweimal {key}. Eine Sprechblase zeigt sie in deiner Sprache.",
-    "write": "Schreib deine Antwort und drück zweimal {key}. Sie wechselt in die Sprache der anderen, im selben Textfeld. Noch einmal, solange die Sprechblase offen ist, und deine eigenen Worte sind wieder da.",
+    "write": "Schreib deine Antwort und drück zweimal {key}. Die Übersetzung erscheint im selben Textfeld in der Sprache deines Gegenübers. Drück die Taste noch zweimal, solange die Übersetzung offen ist, um deinen Text zurückzuholen.",
     "send": "WordTaxi schickt nie etwas ab. Enter drückst du selbst."
   },
   "apps": {
     "discord": "Discord",
-    "discordHow": "Dafür wurde es zuerst gemacht. Das Taxi steht neben dem, was deine Tasten übersetzen: einer Nachricht oder deiner Antwort.",
+    "discordHow": "WordTaxi wurde zuerst für Discord entwickelt. Das Taxi zeigt, was der Kurzbefehl übersetzt: eine Nachricht oder deine Antwort.",
     "windows": "Chats in Edge, Chrome oder Firefox und die meisten Windows-Programme",
     "windowsHow": "Füg sie in den Einstellungen unter „{worksIn}“ hinzu. Das Taxi steht dort nur neben deiner Antwort.",
     "hidden": "Apps, die ihren Text verbergen, wie Gajim",
-    "hiddenHow": "WordTaxi liest die Nachricht von einem Bild deines Bildschirms ab, deshalb kann ein Buchstabe falsch sein. Deine Antwort läuft über deine Zwischenablage, die danach ihren alten Inhalt zurückbekommt. Wenn der Zwischenablageverlauf von Windows an ist, steht deine Antwort auch dort. Ein Taxi gibt es in diesen Apps nicht.",
-    "languages": "WordTaxi übersetzt in 40 Sprachen, und auch seine eigenen Fenster sprechen sie:"
+    "hiddenHow": "WordTaxi liest die Nachricht aus einem Bildschirmfoto und kann dabei Buchstaben verwechseln. Für deine Antwort nutzt WordTaxi kurz die Zwischenablage und stellt danach den alten Inhalt wieder her. Wenn der Windows-Zwischenablageverlauf aktiv ist, bleibt deine Antwort dort stehen. In diesen Apps gibt es kein Taxi.",
+    "languages": "WordTaxi kann in 40 Sprachen übersetzen. Die Oberfläche gibt es in denselben Sprachen:"
   },
   "who": {
     "legend": "Was für dich übersetzt",
@@ -77,18 +77,18 @@
     "pcGood": "Versteht Slang schlechter. Kann keine Antwort für dich schreiben.",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
-    "chatgptCosts": "Nur mit Plus- oder Pro-Abo. Zählt zu dessen Nutzung.",
+    "chatgptCosts": "Nur mit Plus- oder Pro-Abo. Übersetzungen zählen zum Nutzungslimit deines Abos.",
     "chatgptGood": "Versteht Slang gut. Kann auch eine Antwort schreiben, die du selbst einfügst.",
     "key": "API-Schlüssel",
     "keySees": "DeepSeek, Claude oder OpenCode, je nachdem, was du wählst",
-    "keyCosts": "Du zahlst diesem Dienst, was du nutzt.",
+    "keyCosts": "Du zahlst beim gewählten Dienst nach Verbrauch.",
     "keyGood": "Kann auch eine Antwort schreiben, die du selbst einfügst.",
-    "only": "Ein Online-Übersetzer bekommt nur den Text, den du übersetzen lässt. Bilder deines Bildschirms bleiben auf deinem PC. Keine Protokolle, keine Telemetrie."
+    "only": "Der Online-Übersetzer bekommt nur den Text, den du ihm übergibst. Bildschirmfotos bleiben auf deinem PC. Keine Protokolle, keine Telemetrie."
   },
   "warning": {
     "why": "Das Installationsprogramm ist noch nicht signiert, deshalb sagt Windows vielleicht: „Der Computer wurde durch Windows geschützt“.",
     "how": "Wähl „Weitere Informationen“ und dann „Trotzdem ausführen“. Administratorrechte braucht es nicht.",
-    "then": "Beim ersten Start wählst du deine Sprache und was für dich übersetzt. Danach wartet WordTaxi neben der Uhr.",
+    "then": "Beim ersten Start wählst du deine Sprache und deinen Übersetzer. Danach findest du WordTaxi neben der Uhr.",
     "early": "Es ist eine frühe Version. Wenn etwas schiefgeht, {tell}.",
     "tell": "sag es uns auf GitHub"
   },

@@ -20,12 +20,12 @@
     "copied": "Copiado. Abra no seu PC.",
     "notCopied": "Não foi possível copiar. O endereço é:",
     "phone": "O WordTaxi funciona no Windows, não em celulares.",
-    "sample": "Conversa de exemplo. As traduções foram escritas antes."
+    "sample": "Conversa de exemplo, com traduções prontas."
   },
   "theirs": {
     "game": "hahaha não acredito\nque jogão",
     "since": "peraí, desde quando você fala {language}?",
-    "apps": "ok, também quero\nonde funciona?",
+    "apps": "eu também quero\nonde funciona?",
     "who": "peraí\nentão quem vê a nossa conversa??",
     "warning": "pronto, baixei\npor que o Windows tá reclamando agora?"
   },
@@ -54,17 +54,17 @@
   },
   "since": {
     "read": "Aponte para uma mensagem e pressione {key} duas vezes. Um balão mostra a mensagem no seu idioma.",
-    "write": "Digite sua resposta e pressione {key} duas vezes. Ela passa para o idioma deles, na mesma caixa. Mais uma vez, com o balão aberto, e suas próprias palavras voltam.",
+    "write": "Digite sua resposta e pressione {key} duas vezes. A tradução para o idioma da outra pessoa aparece na mesma caixa. Pressione duas vezes de novo enquanto a tradução estiver aberta para voltar ao texto original.",
     "send": "O WordTaxi nunca envia nada. É você quem pressiona Enter."
   },
   "apps": {
     "discord": "Discord",
-    "discordHow": "Foi feito primeiro para ele. O táxi fica ao lado do que suas teclas vão traduzir: uma mensagem ou sua resposta.",
+    "discordHow": "O WordTaxi foi criado primeiro para o Discord. O táxi indica o que o atalho vai traduzir: uma mensagem ou sua resposta.",
     "windows": "Chats no Edge, Chrome ou Firefox, e a maioria dos programas do Windows",
     "windowsHow": "Adicione em “{worksIn}”, nas configurações. O táxi fica só ao lado da sua resposta.",
     "hidden": "Apps que escondem o texto, como o Gajim",
-    "hiddenHow": "O WordTaxi lê a mensagem em uma imagem da sua tela, então alguma letra pode estar errada. Sua resposta passa pela área de transferência, que depois volta a ter o que tinha. Se o histórico da área de transferência do Windows estiver ativado, sua resposta aparece lá. Nesses apps não há táxi.",
-    "languages": "O WordTaxi traduz para 40 idiomas, e as janelas dele também falam todos eles:"
+    "hiddenHow": "O WordTaxi lê a mensagem em uma imagem da sua tela e pode confundir alguma letra. Ele usa a área de transferência para traduzir sua resposta e depois restaura o conteúdo anterior. Se o histórico da área de transferência do Windows estiver ativo, sua resposta fica nele. Nesses apps não há táxi.",
+    "languages": "O WordTaxi traduz para 40 idiomas. A interface do app está disponível nesses mesmos idiomas:"
   },
   "who": {
     "legend": "O que traduz para você",
@@ -77,18 +77,18 @@
     "pcGood": "Entende menos gírias. Não consegue escrever uma resposta por você.",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
-    "chatgptCosts": "Precisa de um plano Plus ou Pro, e conta como uso desse plano.",
+    "chatgptCosts": "Requer um plano Plus ou Pro. As traduções contam no limite de uso do plano.",
     "chatgptGood": "Entende bem gírias. Também pode escrever uma resposta, que você mesmo cola.",
     "key": "Chave de API",
     "keySees": "DeepSeek, Claude ou OpenCode, o que você escolher",
     "keyCosts": "Você paga a esse serviço pelo que usa.",
     "keyGood": "Também pode escrever uma resposta, que você mesmo cola.",
-    "only": "Um tradutor online recebe só o texto que você pede para traduzir. As imagens da sua tela ficam no seu PC. Sem registros, sem telemetria."
+    "only": "O tradutor online recebe só o texto que você indicar. As imagens da sua tela ficam no seu PC. Sem registros nem telemetria."
   },
   "warning": {
     "why": "O instalador ainda não é assinado, então o Windows pode dizer “O Windows protegeu o computador”.",
     "how": "Escolha “Mais informações” e depois “Executar assim mesmo”. Não precisa de permissão de administrador.",
-    "then": "Na primeira vez, você escolhe seu idioma e o que traduz para você. Depois disso, o WordTaxi espera ao lado do relógio.",
+    "then": "Na primeira vez que abrir o WordTaxi, escolha seu idioma e o tradutor. Depois, o WordTaxi fica ao lado do relógio.",
     "early": "É uma versão inicial. Se algo der errado, {tell}.",
     "tell": "conte para nós no GitHub"
   },
