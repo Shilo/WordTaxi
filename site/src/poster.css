@@ -31,7 +31,7 @@
 /* A share of the height keeps the reply in sight in a low window.
    Never `font` together with `font-stretch`: the build joins the two into a `font` that no browser takes. */
 /* Loud and quick, all in one breath */
-[data-voice=es] .big { font: 700 min(10.6cqw, 19vh)/.87 Fredoka, sans-serif; letter-spacing: -.028em; margin-top: -.06em; padding-bottom: .08em }
+[data-voice=es] .big { font: 700 min(10.6cqw, 16.5vh)/.87 Fredoka, sans-serif; letter-spacing: -.028em; margin-top: -.06em; padding-bottom: .08em }
 [data-voice=es] .big .line + .line { margin-block-start: .2em } /* the tails of "jajaja" don't reach the accent of "qué" */
 /* From the top down, as in a book */
 [data-voice=ja] .big { font: 400 min(17vh, 10.6cqw, 13rem)/1.1 Dela, 'Yu Gothic UI', sans-serif; writing-mode: vertical-rl }
@@ -88,6 +88,8 @@
   /* Beside the name, between it and the place of the taxi. A long one moves the big words down. */
   #game .note { grid-row: 1; place-self: start end; max-width: none; width: calc(100% - 7.1rem); margin-inline-end: 3.65rem; padding-top: .15rem; font-size: 15px; line-height: 1.3; text-align: start; text-wrap: pretty }
   #game .theirs { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: 1 / span 2; row-gap: 0 }
+  #game .big { grid-area: 2 / 1 }
+  .big { padding-bottom: .1em }
   .theirs .name { font-size: 1.15rem }
   [data-voice=es] .big { font-size: min(16.4cqw, 17vh) }
   [data-voice=ja] .big { font-size: min(21cqw, 15vh) }
