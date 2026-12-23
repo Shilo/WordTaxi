@@ -422,9 +422,17 @@ fn bubble_close(desktop: State<Desktop>) {
     desktop.send(Event::Close);
 }
 
-#[tauri::command]
+/// On another thread, for the same reason as `ask_for_settings`.
+#[tauri::command(async)]
 fn show_settings(handle: AppHandle) -> Result<(), Failure> {
     open_settings(&handle).map_err(|e| Failure::with("other", e))
+}
+
+/// A new page can't start while the main thread is still busy with an event, such as a click in
+/// another page. Making it right there would wait for it forever, and freeze the whole app.
+fn ask_for_settings(handle: &AppHandle) {
+    let handle = handle.clone();
+    std::thread::spawn(move || drop(open_settings(&handle)));
 }
 
 fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
@@ -439,7 +447,8 @@ fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
             .min_inner_size(400.0, 420.0)
             .build()?;
     let _ = give_icons(&window); // a blurry icon is no reason to go without the window
-    Ok(())
+    // Windows opens it behind the chat app, because the bubble that they clicked never has the focus.
+    window.set_focus()
 }
 
 /// Without these, the title bar and the taskbar both shrink the drawing for 32 pixels, and blur it.
@@ -532,7 +541,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .show_menu_on_left_click(false)
         .on_menu_event(|handle, event| match event.id.as_ref() {
             "quit" => handle.exit(0),
-            _ => drop(open_settings(handle)),
+            _ => ask_for_settings(handle),
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
@@ -541,7 +550,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 ..
             } = event
             {
-                let _ = open_settings(tray.app_handle());
+                ask_for_settings(tray.app_handle());
             }
         })
         .build(app)?;
@@ -564,7 +573,7 @@ pub fn run() {
     if own_folder().is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|handle, args, _| {
             if !args.iter().any(|a| a == startup::ARGUMENT) {
-                drop(open_settings(handle));
+                ask_for_settings(handle);
             }
         }));
     }
