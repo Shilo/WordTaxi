@@ -83,6 +83,7 @@
 .exchange .box > :is(.draft, .draft-reserve) {
   grid-area: 1 / 1;
   font-family: var(--speech);
+  text-wrap: pretty;
 }
 .exchange .draft-reserve { visibility: hidden }
 .exchange[data-state='sent'] .box { border-style: double }
@@ -170,7 +171,7 @@
   text-underline-offset: .2em;
   text-align: start;
 }
-.exchange .undo kbd { white-space: nowrap }
+.exchange .undo kbd { display: inline-block; white-space: nowrap } /* no line behind the key */
 .exchange .sent-note p { margin-block-start: .25em }
 .exchange .enter[hidden] { display: none }
 
