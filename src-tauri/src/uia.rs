@@ -30,8 +30,9 @@ use windows::{
         UI::{
             Accessibility::*,
             WindowsAndMessaging::{
-                GA_ROOT, GUITHREADINFO, GetAncestor, GetForegroundWindow, GetGUIThreadInfo,
-                GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, WindowFromPoint,
+                GA_ROOT, GUITHREADINFO, GetAncestor, GetClassNameW, GetForegroundWindow,
+                GetGUIThreadInfo, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+                WindowFromPoint,
             },
         },
     },
@@ -165,7 +166,7 @@ pub enum Blocked {
 /// asked on another thread, and has nothing to say.
 pub fn read(window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
     let window = Sent(window);
-    let found = in_time(Duration::from_secs(2), move || {
+    let found = in_time(Duration::from_secs(3), move || {
         let Sent(window) = { window };
         let uia = Uia::new().map_err(|_| ReadError::NoMessage)?;
         uia.read(window, point)
@@ -188,6 +189,17 @@ pub fn is_over(window: HWND, point: POINT) -> bool {
 
 pub fn same_rect(a: RECT, b: RECT) -> bool {
     (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
+}
+
+/// How long Discord or a browser may take to know what is at a spot. On a busy computer this can be
+/// long. Most of the time it is some hundredths of a second.
+const SLOW: Duration = Duration::from_millis(1000);
+
+/// Whether this is Discord, a browser or another app that is a web page inside.
+fn is_page(window: HWND) -> bool {
+    let mut name = [0; 64];
+    let length = unsafe { GetClassNameW(window, &mut name) };
+    String::from_utf16_lossy(&name[..length.max(0) as usize]).starts_with("Chrome_WidgetWin_")
 }
 
 /// How far the pointer may be from selected text: they let go of the button a little beside it.
@@ -329,8 +341,15 @@ impl Uia {
         }
     }
 
-    fn read(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
-        if self.shows_nothing(window) {
+    /// What `read` does, on this thread.
+    pub fn read(&self, window: HWND, point: POINT) -> std::result::Result<Found, ReadError> {
+        // A page only gets its text ready once someone asks.
+        let limit = if is_page(window) {
+            SLOW
+        } else {
+            Duration::ZERO
+        };
+        if !wait_for(limit, || !self.shows_nothing(window)) {
             return Err(ReadError::NoMessage);
         }
         let mut found = self.message_in(window, point);
@@ -353,9 +372,13 @@ impl Uia {
         }
         // Browsers and Discord first guess what is there, and only know it a moment later.
         let mut found = Err(ReadError::NoMessage);
-        wait_for(Duration::from_millis(100), || {
+        let start = Instant::now();
+        wait_for(SLOW, || {
+            let is_late = start.elapsed() > Duration::from_millis(100);
+            // Asked before the message: if it is known by now what is there, that counts.
+            let is_known = is_late && !(is_page(window) && self.is_guess(point));
             found = self.message_at(point);
-            !matches!(found, Err(ReadError::NoMessage))
+            is_known || !matches!(found, Err(ReadError::NoMessage))
         });
         // Another window may have come over it in the meantime, and then it was that one's text.
         if inside() {
@@ -363,6 +386,30 @@ impl Uia {
         } else {
             Err(ReadError::NoMessage)
         }
+    }
+
+    /// Whether a page only says that this spot is somewhere in it. In Discord that is always the first
+    /// answer, because it has layers over everything.
+    fn is_guess(&self, point: POINT) -> bool {
+        let Ok(leaf) = (unsafe { self.automation.ElementFromPoint(point) }) else {
+            return true;
+        };
+        let size = |e: &IUIAutomationElement| {
+            let place = unsafe { e.CurrentBoundingRectangle() }.unwrap_or_default();
+            (place.right - place.left, place.bottom - place.top)
+        };
+        let (width, height) = size(&leaf);
+        let mut now = Some(leaf);
+        for _ in 0..10 {
+            let Some(element) = now else { break };
+            if unsafe { element.CurrentControlType() } == Ok(UIA_DocumentControlTypeId) {
+                // Nearly as large is enough, because of scroll bars.
+                let page = size(&element);
+                return width * 10 >= page.0 * 9 && height * 10 >= page.1 * 9;
+            }
+            now = unsafe { self.walker.GetParentElement(&element) }.ok();
+        }
+        false
     }
 
     pub fn message_at(&self, point: POINT) -> std::result::Result<Found, ReadError> {

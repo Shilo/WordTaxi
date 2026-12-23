@@ -197,6 +197,28 @@ fn reads_the_message_under_the_pointer() {
 
 #[test]
 #[ignore = "opens a browser on a hidden desktop"]
+fn waits_for_a_page_that_is_busy() {
+    let b = Browser::open("busy");
+    b.click("busy");
+    until("the layer", || b.find(UIA_AutomationIdPropertyId, "layer"));
+    let first = "jajaja no mames wey, esa pelea estuvo brutal";
+    // Each time at another spot, because the page remembers the last one.
+    for (id, text) in [("0", first), ("3", "草 それはやばいw")].repeat(4) {
+        let spot = b.spot(&format!("chat-messages-1-{id}"), 30);
+        let found = b.uia.read(b.window, spot).map(|f| f.text.plain());
+        assert_eq!(found.as_deref(), Ok(text));
+    }
+    // It doesn't wait for a message where the page says that there is none.
+    let r = unsafe { b.text_box("Mateo").CurrentBoundingRectangle() }.unwrap();
+    let on_text_box = POINT {
+        x: r.left + 20,
+        y: (r.top + r.bottom) / 2,
+    };
+    assert!(b.uia.read(b.window, on_text_box).is_err());
+}
+
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
 fn reads_what_the_text_looks_like() {
     let b = Browser::open("look");
     b.click("chat-Ana");

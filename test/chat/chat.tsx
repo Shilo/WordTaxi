@@ -113,6 +113,13 @@ function App() {
   const [value, setValue] = useState('');
   document.title = `Discord | @${chat}`;
   const [selected, setSelected] = useState('');
+  // Like Discord on a busy computer: a layer over everything, and a page that takes long to answer.
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const work = setInterval(() => { for (const end = performance.now() + 300; performance.now() < end;); }, 320);
+    return () => clearInterval(work);
+  }, [busy]);
   useEffect(() => {
     const look = () => setSelected(getSelection()!.toString());
     document.addEventListener('selectionchange', look);
@@ -127,6 +134,7 @@ function App() {
         {Object.keys(chats).map((name) => (
           <button key={name} id={`chat-${name}`} onClick={() => setChat(name)}>{name}</button>
         ))}
+        <button id="busy" onClick={() => setBusy(true)}>Busy</button>
       </nav>
       <ol role="list" aria-label="Messages">
         {chats[chat].map((m, i) => (
@@ -171,6 +179,12 @@ function App() {
       <output aria-label="Editor state" data-value={value}>{JSON.stringify(state)}</output>
       <output aria-label="Sent count">{`sent ${sent.length}`}</output>
       <output aria-label="Selection">{`selected ${selected}`}</output>
+      {busy && (
+        <div id="layer" role="group" aria-label="Layer" style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }}>
+          {/* Browsers only guess that something is on top if there is more in it. */}
+          <div role="group" aria-label="In the layer" style={{ height: '100%' }} />
+        </div>
+      )}
     </>
   );
 }
