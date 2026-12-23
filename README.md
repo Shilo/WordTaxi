@@ -121,6 +121,8 @@ npx tauri build
 
 The installer lands in `src-tauri/target/release/bundle/nsis`.
 
+The website is in [site](site) and has its own texts in `site/locales`. `npm run site` shows it at http://localhost:4173, `npm run build:site` puts it into `site/dist`, and it works in any folder. The app's build doesn't contain it.
+
 ## Test
 
 ```

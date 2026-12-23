@@ -1,0 +1,135 @@
+@import '../../src/base.css';
+@import './poster.css';
+@import './exchange.css';
+@import './chooser.css';
+
+/* People speak in these, the app and the facts in the font of the visitor's system, as in the app.
+   The ones for Chinese, Japanese and Korean have only the letters of this page, see fonts/make.py. */
+@font-face { font-family: Fredoka; src: url(../fonts/fredoka.woff2) format('woff2'); font-weight: 300 700; font-stretch: 75% 125%; font-display: swap }
+/* Without the quotes and dots, which Chinese and Japanese write wider. */
+@font-face { font-family: 'Fredoka letters'; src: url(../fonts/fredoka.woff2) format('woff2'); font-weight: 300 700; font-stretch: 75% 125%; font-display: swap; unicode-range: U+20-17F }
+@font-face { font-family: Dela; src: url(../fonts/dela.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: Bagel; src: url(../fonts/bagel.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: Huangyou; src: url(../fonts/huangyou.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'M PLUS'; src: url(../fonts/mplus.woff2) format('woff2'); font-weight: 400 900; font-display: swap }
+@font-face { font-family: Jua; src: url(../fonts/jua.woff2) format('woff2'); font-weight: 400 900; font-display: swap }
+@font-face { font-family: 'Noto SC'; src: url(../fonts/notosc.woff2) format('woff2'); font-weight: 400 900; font-display: swap }
+
+:root {
+  --speech: Fredoka, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --edge-of-page: clamp(16px, 2vw, 40px);
+  --names: clamp(8rem, 10.5vw, 13rem);
+  --bar: 0px;
+  font: 17px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 90px;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+:lang(ja) { --speech: 'Fredoka letters', 'M PLUS', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', sans-serif }
+:lang(ko) { --speech: 'Fredoka letters', Jua, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif }
+:lang(zh) { --speech: 'Fredoka letters', 'Noto SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif }
+html:lang(ja) { font-family: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif; line-break: strict; word-break: auto-phrase }
+html:lang(ko) { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all }
+html:lang(zh) { font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', system-ui, sans-serif }
+
+body { background: var(--page); padding-bottom: var(--bar) }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+.icon { width: 1em; height: 1em }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em }
+a:hover { text-decoration-thickness: 2px }
+kbd { font-size: .86em; line-height: 1.45; vertical-align: .06em }
+
+/* Top. It stays, because the button to press next is in it as soon as the first one is out of sight. */
+header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--edge-of-page); background: var(--page) }
+.logo { display: block; flex: none; border-radius: 8px }
+.logo img { display: block; width: clamp(138px, 13vw, 184px); height: auto }
+.logo .by-night { display: none }
+:root[data-theme=dark] .logo .by-day { display: none }
+:root[data-theme=dark] .logo .by-night { display: block }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .logo .by-day { display: none }
+  :root:not([data-theme=light]) .logo .by-night { display: block }
+}
+.choices { display: flex; align-items: center; gap: 8px }
+.your-language, .theme {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); font-size: 16px;
+}
+.your-language .label { color: var(--soft) }
+.your-language .now { font-weight: 600 }
+.theme { width: 44px; padding: 0 }
+.theme .icon { width: 20px; height: 20px }
+.your-language:hover, .theme:hover, .your-language[aria-expanded=true] { background: var(--hover) }
+
+/* The list of languages, as in the app's bubble */
+.languages {
+  position: fixed; z-index: 20;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+  width: min(380px, calc(100vw - 16px)); padding: 6px; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--ink);
+  box-shadow: 0 6px 24px light-dark(#0004, #000a);
+}
+.languages button {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 4px 12px; border: 0; border-radius: 9px; background: none; font-size: 16px; text-align: start;
+}
+.languages button:first-child { grid-column: 1 / -1 }
+.languages button:hover { background: var(--hover) }
+.languages button:focus-visible { outline-offset: -2px }
+.languages [aria-checked=true] { font-weight: 600 }
+.languages .icon { flex: none }
+
+/* Start */
+.start { padding: clamp(4px, 1.4vh, 20px) var(--edge-of-page) clamp(18px, 3vh, 34px) calc(var(--edge-of-page) + var(--names)) }
+h1 { font: 600 clamp(2.15rem, 4.55vw, 5rem)/1.03 var(--speech); letter-spacing: -.012em; text-wrap: balance }
+:is(h1, .meaning, .draft):is(:lang(ja), :lang(ko), :lang(zh)) { letter-spacing: 0; line-height: 1.2 }
+.pitch { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; margin-top: clamp(10px, 1.6vh, 18px) }
+.pitch p { max-width: 36em; font-size: 1.12rem; line-height: 1.42 }
+.pitch .what { font-weight: 600 }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px }
+.why { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 16px }
+
+/* The one button to press next */
+.get {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 54px; padding: 8px 22px 9px;
+  border: 2px solid var(--on-taxi); border-bottom-width: 5px; border-radius: 13px;
+  background: var(--taxi); color: var(--on-taxi); font: 600 1.15rem/1.15 var(--speech); text-decoration: none; text-align: center;
+}
+.get:hover { background: var(--taxi-hover) }
+.get:active { transform: translateY(3px); border-bottom-width: 2px; margin-bottom: 3px }
+.get .icon { flex: none; stroke-width: 2 }
+.by-hand { overflow-wrap: anywhere; user-select: all }
+
+header .get { min-height: 44px; margin-inline: auto 4px; padding: 4px 16px 6px; border-bottom-width: 4px; border-radius: 11px; font-size: 1rem }
+body.has-button header .get { visibility: hidden }
+
+/* The key stands at the bottom left, where it is on a keyboard, under the names. */
+.bar { position: fixed; z-index: 9; inset: auto auto 22px var(--edge-of-page) }
+.bar .get { display: none }
+
+/* End */
+footer { padding: 40px var(--edge-of-page) 64px calc(var(--edge-of-page) + var(--names)); font-size: 16px }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 28px }
+footer nav a { display: inline-flex; align-items: center; min-height: 44px }
+footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
+
+@media (max-width: 720px) {
+  :root { --bar: calc(74px + env(safe-area-inset-bottom)); font-size: 16px }
+  header { position: static; padding-block: 8px }
+  header .get { display: none }
+  .start { padding-inline: var(--edge-of-page) }
+  .your-language { gap: 6px; padding: 0 10px }
+  .your-language .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .pitch { margin-top: 8px; gap: 4px 20px }
+  .pitch p { font-size: 1.05rem }
+  /* It is in the bar all the time */
+  .go .get { display: none }
+  .why { font-size: 15px }
+  .bar { inset: auto 0 0; display: flex; align-items: stretch; gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line) }
+  .bar .get { display: inline-flex; flex: 1; min-height: 56px; padding-inline: 12px; font-size: 1.05rem }
+  .languages { width: min(400px, calc(100vw - 16px)) }
+  footer { padding: 28px var(--edge-of-page) 32px }
+}

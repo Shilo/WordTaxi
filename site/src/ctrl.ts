@@ -1,0 +1,195 @@
+import { h } from './dom';
+import { t } from './i18n';
+
+interface Target {
+  element: HTMLElement;
+  toggle: () => void;
+}
+
+const targets = new WeakMap<Element, Target>();
+let shown: Target | undefined;
+let overKey = false;
+/** Somebody who uses a mouse sees the taxi, so the keys act on what it stands beside. Without one, Ctrl may
+ * only be there to silence a screen reader. Then it needs the focus in a sample. */
+let hasMouse = false;
+let pointed: Target | undefined;
+let last: Target | undefined;
+let pressed: { target: Target; at: number; code: string } | undefined;
+let tapped: typeof pressed;
+let frame = 0;
+let started = false;
+const tapLimit = 300;
+const gapLimit = 500;
+
+function targetOf(element: EventTarget | null) {
+  return element instanceof Element
+    ? targets.get(element.closest('[data-ctrl-target]:not([data-sent])')!)
+    : undefined;
+}
+
+function connected(target: Target | undefined) {
+  return target?.element.isConnected ? target : undefined;
+}
+
+function scopedTarget() {
+  return connected(pointed) ?? targetOf(document.activeElement);
+}
+
+/** What the keys of the keyboard act on. */
+function keyTarget() {
+  const focused = document.activeElement;
+  const atPage = focused === document.body || focused?.matches('.ctrl-key');
+  return scopedTarget() ?? (hasMouse && atPage ? connected(shown) : undefined);
+}
+
+function nearest() {
+  let closest: Target | undefined;
+  let distance = Infinity;
+  for (const element of document.querySelectorAll<HTMLElement>('.mine[data-ctrl-target]:not([data-sent])')) {
+    const { top, bottom } = element.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight) continue;
+    const next = Math.abs((top + bottom) / 2 - innerHeight / 2);
+    if (next < distance) {
+      distance = next;
+      closest = targets.get(element);
+    }
+  }
+  return closest;
+}
+
+function paintKey() {
+  const key = document.querySelector<HTMLButtonElement>('.ctrl-key');
+  if (!key) return;
+  key.classList.toggle('down', !!pressed);
+  key.classList.toggle('works', !!shown);
+  key.setAttribute('aria-disabled', String(!shown));
+}
+
+function show(target: Target | undefined) {
+  if (shown !== target) {
+    shown?.element.removeAttribute('data-ctrl-active');
+    shown = target;
+    shown?.element.setAttribute('data-ctrl-active', '');
+  }
+  paintKey();
+}
+
+function refresh() {
+  const scope = scopedTarget();
+  const atKey = overKey || document.activeElement?.matches('.ctrl-key');
+  show((atKey ? connected(last) : scope) ?? nearest());
+  if (!connected(last)) last = undefined;
+}
+
+function schedule() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    refresh();
+  });
+}
+
+function cancel() {
+  pressed = tapped = undefined;
+  paintKey();
+}
+
+function hasOtherModifier(event: KeyboardEvent) {
+  return event.altKey || event.metaKey || event.shiftKey || event.getModifierState('AltGraph');
+}
+
+function listen() {
+  if (started) return;
+  started = true;
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Control' || event.repeat || pressed || hasOtherModifier(event)) {
+      cancel();
+      return;
+    }
+    const target = keyTarget();
+    if (!target) return cancel();
+    pressed = { target, at: event.timeStamp, code: event.code };
+    paintKey();
+  }, true);
+  document.addEventListener('keyup', (event) => {
+    if (event.key !== 'Control' || hasOtherModifier(event)) return cancel();
+    const held = pressed;
+    pressed = undefined;
+    paintKey();
+    if (!held || held.target !== keyTarget() || held.code !== event.code ||
+      event.timeStamp - held.at > tapLimit) return cancel();
+    if (tapped?.target === held.target && tapped.code === held.code && held.at - tapped.at <= gapLimit) {
+      tapped = undefined;
+      held.target.toggle();
+    } else {
+      tapped = { ...held, at: event.timeStamp };
+    }
+  }, true);
+
+  function point(event: PointerEvent) {
+    if (event.pointerType === 'touch') return;
+    if (event.type === 'pointermove' && event.pointerType === 'mouse') hasMouse = true;
+    const target = targetOf(event.target);
+    const onKey = event.target instanceof Element && !!event.target.closest('.ctrl-key');
+    if (target === pointed && onKey === overKey) return;
+    if (target !== pointed) cancel();
+    pointed = target;
+    if (target) last = target;
+    overKey = onKey;
+    refresh();
+  }
+  document.addEventListener('pointerover', point);
+  document.addEventListener('pointermove', point);
+  document.addEventListener('pointerout', (event) => {
+    if (!event.relatedTarget) {
+      pointed = undefined;
+      overKey = false;
+      cancel();
+      refresh();
+    }
+  });
+  document.addEventListener('focusin', (event) => {
+    cancel();
+    const target = targetOf(event.target);
+    if (target) {
+      pointed = undefined;
+      last = target;
+    }
+    refresh();
+  });
+  document.addEventListener('focusout', () => { cancel(); schedule(); });
+  for (const name of ['pointerdown', 'click', 'wheel', 'contextmenu']) {
+    document.addEventListener(name, cancel, { capture: true, passive: true });
+  }
+  window.addEventListener('blur', () => {
+    hasMouse = overKey = false;
+    pointed = last = undefined;
+    cancel();
+    refresh();
+  });
+  window.addEventListener('scroll', () => { pointed = last = undefined; cancel(); schedule(); }, { passive: true });
+  window.addEventListener('resize', schedule);
+}
+
+export function ctrlTarget(element: HTMLElement, toggle: () => void) {
+  element.setAttribute('data-ctrl-target', '');
+  targets.set(element, { element, toggle });
+  listen();
+  schedule();
+}
+
+export function ctrlKey() {
+  listen();
+  schedule();
+  return h('button', {
+    class: 'ctrl ctrl-key',
+    'aria-disabled': 'true',
+    onclick: sampleClick(() => (connected(shown) ?? nearest())?.toggle()),
+  }, t('app.key'));
+}
+
+export function sampleClick(action: () => void) {
+  return (event: MouseEvent) => {
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) action();
+  };
+}
