@@ -116,6 +116,36 @@ describe('Ctrl in the sample', () => {
     expect(sample.element.querySelector('.read')?.classList.contains('closed')).toBe(true);
   });
 
+  it('acts on the reply beside the taxi when the focus is on another button of the sample', () => {
+    const { sample } = mount();
+    sample.element.querySelector<HTMLButtonElement>('.pick')!.focus();
+    tap(100);
+    tap(200);
+    expect(sample.element.dataset.state).toBe('theirs');
+  });
+
+  it('leaves Ctrl alone when the focus is elsewhere, until there is a mouse', () => {
+    const { sample } = mount();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    tap(100);
+    tap(200);
+    expect(sample.element.dataset.state).toBe('own');
+    elsewhere.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+    tap(1000);
+    tap(1100);
+    expect(sample.element.dataset.state).toBe('theirs');
+    const list = document.createElement('div');
+    list.className = 'languages';
+    document.body.append(list);
+    list.append(elsewhere);
+    elsewhere.focus();
+    tap(2000);
+    tap(2100);
+    expect(sample.element.dataset.state).toBe('theirs');
+  });
+
   it('uses the visible reply without scrolling', () => {
     const { sample, key, reply } = mount();
     const scroll = vi.spyOn(reply.closest('.box')!, 'scrollIntoView');

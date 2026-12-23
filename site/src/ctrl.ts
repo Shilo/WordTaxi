@@ -9,8 +9,8 @@ interface Target {
 const targets = new WeakMap<Element, Target>();
 let shown: Target | undefined;
 let overKey = false;
-/** Somebody who uses a mouse sees the taxi, so the keys act on what it stands beside. Without one, Ctrl may
- * only be there to silence a screen reader. Then it needs the focus in a sample. */
+/** Somebody who uses a mouse sees the taxi, so the keys act on what it stands beside, wherever the focus was
+ * left. Without one, Ctrl may only be there to silence a screen reader. Then it needs the focus in a sample. */
 let hasMouse = false;
 let pointed: Target | undefined;
 let last: Target | undefined;
@@ -39,8 +39,9 @@ function scopedTarget() {
 /** What the keys of the keyboard act on. */
 function keyTarget() {
   const focused = document.activeElement;
-  const atPage = focused === document.body || focused?.matches('.ctrl-key');
-  return scopedTarget() ?? (hasMouse && atPage ? connected(shown) : undefined);
+  const inSample = !!focused?.closest('.exchange');
+  const inList = !!focused?.closest('.languages');
+  return scopedTarget() ?? (inSample || (hasMouse && !inList) ? connected(shown) : undefined);
 }
 
 function replyBox(element: HTMLElement) {
