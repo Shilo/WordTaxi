@@ -83,8 +83,11 @@
 .exchange .box > :is(.draft, .draft-reserve) {
   grid-area: 1 / 1;
   font-family: var(--speech);
-  text-wrap: pretty;
+  text-wrap: balance; /* never one word alone at the end */
 }
+/* Chinese goes to the next line after a comma, not inside a word. */
+.exchange :is(.draft, .draft-reserve):lang(zh) { word-break: keep-all }
+.exchange .meaning .line { text-wrap: balance }
 .exchange .draft-reserve { visibility: hidden }
 .exchange[data-state='sent'] .box { border-style: double }
 .exchange:not([data-state='sent']) .draft::after {
@@ -192,6 +195,7 @@
 .ctrl-key {
   inline-size: 6.1rem;
   block-size: 4.95rem;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; /* as the small ones in the text */
   font-size: 1.3rem;
 }
 .exchange .enter {
