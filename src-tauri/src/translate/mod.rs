@@ -153,6 +153,9 @@ pub struct Reply {
 }
 
 const LIMIT: Duration = Duration::from_secs(20);
+/// The same for loading the model on this PC, which comes on top. It gives up by itself after a
+/// minute, but a message may also have to wait for one that began before.
+const LOADING: Duration = Duration::from_secs(70);
 /// A service answers most messages in a second or two, but now and then it leaves one hanging. So
 /// after this long it is asked once more, and the first answer counts.
 const PATIENCE: Duration = Duration::from_secs(3);
@@ -208,9 +211,6 @@ pub async fn try_out(app: &Arc<App>, engine: Engine, key: Option<&str>) -> Resul
     } else {
         "Spanish"
     };
-    if engine == Engine::Local {
-        app.local.start().await?; // may take longer than a message should
-    }
     let sample = "yeah tomorrow works, same time?".into();
     let result = translate_with(app, engine, key, &sample, to, Direction::Mine).await;
     if key.is_none() && app.settings().engine == Some(engine) {
@@ -290,16 +290,19 @@ async fn translate_with(
 ) -> Result<Translation, Failure> {
     let sent = &text.sent();
     let system = instructions(to, direction);
-    let ask = async |http| {
-        if engine != Engine::Local {
-            return answer(app, http, engine, key, &system, sent).await;
-        }
-        // On its own, so that giving up on this message doesn't stop the model from loading.
+    if engine == Engine::Local {
+        // The first message after a break waits for this, and with a slow disk it alone can take as
+        // long as a message may. On its own, so that giving up on this one doesn't stop it.
         let loading = app.clone();
-        tokio::spawn(async move { loading.local.start().await })
+        let loading = tokio::spawn(async move { loading.local.start().await });
+        tokio::time::timeout(LOADING, loading)
             .await
+            .map_err(|_| Failure::new("timeout"))?
             .map_err(|e| Failure::with("other", e))??;
-        app.local.translate(sent, to).await
+    }
+    let ask = async |http| match engine {
+        Engine::Local => app.local.translate(sent, to).await,
+        _ => answer(app, http, engine, key, &system, sent).await,
     };
     let answer = in_time(engine, ask, app, sent).await?;
     let (mut from, mut answer) = understand(&answer, direction);

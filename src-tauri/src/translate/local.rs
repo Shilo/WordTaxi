@@ -15,6 +15,7 @@ use tokio::{
     io::AsyncWriteExt,
     process::Command,
     sync::{Mutex, Notify},
+    time::timeout,
 };
 use windows::Win32::Foundation::HANDLE;
 
@@ -201,7 +202,7 @@ impl Local {
         if !self.installed() {
             return Err(Failure::new("download"));
         }
-        let new = Server::start(&self.program(), &self.model())?;
+        let mut new = Server::start(&self.program(), &self.model())?;
         new.ready(&self.http).await?;
         let address = (new.url.clone(), new.key.clone());
         *server = Some(new);
@@ -280,10 +281,11 @@ impl Server {
         })
     }
 
-    async fn ready(&self, http: &reqwest::Client) -> Result<(), Failure> {
+    async fn ready(&mut self, http: &reqwest::Client) -> Result<(), Failure> {
+        let url = format!("{}/health", self.url);
         let up = async {
             loop {
-                let health = http.get(format!("{}/health", self.url));
+                let health = http.get(&url);
                 let answer = health.timeout(Duration::from_secs(5)).send().await;
                 if answer.is_ok_and(|a| a.status().is_success()) {
                     return;
@@ -291,12 +293,30 @@ impl Server {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(60), up)
-            .await
-            .map_err(|_| Failure::with("other", "The model did not start."))
+        let started = tokio::select! {
+            up = timeout(Duration::from_secs(60), up) => up.is_ok(),
+            _ = self.process.wait() => false, // such as when there isn't enough memory
+        };
+        let failure = || Failure::with("other", "The model did not start.");
+        started.then_some(()).ok_or_else(failure)
     }
 }
 
 fn disk(error: impl std::fmt::Display) -> Failure {
     Failure::with("disk", error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_model_that_ends_at_once_is_not_waited_for() {
+        let windows = std::env::var("SystemRoot").unwrap();
+        let program = PathBuf::from(windows).join("System32/where.exe"); // knows none of the options
+        let mut server = Server::start(&program, Path::new("none")).unwrap();
+        let http = reqwest::Client::new();
+        let answer = timeout(Duration::from_secs(20), server.ready(&http)).await;
+        assert_eq!(answer.unwrap().unwrap_err().code, "other");
+    }
 }
