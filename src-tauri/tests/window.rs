@@ -4,7 +4,11 @@
 mod hidden;
 
 use hidden::{Hidden, Reader, until};
-use std::path::{Path, PathBuf};
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    path::{Path, PathBuf},
+};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, WPARAM},
@@ -138,6 +142,104 @@ impl Page {
         let button: IUIAutomationInvokePattern = self.usable(name, UIA_InvokePatternId);
         let _ = unsafe { button.Invoke() }; // the same
     }
+}
+
+/// Has a page of the app run this, the way that the developer tools do. None if that failed, for example
+/// because the page is still loading.
+fn run_in_page(folder: &Path, page: &str, script: &str) -> Option<()> {
+    let port = until("the developer tools", || {
+        let file = folder.join("EBWebView/DevToolsActivePort");
+        let text = std::fs::read_to_string(file).ok()?;
+        Some(text.lines().next()?.to_string())
+    });
+    let list = format!("http://127.0.0.1:{port}/json/list");
+    let path = until(page, || {
+        let get = async { reqwest::get(&list).await?.text().await };
+        let pages = tauri::async_runtime::block_on(get).ok()?;
+        let pages: Vec<serde_json::Value> = serde_json::from_str(&pages).ok()?;
+        let is_it = |p: &&serde_json::Value| p["url"].as_str().is_some_and(|u| u.ends_with(page));
+        let id = pages.iter().find(is_it)?["id"].as_str()?.to_string();
+        Some(format!("/devtools/page/{id}"))
+    });
+    let mut socket = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
+    let hello = format!(
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n\
+         Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n\
+         Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+    );
+    socket.write_all(hello.as_bytes()).unwrap();
+    let mut answer = Vec::new();
+    while !answer.ends_with(b"\r\n\r\n") {
+        let mut byte = [0];
+        socket.read_exact(&mut byte).unwrap();
+        answer.push(byte[0]);
+    }
+    assert!(answer.starts_with(b"HTTP/1.1 101"));
+    let call = serde_json::json!({
+        "id": 1,
+        "method": "Runtime.evaluate",
+        "params": { "expression": script },
+    });
+    let call = call.to_string();
+    // One message, with its length. The mask that it must have is all zeros, which changes nothing.
+    let mut frame = vec![0x81];
+    match u8::try_from(call.len()) {
+        Ok(length @ ..126) => frame.push(0x80 | length),
+        _ => {
+            frame.push(0x80 | 126);
+            frame.extend(u16::try_from(call.len()).unwrap().to_be_bytes());
+        }
+    }
+    frame.extend([0; 4]);
+    frame.extend(call.as_bytes());
+    socket.write_all(&frame).unwrap();
+    // The answer comes once it ran.
+    let mut head = [0; 2];
+    socket.read_exact(&mut head).unwrap();
+    let mut length = usize::from(head[1]);
+    if length == 126 {
+        let mut long = [0; 2];
+        socket.read_exact(&mut long).unwrap();
+        length = u16::from_be_bytes(long).into();
+    }
+    let mut answer = vec![0; length];
+    socket.read_exact(&mut answer).unwrap();
+    let answer = String::from_utf8_lossy(&answer);
+    let ran = answer.contains("\"result\"") && !answer.contains("exceptionDetails");
+    (head[0] == 0x81 && ran).then_some(())
+}
+
+#[test]
+#[ignore = "starts the app on a hidden desktop"]
+fn the_bubble_opens_the_settings() {
+    let folder = new_folder("bubble");
+    let name = folder.to_str().unwrap();
+    let here = env!("CARGO_MANIFEST_DIR");
+    let own = [
+        ("WORDTAXI_FOLDER", name),
+        ("WEBVIEW2_USER_DATA_FOLDER", name),
+        (
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--remote-debugging-port=0",
+        ),
+    ];
+    let command = format!("\"{here}/target/release/wordtaxi.exe\" --startup");
+    let app = hidden::start("bubble", &command, &own);
+    let settings = || app.windows().into_iter().find(|w| title(*w) == "WordTaxi");
+    // Twice, because it must also work after it was closed.
+    for _ in 0..2 {
+        assert!(settings().is_none());
+        let script = "window.__TAURI_INTERNALS__.invoke('show_settings')";
+        until("the bubble's page", || {
+            run_in_page(&folder, "bubble.html", script)
+        });
+        let window = until("the settings window", settings);
+        // If the app is stuck, it stays white and doesn't close.
+        Page(Reader::new(window), window).named("Your language");
+        unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+        until("the window to close", || settings().is_none().then_some(()));
+    }
+    end(app, &folder);
 }
 
 #[test]

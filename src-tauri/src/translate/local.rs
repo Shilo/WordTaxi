@@ -7,14 +7,19 @@ use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    },
     time::Duration,
 };
 use tokio::{
     fs,
     io::AsyncWriteExt,
     process::Command,
-    sync::{Mutex, Notify},
+    sync::{Mutex, Notify, watch},
+    task::JoinSet,
+    time::timeout,
 };
 use windows::Win32::Foundation::HANDLE;
 
@@ -36,10 +41,16 @@ const MODEL: Download = Download {
     size: 1_348_432_160,
 };
 const NO_WINDOW: u32 = 0x0800_0000;
+/// Long enough for a break in a chat. Loading it again takes a few seconds.
+const IDLE: Duration = Duration::from_secs(10 * 60);
 
 pub struct Local {
     folder: PathBuf,
-    server: Mutex<Option<Server>>,
+    server: Arc<Mutex<Option<Server>>>,
+    /// How many loads and translations are going on.
+    uses: watch::Sender<usize>,
+    /// How long nobody has to use the model before its memory is freed. Tests don't wait that long.
+    pub idle: Duration,
     /// Never through a proxy: what goes to the model stays on this PC.
     http: reqwest::Client,
     downloading: AtomicBool,
@@ -54,6 +65,44 @@ struct Server {
     key: String,
     process: tokio::process::Child,
     _job: Job,
+    /// Waits until nobody uses it. Dropping it ends the waiting too.
+    waiting: JoinSet<()>,
+}
+
+/// Counts as a use of the model for as long as it exists, so also if a translation is given up.
+struct Use<'a>(&'a watch::Sender<usize>);
+
+impl<'a> Use<'a> {
+    fn of(uses: &'a watch::Sender<usize>) -> Self {
+        uses.send_modify(|n| *n += 1);
+        Self(uses)
+    }
+}
+
+impl Drop for Use<'_> {
+    fn drop(&mut self) {
+        self.0.send_modify(|n| *n -= 1);
+    }
+}
+
+/// Empties `server` once there was no use for this long. A use that begins starts it all over.
+async fn free_when_idle<T>(
+    server: Arc<Mutex<Option<T>>>,
+    mut uses: watch::Receiver<usize>,
+    idle: Duration,
+) {
+    // These fail only when there is no `Local` anymore, and then nobody needs the model either.
+    while uses.wait_for(|n| *n == 0).await.is_ok() {
+        if let Ok(Ok(())) = timeout(idle, uses.changed()).await {
+            continue;
+        }
+        let mut server = server.lock().await;
+        // Every use is counted before it asks for the server, so here none can be missed.
+        if !uses.has_changed().unwrap_or(false) {
+            *server = None;
+            return;
+        }
+    }
 }
 
 impl Local {
@@ -63,7 +112,9 @@ impl Local {
             .redirect(reqwest::redirect::Policy::none());
         Ok(Self {
             folder,
-            server: Mutex::new(None),
+            server: Default::default(),
+            uses: Default::default(),
+            idle: IDLE,
             http: direct.build()?,
             downloading: AtomicBool::new(false),
             stop: Notify::new(),
@@ -189,6 +240,7 @@ impl Local {
 
     /// Loads the model, which takes a few seconds, so the first translation doesn't have to wait.
     pub async fn start(&self) -> Result<(String, String), Failure> {
+        let _use = Use::of(&self.uses);
         let mut server = self.server.lock().await;
         if let Some(running) = server.as_mut()
             && running
@@ -201,9 +253,12 @@ impl Local {
         if !self.installed() {
             return Err(Failure::new("download"));
         }
-        let new = Server::start(&self.program(), &self.model())?;
+        let mut new = Server::start(&self.program(), &self.model())?;
         new.ready(&self.http).await?;
         let address = (new.url.clone(), new.key.clone());
+        let uses = self.uses.subscribe();
+        new.waiting
+            .spawn(free_when_idle(self.server.clone(), uses, self.idle));
         *server = Some(new);
         Ok(address)
     }
@@ -214,6 +269,7 @@ impl Local {
     }
 
     pub async fn translate(&self, text: &str, to: &str) -> Result<String, Failure> {
+        let _use = Use::of(&self.uses); // from before it has the address until it has the answer
         let (url, key) = self.start().await?;
         // The model was trained on this wording. It takes no other instructions.
         let prompt = format!(
@@ -277,13 +333,15 @@ impl Server {
             key,
             process,
             _job: job,
+            waiting: JoinSet::new(),
         })
     }
 
-    async fn ready(&self, http: &reqwest::Client) -> Result<(), Failure> {
+    async fn ready(&mut self, http: &reqwest::Client) -> Result<(), Failure> {
+        let url = format!("{}/health", self.url);
         let up = async {
             loop {
-                let health = http.get(format!("{}/health", self.url));
+                let health = http.get(&url);
                 let answer = health.timeout(Duration::from_secs(5)).send().await;
                 if answer.is_ok_and(|a| a.status().is_success()) {
                     return;
@@ -291,12 +349,92 @@ impl Server {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(60), up)
-            .await
-            .map_err(|_| Failure::with("other", "The model did not start."))
+        let started = tokio::select! {
+            up = timeout(Duration::from_secs(60), up) => up.is_ok(),
+            _ = self.process.wait() => false, // such as when there isn't enough memory
+        };
+        let failure = || Failure::with("other", "The model did not start.");
+        started.then_some(()).ok_or_else(failure)
     }
 }
 
 fn disk(error: impl std::fmt::Display) -> Failure {
     Failure::with("disk", error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::time::sleep;
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    type Model = Arc<Mutex<Option<()>>>;
+
+    /// Something in the place of the model, just loaded. The clock of these tests jumps ahead.
+    fn loaded() -> (watch::Sender<usize>, Model) {
+        let (uses, model) = (watch::Sender::new(0), Arc::new(Mutex::new(Some(()))));
+        tokio::spawn(free_when_idle(model.clone(), uses.subscribe(), IDLE));
+        (uses, model)
+    }
+
+    async fn is_loaded_after(minutes: u32, model: &Model) -> bool {
+        sleep(MINUTE * minutes).await;
+        model.lock().await.is_some()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_model_goes_after_ten_minutes_without_a_use() {
+        let (_uses, model) = loaded();
+        assert!(is_loaded_after(9, &model).await);
+        assert!(!is_loaded_after(2, &model).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn it_stays_while_in_use_and_then_the_time_starts_again() {
+        let (uses, model) = loaded();
+        assert!(is_loaded_after(9, &model).await);
+        let (one, two) = (Use::of(&uses), Use::of(&uses));
+        assert!(is_loaded_after(30, &model).await);
+        drop(one);
+        assert!(is_loaded_after(30, &model).await, "the other one goes on");
+        drop(two);
+        assert!(is_loaded_after(9, &model).await);
+        drop(Use::of(&uses));
+        assert!(is_loaded_after(9, &model).await);
+        assert!(!is_loaded_after(2, &model).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_translation_that_is_given_up_no_longer_counts() {
+        let (uses, model) = loaded();
+        let stuck = async {
+            let _use = Use::of(&uses);
+            std::future::pending::<()>().await
+        };
+        assert!(timeout(MINUTE, stuck).await.is_err());
+        assert!(is_loaded_after(9, &model).await);
+        assert!(!is_loaded_after(2, &model).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_use_in_the_last_moment_keeps_it() {
+        let (uses, model) = loaded();
+        let starting = model.lock().await;
+        sleep(MINUTE * 11).await; // the time is up, but it has to wait for the one who is starting
+        drop(Use::of(&uses));
+        drop(starting);
+        assert!(is_loaded_after(9, &model).await);
+        assert!(!is_loaded_after(2, &model).await);
+    }
+
+    #[tokio::test]
+    async fn a_model_that_ends_at_once_is_not_waited_for() {
+        let windows = std::env::var("SystemRoot").unwrap();
+        let program = PathBuf::from(windows).join("System32/where.exe"); // knows none of the options
+        let mut server = Server::start(&program, Path::new("none")).unwrap();
+        let http = reqwest::Client::new();
+        let answer = timeout(Duration::from_secs(20), server.ready(&http)).await;
+        assert_eq!(answer.unwrap().unwrap_err().code, "other");
+    }
 }
