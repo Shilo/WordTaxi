@@ -14,6 +14,7 @@ use std::{
 use windows::{
     Win32::{
         Foundation::{HWND, POINT},
+        System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
         UI::{Accessibility::*, WindowsAndMessaging::*},
     },
     core::{Interface, w},
@@ -193,6 +194,42 @@ fn reads_the_message_under_the_pointer() {
         b.message("chat-messages-1-0", -20),
         Err(ReadError::NoMessage)
     );
+}
+
+/// For when Windows only says that the desktop is there.
+#[test]
+#[ignore = "opens a browser on a hidden desktop"]
+fn finds_what_is_at_a_spot_without_windows() {
+    let b = Browser::open("spot");
+    let automation: IUIAutomation =
+        unsafe { CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER) }.unwrap();
+    let walker = unsafe { automation.RawViewWalker() }.unwrap();
+    let message_at = |spot| {
+        let mut now = b.uia.part_at(b.window, spot);
+        while let Some(element) = now {
+            let id = unsafe { element.CurrentAutomationId() }.unwrap_or_default();
+            if id.to_string().starts_with("chat-messages-") {
+                return Some(id.to_string());
+            }
+            now = unsafe { walker.GetParentElement(&element) }.ok();
+        }
+        None
+    };
+    let check = || {
+        for id in ["0", "1", "2", "3", "4"].map(|n| format!("chat-messages-1-{n}")) {
+            // On the words, and beside them.
+            for x in [30, 500] {
+                assert_eq!(message_at(b.spot(&id, x)).as_ref(), Some(&id), "at {x}");
+            }
+        }
+        let beside = b.spot("chat-messages-1-0", -8);
+        assert_eq!(message_at(beside), None);
+    };
+    check();
+    // With a layer over everything.
+    b.click("busy");
+    until("the layer", || b.find(UIA_AutomationIdPropertyId, "layer"));
+    check();
 }
 
 #[test]
