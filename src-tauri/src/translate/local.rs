@@ -58,9 +58,10 @@ pub enum Room {
 
 impl Room {
     /// Its bytes say more about its tokens than its letters do, because in most languages two to four
-    /// of them are a token. The same text can have five times as many in another language.
+    /// of them are a token. The same text can have five times as many in another language, but a text
+    /// with that many bytes for each token has few to begin with.
     pub fn for_text(text: &str) -> Self {
-        if text.len() <= 1200 {
+        if text.len() <= 900 {
             Self::Usual
         } else {
             Self::Large
@@ -303,16 +304,9 @@ impl Local {
             "temperature": 0,
             "max_tokens": 4096,
         });
-        let mut room = Room::for_text(text);
-        loop {
-            let server = self.start(room).await?;
-            let url = format!("{}/v1/chat/completions", server.url);
-            match chat::post(&self.http, &url, &server.key, &body).await {
-                // It had more tokens than it looked like.
-                Err(f) if room < Room::Large && f.code == "cut" => room = Room::Large,
-                answer => return answer,
-            }
-        }
+        let server = self.start(Room::for_text(text)).await?;
+        let url = format!("{}/v1/chat/completions", server.url);
+        chat::post(&self.http, &url, &server.key, &body).await
     }
 }
 
@@ -459,7 +453,7 @@ mod tests {
     #[test]
     fn only_long_messages_get_much_room() {
         for (text, letters, room) in [
-            ("a", 1000, Room::Usual),
+            ("a", 900, Room::Usual),
             ("a", 3000, Room::Large),
             ("今", 300, Room::Usual),
             ("今", 1000, Room::Large),
