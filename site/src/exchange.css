@@ -1,0 +1,276 @@
+.exchange :is(.theirs, .mine, .box) { position: relative }
+.exchange .line { display: block }
+
+.exchange :is(.read, .wrote) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--panel);
+  color: var(--ink);
+}
+.exchange .read {
+  padding: .85rem 1rem .7rem;
+  inline-size: fit-content;
+}
+.exchange .read.closed,
+.exchange .under [inert] { visibility: hidden }
+.exchange .source {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exchange .meaning {
+  margin-block: .4rem .28rem;
+  font-size: 1.9rem;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+.exchange .foot {
+  color: var(--soft);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.exchange .foot img { vertical-align: middle; margin-inline-end: .4rem }
+.exchange .pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: .2em .6em;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.exchange .pick::before {
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid var(--edge);
+  border-radius: .4rem;
+  content: '';
+}
+.exchange .pick:hover::before { background: var(--ink); opacity: .07 }
+
+.exchange .mine {
+  --taxi-size: clamp(3.6rem, 6.1cqw, 5.2rem);
+  --taxi-space: calc(var(--taxi-size) + .45rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: .4rem;
+  inline-size: calc(100% - var(--taxi-space));
+}
+.exchange .box {
+  display: grid;
+  align-items: center;
+  min-block-size: 100px;
+  padding: .6rem .8rem;
+  border: 3px solid #1f1b12;
+  border-radius: 18px;
+  background: light-dark(#fff, #f4f2ec);
+  color: #1f1b12;
+  font: 500 clamp(1.6rem, 3.5cqw, 3.3rem)/1.12 var(--speech);
+  overflow-wrap: anywhere;
+}
+.exchange .box > :is(.draft, .draft-reserve) {
+  grid-area: 1 / 1;
+  font-family: var(--speech);
+  text-wrap: balance; /* never one word alone at the end */
+}
+/* Chinese goes to the next line after a comma, not inside a word. */
+.exchange :is(.draft, .draft-reserve, .meaning):lang(zh) { word-break: keep-all }
+.exchange .meaning .line { text-wrap: balance }
+.exchange .draft-reserve { visibility: hidden }
+.exchange[data-state='sent'] .box { border-style: double }
+.exchange:not([data-state='sent']) .draft::after {
+  content: '';
+  display: inline-block;
+  block-size: .87em;
+  inline-size: .055em;
+  margin-inline-start: .12em;
+  background: currentColor;
+  vertical-align: -.02em;
+}
+.exchange .target-button {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+}
+/* In the vertical scene the message spans beside the controls, not across them. */
+@media (min-width: 1000.02px) {
+  #since .theirs { pointer-events: none }
+  #since .theirs > :is(.name, .target-button, .taxi) { pointer-events: auto }
+  #since .theirs > .target-button { grid-column: 3 / -1 }
+}
+.exchange .target-button:active, .exchange .taxi:active { transform: none }
+.exchange .target-button:disabled { display: none }
+.exchange :is(.target-button, .taxi):focus-visible {
+  outline: 2px solid var(--ground-ink, var(--ink));
+  outline-offset: 5px;
+}
+.exchange .mine .target-button:focus-visible {
+  outline-offset: -7px;
+  outline-color: #1f1b12;
+}
+.exchange [data-ctrl-active]:not([data-sent]) > .taxi { display: grid }
+.exchange .taxi {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inline-size: var(--taxi-size, 4.1rem);
+  block-size: var(--taxi-size, 4.1rem);
+  padding: 0;
+  border: 0;
+  place-items: center;
+  background: transparent;
+}
+.exchange .mine > .taxi { inset-inline-end: calc(100% + .45rem) }
+.exchange .theirs > .taxi { inset-inline-start: 0; inset-block-start: 2.1rem }
+.exchange .taxi img { display: block; inline-size: 100%; block-size: 100% }
+.exchange .under {
+  display: grid;
+  grid-area: 2 / 1 / auto / -1;
+  align-items: start;
+  margin-block-start: .35rem;
+}
+.exchange .under > * { grid-area: 1 / 1 }
+.exchange .hint { padding-block: .35em }
+.exchange .for-touch { display: none }
+.exchange .wrote {
+  display: grid;
+  gap: .1rem;
+  padding: .45rem .65rem .2rem;
+  border-start-start-radius: .4rem;
+}
+.exchange .wrote-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 .5rem;
+}
+.exchange .wrote-foot > p { font-weight: 600 }
+.exchange :is(.undo, .again) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: .2em .35em;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  text-align: start;
+}
+.exchange .undo kbd { display: inline-block; white-space: nowrap } /* no line behind the key */
+.exchange .sent-note p { margin-block-start: .25em }
+.exchange .enter[hidden] { display: none }
+
+.ctrl-key, .exchange .enter {
+  display: inline-flex;
+  align-items: start;
+  justify-content: start;
+  gap: .35em;
+  padding: .45em .6em;
+  border: 2px solid var(--edge);
+  border-block-end-width: 6px;
+  border-radius: .65rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.ctrl-key {
+  inline-size: 6.1rem;
+  block-size: 4.95rem;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; /* as the small ones in the text */
+  font-size: 1.3rem;
+}
+.exchange .enter {
+  grid-area: 1 / 2;
+  min-inline-size: 44px;
+  min-block-size: 3.9rem;
+  font-size: 1rem;
+}
+.exchange .enter .icon { flex-shrink: 0 }
+.ctrl-key {
+  position: relative;
+  border-color: var(--on-taxi);
+  background: var(--taxi);
+  color: var(--on-taxi);
+  box-shadow: 0 0 0 1px var(--edge); /* so that it has a shape on dark ground too */
+}
+@media (hover: hover) { .ctrl-key:hover { background: var(--taxi-hover) } }
+.ctrl-key:focus-visible {
+  outline: 2px solid #f4f2ec;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--on-taxi);
+}
+.ctrl-key .icon-tap {
+  position: absolute;
+  inset-inline-end: .6em;
+  inset-block-end: .43em;
+  inline-size: 1.4em;
+  block-size: 1.4em;
+}
+.exchange :is(.hint, .undo) kbd {
+  border-color: var(--on-taxi);
+  background: var(--taxi);
+  color: var(--on-taxi);
+}
+.exchange .enter:hover { background: var(--hover) }
+.ctrl-key:is(.down, :active), .exchange .enter:active {
+  transform: translateY(4px);
+  border-block-end-width: 2px;
+}
+
+.exchange-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .exchange .meaning { font-size: 1.35rem }
+  .exchange .theirs > .name { min-block-size: 54px; padding-inline-end: 3.65rem }
+  .exchange .theirs > .taxi {
+    --taxi-size: 54px;
+    inset-block-start: 0;
+    inset-inline: auto 0;
+  }
+  .exchange .mine { --taxi-size: 54px }
+  .exchange .box { min-block-size: 68px; padding: .5rem .55rem }
+  .exchange .enter { min-block-size: 54px; padding-inline: .35em; font-size: .83rem }
+  .exchange .enter .icon { display: none }
+}
+
+/* The smallest phones: the longest words of French and Turkish still fit into one line. */
+@media (max-width: 350px) {
+  .exchange .box { font-size: 1.3rem }
+}
+
+@media (max-width: 1000px) {
+  .ctrl-key { inline-size: 4.95rem; block-size: 3.3rem; font-size: 1.05rem }
+}
+@media (pointer: coarse) {
+  .exchange .for-keys { display: none }
+  .exchange .for-touch { display: inline }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctrl-key:is(.down, :active), .exchange .enter:active { transform: none }
+}

@@ -1,0 +1,112 @@
+{
+  "page": {
+    "title": "WordTaxi : Emmène vos mots dans toutes les langues",
+    "description": "Emmène vos mots dans toutes les langues. Lisez les messages dans votre langue et répondez dans la leur, directement dans la discussion."
+  },
+  "head": {
+    "home": "WordTaxi, vers le haut de la page",
+    "yourLanguage": "Votre langue",
+    "automatic": "Automatique",
+    "notLoaded": "Impossible de charger cette langue. Réessayez.",
+    "dark": "Mode sombre"
+  },
+  "start": {
+    "catchphrase": "Emmène vos mots dans toutes les langues.",
+    "what": "Lisez les messages dans votre langue et répondez dans la leur, directement dans la discussion.",
+    "free": "Gratuit et open source, pour Windows.",
+    "download": "Télécharger pour Windows",
+    "warns": "Windows peut d’abord afficher un avertissement. Voici pourquoi.",
+    "copyLink": "Copier le lien pour votre PC",
+    "copied": "Copié. Ouvrez-le sur votre PC.",
+    "notCopied": "Impossible de copier. L’adresse est :",
+    "phone": "WordTaxi fonctionne sous Windows, pas sur les téléphones.",
+    "sample": "Exemple de discussion. Les traductions sont déjà prêtes."
+  },
+  "theirs": {
+    "game": "mdrrr c’est pas vrai\nquel match",
+    "since": "attends, depuis quand tu parles {language} ?",
+    "apps": "ok je veux aussi\nça marche où ?",
+    "who": "attends\ndonc qui voit notre discussion ??",
+    "warning": "c’est bon, je l’ai téléchargé\npourquoi Windows râle maintenant ?"
+  },
+  "mine": {
+    "game": "revanche demain ?",
+    "since": "je sais pas le parler, j’appuie juste deux fois sur Ctrl",
+    "apps": "sur Discord, et tu peux ajouter les chats du navigateur et d’autres applis Windows",
+    "who-pc": "personne, ça tourne sur mon PC",
+    "who-chatgpt": "juste OpenAI, et juste ce que je traduis",
+    "who-key": "juste le service que j’ai choisi, et juste ce que je traduis",
+    "warning": "il n’est pas encore signé. Clique sur « Informations complémentaires », puis sur « Exécuter quand même »"
+  },
+  "sample": {
+    "yourReply": "Votre réponse",
+    "tryKeys": "Appuyez deux fois sur {key} pour traduire votre réponse",
+    "tryTap": "Touchez {key} pour traduire votre réponse",
+    "translate": "Traduire votre réponse",
+    "enterKey": "Entrée",
+    "enter": "L’envoyer dans cet exemple",
+    "sent": "C’est vous qui l’avez envoyée. WordTaxi ne le fait jamais.",
+    "again": "Recommencer",
+    "nowIn": "Votre réponse est maintenant en {language} : {text}",
+    "back": "Votre texte d’origine est revenu : {text}",
+    "opened": "Traduction affichée : {text}",
+    "closed": "Traduction fermée"
+  },
+  "since": {
+    "read": "Survolez un message et appuyez deux fois sur {key}. La traduction s’affiche dans votre langue.",
+    "write": "Écrivez votre réponse et appuyez deux fois sur {key}. La traduction s’affiche dans la même zone de texte, dans la langue de l’autre personne. Appuyez à nouveau deux fois sur la touche pendant que la traduction est affichée pour retrouver votre texte.",
+    "send": "WordTaxi n’envoie jamais rien. C’est vous qui appuyez sur Entrée."
+  },
+  "apps": {
+    "discord": "Discord",
+    "discordHow": "WordTaxi a d’abord été conçu pour Discord. Le taxi indique ce que le raccourci va traduire : un message ou votre réponse.",
+    "windows": "Les discussions dans Edge, Chrome ou Firefox, et la plupart des programmes Windows",
+    "windowsHow": "Ajoutez-les sous « {worksIn} » dans les paramètres. Le taxi se tient seulement à côté de votre réponse.",
+    "hidden": "Les applis qui cachent leur texte, comme Gajim",
+    "hiddenHow": "WordTaxi lit le message sur une image de votre écran et peut se tromper de lettre. Il utilise le presse-papiers pour traduire votre réponse, puis remet son ancien contenu. Si l’historique du presse-papiers de Windows est activé, votre réponse y reste. Ces applis n’affichent pas le taxi.",
+    "languages": "WordTaxi traduit dans 40 langues. Son interface est disponible dans ces mêmes langues :"
+  },
+  "who": {
+    "legend": "Ce qui traduit pour vous",
+    "sees": "Qui voit le texte",
+    "costs": "Prix",
+    "good": "Bon à savoir",
+    "pc": "Ce PC",
+    "pcSees": "Personne",
+    "pcCosts": "Gratuit. Télécharge 1,4 Go et nécessite environ 2,3 Go de mémoire.",
+    "pcGood": "Moins à l’aise avec l’argot. Ne peut pas écrire une réponse à votre place.",
+    "chatgpt": "ChatGPT",
+    "chatgptSees": "OpenAI",
+    "chatgptCosts": "Il faut un abonnement Plus ou Pro. Les traductions comptent dans les limites d’utilisation de votre abonnement.",
+    "chatgptGood": "À l’aise avec l’argot. Peut aussi écrire une réponse, que vous collez vous-même.",
+    "key": "Clé API",
+    "keySees": "DeepSeek, Claude ou OpenCode, celui que vous choisissez",
+    "keyCosts": "Vous payez le service choisi en fonction de votre utilisation.",
+    "keyGood": "Peut aussi écrire une réponse, que vous collez vous-même.",
+    "only": "Le traducteur en ligne reçoit uniquement le texte que vous lui soumettez. Les images de votre écran restent sur votre PC. Pas de journaux ni de télémétrie."
+  },
+  "warning": {
+    "why": "Le programme d’installation n’est pas encore signé, donc Windows peut afficher « Windows a protégé votre ordinateur ».",
+    "how": "Choisissez « Informations complémentaires », puis « Exécuter quand même ». Aucun droit d’administrateur n’est nécessaire.",
+    "then": "Au premier démarrage, choisissez votre langue et votre traducteur. Ensuite, WordTaxi reste à côté de l’horloge.",
+    "early": "C’est une première version. Si quelque chose ne va pas, {tell}.",
+    "tell": "dites-le-nous sur GitHub"
+  },
+  "end": {
+    "source": "Code source",
+    "terms": "Conditions et confidentialité",
+    "license": "Licence MIT",
+    "brand": "Logos",
+    "others": "WordTaxi est indépendant des entreprises nommées ici."
+  },
+  "app": {
+    "key": "Ctrl",
+    "message": "Message :",
+    "fromTo": "{from} → {to}",
+    "nowIn": "Maintenant en {language}",
+    "undo": "Appuyez deux fois sur {keys} pour annuler",
+    "undoOnce": "Appuyez sur {keys} pour annuler",
+    "changeTo": "Traduction en {language}. Changer la langue",
+    "worksIn": "Fonctionne dans"
+  }
+}

@@ -408,7 +408,7 @@ function local() {
   const loading = view.downloading !== null;
   const starting = installing && !loading;
   return choice('local', t('local.name'), t('local.free'),
-    t('local.note', { memory: measure(2, 'gigabyte') }),
+    t('local.note', { memory: measure(2.3, 'gigabyte') }),
     !view.installed && !loading && !starting && button('download', download(), install, look('download')),
     loading && h('div', { class: 'loading' },
       trip(view.downloading!),

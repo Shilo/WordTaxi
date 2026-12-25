@@ -9,16 +9,20 @@
     "dev": "vite --host localhost --port 1440 --strictPort",
     "build": "vite build",
     "build:chat": "vite build --config test/chat/vite.config.ts",
-    "check": "tsc --noEmit && npm run check:locales",
+    "site": "vite --config site/vite.config.ts",
+    "build:site": "vite build --config site/vite.config.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p site && npm run check:locales",
     "check:locales": "whisper-i18n check",
     "test": "vitest run",
     "icons": "node src-tauri/icons/make.mjs",
     "tauri": "tauri"
   },
   "whisper-i18n": {
-    "locales": "src/locales",
-    "source": "en",
-    "usage": "src"
+    "locales": [
+      { "dir": "src/locales", "usage": "src" },
+      { "dir": "site/locales", "usage": "site/src" }
+    ],
+    "source": "en"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

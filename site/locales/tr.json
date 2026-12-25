@@ -1,0 +1,112 @@
+{
+  "page": {
+    "title": "WordTaxi: Sözlerinizi her dile taşır",
+    "description": "Sözlerinizi her dile taşır. Sohbetten ayrılmadan mesajları kendi dilinizde okuyun, karşınızdakine kendi dilinde yanıt verin."
+  },
+  "head": {
+    "home": "WordTaxi, sayfanın başına dön",
+    "yourLanguage": "Diliniz",
+    "automatic": "Otomatik",
+    "notLoaded": "Dil yüklenemedi. Tekrar deneyin.",
+    "dark": "Koyu mod"
+  },
+  "start": {
+    "catchphrase": "Sözlerinizi her dile taşır.",
+    "what": "Sohbetten ayrılmadan mesajları kendi dilinizde okuyun, karşınızdakine kendi dilinde yanıt verin.",
+    "free": "Windows için ücretsiz ve açık kaynaklı.",
+    "download": "Windows için indir",
+    "warns": "Windows önce bir uyarı gösterebilir. Nedenini öğrenin.",
+    "copyLink": "PC için bağlantıyı kopyala",
+    "copied": "Kopyalandı. Bağlantıyı bilgisayarınızda açın.",
+    "notCopied": "Kopyalanamadı. Bağlantı burada:",
+    "phone": "WordTaxi Windows içindir. Telefonlarda çalışmaz.",
+    "sample": "Örnek sohbet. Çeviriler önceden hazırlandı."
+  },
+  "theirs": {
+    "game": "hahaha yok artık\nne maçtı ama",
+    "since": "bi dakika, ne zamandır {language} konuşuyorsun?",
+    "apps": "ben de istiyorum ya\nnerede çalışıyor?",
+    "who": "bi dakika\nbizim sohbeti kim görebiliyor??",
+    "warning": "tamam indirdim\nwindows niye uyarı veriyor şimdi?"
+  },
+  "mine": {
+    "game": "yarın rövanş?",
+    "since": "konuşamıyorum ya, Ctrl’ye iki kere basıyorum",
+    "apps": "Discord’da. Tarayıcı sohbetleri ve başka Windows uygulamaları da eklenebiliyor",
+    "who-pc": "kimse, benim bilgisayarda çalışıyor",
+    "who-chatgpt": "sadece OpenAI, o da sadece çevirdiğimi",
+    "who-key": "sadece seçtiğim servis, o da sadece çevirdiğimi",
+    "warning": "daha imzalanmadı. “Ek bilgi” → “Yine de çalıştır”"
+  },
+  "sample": {
+    "yourReply": "Yanıtınız",
+    "tryKeys": "Yanıtı çevirmek için {key} tuşuna iki kez basın",
+    "tryTap": "Yanıtı çevirmek için {key} tuşuna dokunun",
+    "translate": "Yanıtı çevir",
+    "enterKey": "Enter",
+    "enter": "Bu örnekte gönder",
+    "sent": "Yanıtı siz gönderdiniz. WordTaxi sizin yerinize göndermez.",
+    "again": "Baştan başla",
+    "nowIn": "Yanıtın yeni dili: {language}. Yanıt: {text}",
+    "back": "İlk yazdığınız metin geri geldi: {text}",
+    "opened": "Çeviri açıldı: {text}",
+    "closed": "Çeviri kapatıldı"
+  },
+  "since": {
+    "read": "Fareyi mesajın üzerine getirip {key} tuşuna art arda iki kez basın. Çeviri kendi dilinizde açılır.",
+    "write": "Yanıtınızı yazıp {key} tuşuna iki kez basın. Aynı kutudaki metin karşı tarafın diline çevrilir. Çeviri açıkken iki kez daha basarsanız ilk yazdığınız metin geri gelir.",
+    "send": "WordTaxi sizin yerinize göndermez. Enter tuşuna siz basarsınız."
+  },
+  "apps": {
+    "discord": "Discord",
+    "discordHow": "Önce Discord için geliştirildi. Taksi, tuşa bastığınızda çevrilecek mesajın ya da yanıtın yanında görünür.",
+    "windows": "Edge, Chrome veya Firefox’taki sohbetler ve çoğu Windows programı",
+    "windowsHow": "Ayarların “{worksIn}” bölümünden ekleyin. Taksi sadece yanıtınızın yanında görünür.",
+    "hidden": "Gajim gibi metni doğrudan okunamayan uygulamalar",
+    "hiddenHow": "WordTaxi mesajı ekran görüntüsünden okur, bu yüzden bazı harfleri yanlış okuyabilir. Yanıtınız için panoyu kısa süre kullanıp eski içeriğini geri koyar. Windows pano geçmişi açıksa yanıtınız orada görünür. Bu uygulamalarda taksi görünmez.",
+    "languages": "WordTaxi 40 dile çeviri yapar. Kendi arayüzü de bu 40 dilde kullanılabilir:"
+  },
+  "who": {
+    "legend": "Çevirici",
+    "sees": "Metni kim görür?",
+    "costs": "Ücret",
+    "good": "Bilmenizde fayda var",
+    "pc": "Bu bilgisayar",
+    "pcSees": "Kimse",
+    "pcCosts": "Ücretsiz. 1,4 GB indirme ve yaklaşık 2,3 GB bellek gerekir.",
+    "pcGood": "Argo çevirisinde daha zayıf. Sizin yerinize yanıt yazamaz.",
+    "chatgpt": "ChatGPT",
+    "chatgptSees": "OpenAI",
+    "chatgptCosts": "Plus veya Pro planı gerekir. Çeviriler planın kullanım hakkından düşer.",
+    "chatgptGood": "Argoyu iyi çevirir. Yanıt da yazabilir. Yazdığı yanıtı siz yapıştırırsınız.",
+    "key": "API anahtarı",
+    "keySees": "DeepSeek, Claude veya OpenCode: hangisini seçerseniz",
+    "keyCosts": "Seçtiğiniz hizmete kullandığınız kadar ödersiniz.",
+    "keyGood": "Yanıt da yazabilir. Yazdığı yanıtı siz yapıştırırsınız.",
+    "only": "Çevrimiçi çeviriciye sadece istediğiniz metin gider. Ekran görüntüleri bilgisayarınızda kalır. WordTaxi günlük tutmaz, kullanım verisi göndermez."
+  },
+  "warning": {
+    "why": "Yükleyici henüz imzalanmadı. Bu yüzden Windows “Windows kişisel bilgisayarınızı korudu” uyarısını gösterebilir.",
+    "how": "Önce “Ek bilgi”, ardından “Yine de çalıştır” seçeneğine tıklayın. Yönetici yetkisi gerekmez.",
+    "then": "İlk açılışta dilinizi ve çeviricinizi seçin. Ardından WordTaxi saatin yanında hazır bekler.",
+    "early": "Bu bir erken sürüm. Bir sorun olursa {tell}.",
+    "tell": "GitHub’da bize bildirin"
+  },
+  "end": {
+    "source": "Kaynak kodu",
+    "terms": "Koşullar ve gizlilik",
+    "license": "MIT lisansı",
+    "brand": "Logolar",
+    "others": "WordTaxi burada adı geçen şirketlerden bağımsızdır."
+  },
+  "app": {
+    "key": "Ctrl",
+    "message": "Mesaj:",
+    "fromTo": "{from} → {to}",
+    "nowIn": "Artık {language}",
+    "undo": "Geri almak için iki kez {keys}",
+    "undoOnce": "Geri almak için {keys}",
+    "changeTo": "Şu dile: {language}. Dili değiştir",
+    "worksIn": "Çalıştığı yerler"
+  }
+}
