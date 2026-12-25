@@ -38,7 +38,7 @@ const MANY = 6;
 const FEW = 5;
 /** What the bubble is about. As long as that stays, it only gets wider. */
 let subject = '';
-/** How much higher it can get without anything in it moving. */
+/** How much it can grow downwards without anything in it moving. */
 let room = Infinity;
 
 /** Asks the app to make the window as big as the bubble and show it. The bubble then fills the window,
@@ -227,9 +227,9 @@ function picker(language: string | null, label: WhisperKey, other: string | null
       if (command === 'bubble_pick_to') list.prepend(h('p', { class: 'soft' }, t('settings.languageHint')));
       if (open) {
         line.parentElement!.append(list);
-        // The bubble of your own text grows upwards, and others too if there is no room under them.
-        // Then a list under the button would push that away.
-        over = last?.kind === 'written' || list.offsetHeight > room;
+        // The bubble above a text box grows upwards, and others too if there is no room under them.
+        // Then a list under the button would push that away. They are 8 pixels apart.
+        over = list.offsetHeight + 8 > room;
         if (over) line.before(list);
       }
       fit(over);

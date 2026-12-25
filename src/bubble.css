@@ -120,5 +120,6 @@ html { background: transparent; overflow: hidden }
 .languages p { grid-column: 1 / -1; padding: 0 2px 4px }
 .languages .more { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 6px; border-color: transparent }
 /* As wide as the bubble is anyway, if that is wide enough */
-.languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 0; min-width: max(100%, 326px); max-height: 188px; overflow: auto }
+.languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 0; min-width: max(100%, 326px); max-height: 188px; overflow: auto; overflow-wrap: anywhere }
+.settled .languages.all { min-width: 100% }
 .languages.all button { border-color: transparent; text-align: start }

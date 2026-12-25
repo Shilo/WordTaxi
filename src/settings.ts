@@ -141,6 +141,12 @@ function focusLater(now: string, then: string) {
   waiting = then;
 }
 
+/** What had the focus is gone, so this gets it, unless they went on to something else. */
+function land(id: string) {
+  waiting = '';
+  if (!document.activeElement?.id) document.getElementById(id)?.focus();
+}
+
 /** For commands that answer with everything there is to show. */
 async function change(at: string, command: string, input = {}, text = '', stop?: string, failed?: (why: Failure) => void): Promise<boolean> {
   const answer = await run<View>(at, command, input, text, stop, failed);
@@ -249,6 +255,7 @@ async function use(at: string, engine: Engine, key?: string) {
   const works = t('translators.works', { text: apart(tried.text), time: measure(tried.milliseconds / 1000, 'second') });
   message = { at: engine === before && at !== 'problem' ? at : 'translator', what: works };
   draw();
+  if (key && engine === before) land('new-key');
 }
 
 function goHome() {
@@ -432,11 +439,11 @@ function apiKey() {
     draw();
     document.getElementById(on ? 'keep-key' : 'remove-key')?.focus();
   };
-  const remove = () => {
+  const remove = async () => {
     removing = false;
     service = now;
-    focusLater('remove-now', 'key');
-    void change('key', 'remove_key', { engine: now });
+    focusLater('remove-now', '');
+    land(await change('key', 'remove_key', { engine: now }) ? 'key' : 'remove-key');
   };
   const box = () => {
     const input = h('input', {
@@ -579,9 +586,12 @@ function saveShortcuts(at: string, new_: Partial<Settings>, failed?: (why: Failu
 async function setShortcut(job: Job, gesture: Gesture, picked = false) {
   stop(false);
   const mine = ++picks;
+  const focused = document.activeElement?.id;
   let code = '';
   await saveShortcuts(job, { [job]: gesture }, (failure) => { code = failure.code; });
   if (mine !== picks || choosing) return;
+  const now = document.activeElement?.id;
+  if (now && now !== focused) return; // they went on, so it only says why
   if (refusals.includes(code)) listenFor(job, gesture.way, picked, message);
   else if (code === 'clash') clash(job, gesture);
 }
@@ -777,8 +787,9 @@ function apps() {
       { group: t('settings.openNow'), options: open.filter((a) => !apps.includes(a)).map((a): Option => [a, installed.find((i) => i.exe === a)?.name ?? appName(a)]) },
       { group: t('settings.notOpen'), options: others.map((a): Option => [a.exe, a.name]) },
     ].filter((g) => g.options.length);
+    const here = ['', 'add-app'].includes(document.activeElement?.id ?? '');
     draw();
-    document.getElementById('app')?.focus();
+    if (here) document.getElementById('app')?.focus();
   };
   return h('div', { class: 'group' }, h('div', { class: 'row' }, h('h2', {}, t('settings.worksIn')),
     h('div', { class: 'line' },

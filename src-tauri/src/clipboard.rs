@@ -214,7 +214,7 @@ fn until_noticed() -> Duration {
 }
 
 /// Goes up with every change.
-fn number() -> u32 {
+pub fn number() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 

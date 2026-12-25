@@ -417,6 +417,43 @@ test('a key is only removed after a second click, on another button', async () =
   expect(focused(), 'its button is gone').toBe('key');
 });
 
+test('the focus stays near what they did, also when that fails', async () => {
+  const now = view({ keys: ['deepseek'] }, { engine: 'deepseek' });
+  await open(now, { remove_key: () => { throw problem('save'); }, use_engine: () => ({ view: now, text: 'sí', milliseconds: 900 }) });
+  at('change').click();
+  at('remove-key').click();
+  at('remove-now').focus();
+  at('remove-now').click();
+  await settle();
+  expect(focused()).toBe('remove-key');
+  at('new-key').click();
+  at('key').value = 'sk-2';
+  at('key').dispatchEvent(new Event('input'));
+  at('key').form!.dispatchEvent(new Event('submit', { cancelable: true }));
+  await settle();
+  expect(focused(), 'the new key works').toBe('new-key');
+});
+
+test('nothing takes the focus from what they went on to', async () => {
+  await openHome({}, { save: async () => { await settle(5); throw problem('onlyalone'); }, open_apps: async () => { await settle(5); return ['chrome']; }, installed_apps: () => [] });
+  at('try').click();
+  at('read-once').focus();
+  pick('read-once');
+  await settle(1);
+  at('reply').focus();
+  await settle(20);
+  expect(focused()).toBe('reply');
+  expect(text()).toContain('This key alone is a part of other shortcuts.');
+  press('F9');
+  await settle(20);
+  expect(saved()).toHaveLength(1);
+  at('add-app').focus();
+  at('add-app').click();
+  at('reply').focus();
+  await settle(20);
+  expect([focused(), at('app') !== null]).toEqual(['reply', true]);
+});
+
 test('the place in a key stays when the page is drawn again', async () => {
   await open(view());
   at('open-key').click();

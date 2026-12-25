@@ -3,7 +3,7 @@
 
 use crate::{
     App,
-    clipboard::Borrowed,
+    clipboard::{self, Borrowed},
     draft,
     hands::{Hands, bumped},
     keys::{self, Press, Shortcut},
@@ -111,9 +111,10 @@ enum Doing {
 #[serde(tag = "state", rename_all = "camelCase")]
 enum Answer {
     Busy {
-        /// They copied something else in the meantime, which has to stay on the clipboard.
+        /// The number of the clipboard when they asked. If they copy something in the meantime, that
+        /// has to stay there.
         #[serde(skip)]
-        keep: bool,
+        clipboard: u32,
     },
     Written {
         #[serde(flatten)]
@@ -1205,7 +1206,9 @@ impl Worker {
         if matches!(reading.reply, Some(Answer::Busy { .. })) {
             return;
         }
-        reading.reply = Some(Answer::Busy { keep: false });
+        reading.reply = Some(Answer::Busy {
+            clipboard: clipboard::number(),
+        });
         let (text, from) = (reading.found.text.plain(), reading.from);
         self.job += 1;
         self.draw_reading();
@@ -1219,21 +1222,19 @@ impl Worker {
     fn show_reply(&mut self, result: Result<Reply, Failure>) {
         // Closed in the meantime: then the clipboard isn't for this anymore.
         if let Some(Shown::Read(reading)) = &mut self.shown {
-            let keep = matches!(reading.reply, Some(Answer::Busy { keep: true }));
-            let mut uncopied = None;
+            let same = matches!(reading.reply, Some(Answer::Busy { clipboard: before }) if before == clipboard::number());
+            let mut copying = None;
             reading.reply = Some(match result {
                 Ok(reply) => {
-                    if !keep {
-                        uncopied = copy(&reply.text).err();
-                    }
-                    let copied = !keep && uncopied.is_none();
+                    copying = same.then(|| copy(&reply.text));
+                    let copied = matches!(copying, Some(Ok(())));
                     Answer::Written { reply, copied }
                 }
                 Err(failure) => Answer::Failed(failure),
             });
             self.draw_reading();
-            if uncopied.is_some() {
-                self.say_copied(Part::Reply, uncopied);
+            if let Some(how) = copying {
+                self.say_copied(Part::Reply, how.err());
             }
         }
     }
@@ -1619,15 +1620,15 @@ impl Worker {
         if failure.is_none() {
             match &mut self.shown {
                 Some(Shown::Offer { .. }) => return self.hide(),
-                Some(Shown::Read(reading)) => match &mut reading.reply {
-                    Some(Answer::Busy { keep }) => *keep = true,
+                Some(Shown::Read(reading)) => {
                     // It only says how to paste the reply while that is on the clipboard.
-                    Some(Answer::Written { copied, .. }) if *copied != (part == Part::Reply) => {
+                    if let Some(Answer::Written { copied, .. }) = &mut reading.reply
+                        && *copied != (part == Part::Reply)
+                    {
                         *copied = part == Part::Reply;
                         self.draw_reading();
                     }
-                    _ => {}
-                },
+                }
                 _ => {}
             }
         }
@@ -1789,7 +1790,13 @@ impl Worker {
             if held {
                 self.slipped = (!inside(to, pointer, 0)).then_some(pointer);
             }
-            let room = f64::from(place::room(to, screen)) / scale;
+            // Beside a text box, the edge at that box stays, so only the other side can grow.
+            let room = match (by_text_box, self.is_above) {
+                (true, true) => 0,
+                (true, false) => screen.bottom - screen.top,
+                (false, _) => place::room(to, screen),
+            };
+            let room = f64::from(room) / scale;
             let _ = self.handle.emit_to("bubble", "room", room);
             let (x, y) = (to.left, to.top);
             if MonitorFromWindow(self.window, MONITOR_DEFAULTTONULL) != monitor {

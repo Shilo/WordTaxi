@@ -315,12 +315,14 @@ test('a long text makes it wider, and it does not get narrower before another me
 
 test('the languages for your own text are above the button, because that bubble grows upwards', async () => {
   const order = () => [...box().querySelectorAll('.original, .main-text, .languages, .status, .corner')].map((e) => e.classList[0]);
-  for (const [bubble, all] of [
-    [{ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } }, ['original', 'languages', 'status', 'corner']],
-    [reading, ['original', 'text', 'status', 'languages', 'corner']],
+  const written = { kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'twice', keys: 'Ctrl' } };
+  for (const [bubble, room, all] of [
+    [written, 0, ['original', 'languages', 'status', 'corner']],
+    [{ ...written, to: 'Dutch', original: 'under its text box' }, 900, ['original', 'status', 'languages', 'corner']],
+    [reading, 200, ['original', 'text', 'status', 'languages', 'corner']],
   ] as const) {
-    events.room({ payload: 200 });
     show(bubble);
+    events.room({ payload: room }); // once it is placed
     box().querySelector<HTMLButtonElement>('.pick')!.click();
     await vi.waitFor(() => expect(order()).toEqual(all));
   }
@@ -342,7 +344,8 @@ test('without room under it, a list of languages opens above the button too', as
     return above;
   };
   expect(await isAbove(reading, 100)).toBe(true);
-  expect(await isAbove({ ...reading, original: 'other' , from: 'Dutch' }, 188)).toBe(false);
+  expect(await isAbove({ ...reading, original: 'other', from: 'Dutch' }, 188), 'and 8 between them').toBe(true);
+  expect(await isAbove({ ...reading, original: 'more', from: 'Thai' }, 196)).toBe(false);
   vi.restoreAllMocks();
 });
 
