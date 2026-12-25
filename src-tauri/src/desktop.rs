@@ -532,7 +532,7 @@ impl Worker {
     fn run(&mut self, inbox: &mpsc::Receiver<Event>) {
         self.look_at_front();
         loop {
-            self.watch_mouse();
+            self.watch_mouse(false);
             unsafe { MsgWaitForMultipleObjects(None, false, self.patience(), QS_ALLINPUT) };
             // Before the messages, so that by then it is known whether this was a click.
             let pointer = pointer();
@@ -556,6 +556,7 @@ impl Worker {
                     _ => drop(unsafe { DispatchMessageW(&message) }),
                 }
             }
+            self.watch_mouse(true);
             while let Ok(event) = inbox.try_recv() {
                 self.handle(event);
             }
@@ -571,11 +572,12 @@ impl Worker {
                     self.start(asked);
                 }
             }
-            // They can press many keys in a second, and each look costs the chat app some work.
+            // They can press many keys in a second, and each look costs the chat app some work. A bit less
+            // than `patience`, or a look would be left out when Windows ends the wait too early.
             let pause = match self.later {
                 Some(_) => 15,
-                None if self.moves() => 50,
-                None => 100,
+                None if self.moves() => 45,
+                None => 90,
             };
             if self.looked.elapsed() >= Duration::from_millis(pause) {
                 self.looked = Instant::now();
@@ -623,7 +625,9 @@ impl Worker {
     /// and a mouse can make thousands of those in a second. In a chat app, this thread can be busy when they
     /// click, because it asks the app what is there. It does that once the mouse rests, and then there are
     /// no moves. The first one makes the taxi react at once, and from there on it looks where the mouse is.
-    fn watch_mouse(&mut self) {
+    ///
+    /// It only stops once all messages are read, so that no click is among them that would be lost.
+    fn watch_mouse(&mut self, may_stop: bool) {
         let pointer = pointer();
         if pointer != self.pointer {
             (self.pointer, self.moved) = (pointer, Instant::now());
@@ -639,7 +643,9 @@ impl Worker {
                 || self.waiting.is_some()
                 || self.later.is_some()
         });
-        self.watcher.mouse(needed);
+        if needed || may_stop {
+            self.watcher.mouse(needed);
+        }
     }
 
     /// Whether the mouse is on its way.
@@ -1966,8 +1972,8 @@ impl Worker {
             self.aim(self.uia.place_of(&write.draft), true);
             self.show_working(Doing::Mine);
         }
-        // A bit less than the pause between two looks, or every other one would come too early.
-        if self.checked.elapsed() < Duration::from_millis(90) {
+        // A bit less than the pause between two looks, for the same reason.
+        if self.checked.elapsed() < Duration::from_millis(80) {
             return;
         }
         self.checked = Instant::now();
@@ -2144,6 +2150,7 @@ impl Worker {
 
     fn taxi_clicked(&mut self) {
         self.taxi.hide();
+        self.page.fetch_now();
         self.watcher.mouse(true);
         match self.target {
             Some(Target::Message { .. }) => self.read_target(Otherwise::SayWhy),
