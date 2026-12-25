@@ -80,6 +80,28 @@ test('looking at another translator changes nothing', async () => {
   expect(asked.map(([name]) => name)).toEqual(['view', 'try_shortcuts', 'chatgpt_models']);
 });
 
+test('only the button to press next is yellow', async () => {
+  const yellow = () => [...document.querySelectorAll('.main')].map((b) => b.id);
+  const all = { installed: true, account: 'a@b.c', keys: ['claude'] };
+  for (const [now, wanted] of [
+    [view(), ['download']],
+    [view({ account: 'a@b.c' }), ['chatgpt-use']],
+    [view({ installed: true, account: 'a@b.c' }), []],
+    [view(all, { engine: 'local' }), ['chatgpt-use']],
+    [view(all, { engine: 'chatgpt' }), ['local-use']],
+    [view(all, { engine: 'claude' }), []],
+  ] as const) {
+    await open(now);
+    at('change')?.click();
+    expect(yellow()).toEqual(wanted);
+    if (at('open-key')) {
+      at('open-key').click();
+      at('service-deepseek').click();
+      expect(yellow(), 'the key they are entering').toEqual(['save-key']);
+    }
+  }
+});
+
 test('the terms open from the setup and from the settings', async () => {
   for (const now of [view(), view({ account: 'a@b.c' }, { engine: 'chatgpt' })]) {
     await open(now);

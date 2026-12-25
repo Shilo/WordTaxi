@@ -219,6 +219,7 @@ dialog .line { margin-top: 16px }
   .how .does .icon { color: CanvasText }
   .state .icon-alert { fill: CanvasText }
   .services input:checked + span, .used, progress::-webkit-progress-value, [role=switch]:checked { forced-color-adjust: none; background: Highlight; color: HighlightText }
+  progress::-webkit-progress-bar { forced-color-adjust: none; background: repeating-linear-gradient(90deg, CanvasText 0 7px, transparent 7px 12px) }
   [role=switch]::before { forced-color-adjust: none; background: ButtonText }
   [role=switch]:checked::before { background: HighlightText }
 }

@@ -1,0 +1,375 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-25T09:24:21.686Z",
+  "title": "Design System: WordTaxi",
+  "extensions": {
+    "colorMeta": {
+      "page": {
+        "role": "neutral",
+        "displayName": "Page",
+        "canonical": "#dfe9f4"
+      },
+      "page-dark": {
+        "role": "neutral",
+        "displayName": "Page (dark)",
+        "canonical": "#0d1626"
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#fbfdff"
+      },
+      "panel-dark": {
+        "role": "neutral",
+        "displayName": "Panel (dark)",
+        "canonical": "#17233a"
+      },
+      "panel-bubble": {
+        "role": "neutral",
+        "displayName": "Bubble panel",
+        "canonical": "#f1f6fc"
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "#dfe9f5"
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "Hover (dark)",
+        "canonical": "#24344f"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#c5d3e3"
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Line (dark)",
+        "canonical": "#2e405e"
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "#677b95"
+      },
+      "edge-dark": {
+        "role": "neutral",
+        "displayName": "Edge (dark)",
+        "canonical": "#7a8eac"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#13233b"
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "#eef4fc"
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#4a5c75"
+      },
+      "soft-dark": {
+        "role": "neutral",
+        "displayName": "Soft (dark)",
+        "canonical": "#abbbd2"
+      },
+      "band": {
+        "role": "primary",
+        "displayName": "Airmail blue",
+        "canonical": "#123a72"
+      },
+      "band-dark": {
+        "role": "primary",
+        "displayName": "Airmail blue (dark)",
+        "canonical": "#17427f"
+      },
+      "on-band": {
+        "role": "on-color",
+        "displayName": "On airmail blue",
+        "canonical": "#ffffff"
+      },
+      "soft-on-band": {
+        "role": "on-color",
+        "displayName": "Soft on airmail blue",
+        "canonical": "#c9dbf3"
+      },
+      "chosen": {
+        "role": "primary",
+        "displayName": "Chosen",
+        "canonical": "#123a72"
+      },
+      "chosen-dark": {
+        "role": "primary",
+        "displayName": "Chosen (dark)",
+        "canonical": "#bcd4f7"
+      },
+      "on-chosen": {
+        "role": "on-color",
+        "displayName": "On chosen",
+        "canonical": "#ffffff"
+      },
+      "on-chosen-dark": {
+        "role": "on-color",
+        "displayName": "On chosen (dark)",
+        "canonical": "#0d1626"
+      },
+      "taxi": {
+        "role": "action",
+        "displayName": "Taxi yellow",
+        "canonical": "#ffc21a"
+      },
+      "taxi-hover": {
+        "role": "action",
+        "displayName": "Taxi yellow, hover",
+        "canonical": "#ffd45c"
+      },
+      "on-taxi": {
+        "role": "on-color",
+        "displayName": "On taxi yellow",
+        "canonical": "#1f1b12"
+      },
+      "bad": {
+        "role": "state",
+        "displayName": "Bad",
+        "canonical": "#b3261e"
+      },
+      "bad-dark": {
+        "role": "state",
+        "displayName": "Bad (dark)",
+        "canonical": "#ffa69e"
+      },
+      "good": {
+        "role": "state",
+        "displayName": "Good",
+        "canonical": "#1c6b45"
+      },
+      "good-dark": {
+        "role": "state",
+        "displayName": "Good (dark)",
+        "canonical": "#7fd6a4"
+      },
+      "link": {
+        "role": "link",
+        "displayName": "Link",
+        "canonical": "#1a52a3"
+      },
+      "link-dark": {
+        "role": "link",
+        "displayName": "Link (dark)",
+        "canonical": "#9cc3fa"
+      },
+      "openai": {
+        "role": "partner",
+        "displayName": "OpenAI button",
+        "canonical": "#000000"
+      },
+      "openai-dark": {
+        "role": "partner",
+        "displayName": "OpenAI button (dark)",
+        "canonical": "#ffffff"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The title of a settings view."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The title above a list."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The name of a setting."
+      },
+      "translation": {
+        "displayName": "Translation",
+        "purpose": "The translation and the reply in the bubble."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Second lines, hints and details."
+      }
+    },
+    "shadows": [
+      {
+        "name": "bubble",
+        "value": "0 3px 9px light-dark(#0d162638, #0009)",
+        "purpose": "The bubble, which lies on top of another app. Nothing else has a shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "quick",
+        "value": ".16s cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "Background colors of controls, and the knob of a switch."
+      },
+      {
+        "name": "drive",
+        "value": ".45s linear infinite",
+        "purpose": "The road while something is being translated. Not with less motion."
+      },
+      {
+        "name": "appear",
+        "value": ".3s .3s backwards",
+        "purpose": "The bars where the translation will be."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Plain Button",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "The normal button.",
+      "html": "<button class=\"ds-plain\">Change</button>",
+      "css": ".ds-plain { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; transition: background-color .16s cubic-bezier(.2, .8, .2, 1); background-color: var(--panel); color: var(--ink); } .ds-plain:hover { background-color: var(--hover); } .ds-plain:active { transform: translateY(1px); } .ds-plain:disabled { opacity: .55; cursor: default; transform: none; } .ds-plain:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Main Button",
+      "kind": "button",
+      "refersTo": "button-main",
+      "description": "The one button to press next.",
+      "html": "<button class=\"ds-main\">Add an app</button>",
+      "css": ".ds-main { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; transition: background-color .16s cubic-bezier(.2, .8, .2, 1); border-color: light-dark(var(--on-taxi), var(--taxi)); background-color: var(--taxi); color: var(--on-taxi); font-weight: 600; } .ds-main:hover { background-color: var(--taxi-hover); } .ds-main:active { transform: translateY(1px); } .ds-main:disabled { opacity: .55; cursor: default; transform: none; } .ds-main:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "ChatGPT Button",
+      "kind": "button",
+      "refersTo": "button-black",
+      "description": "Only for \"Continue with ChatGPT\".",
+      "html": "<button class=\"ds-black\">Continue with ChatGPT</button>",
+      "css": ".ds-black { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; transition: background-color .16s cubic-bezier(.2, .8, .2, 1); border-color: transparent; background-color: light-dark(#000, #fff); color: light-dark(#fff, #000); font-weight: 600; } .ds-black:hover { background-color: light-dark(#2b2b2b, #dcdcdc); } .ds-black:active { transform: translateY(1px); } .ds-black:disabled { opacity: .55; cursor: default; transform: none; } .ds-black:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Keys",
+      "kind": "custom",
+      "refersTo": "key",
+      "description": "The keys of a shortcut inside text.",
+      "html": "<span class=\"ds-keys\" dir=\"ltr\"><kbd class=\"ds-key\">Ctrl</kbd>+<kbd class=\"ds-key\">V</kbd></span>",
+      "css": ".ds-keys { display: inline-flex; align-items: center; gap: 4px; font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; font-size: 13px; color: var(--ink); } .ds-key { min-width: 24px; padding: 0 7px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); color: var(--ink); font: 600 13px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; text-align: center; }"
+    },
+    {
+      "name": "Shortcut Key",
+      "kind": "custom",
+      "refersTo": "key-large",
+      "description": "The large key in the shortcut area, yellow while it works.",
+      "html": "<div class=\"ds-band\"><kbd class=\"ds-bigkey\">Ctrl</kbd></div>",
+      "css": ".ds-band { display: inline-block; padding: 16px; background: var(--band); } .ds-bigkey { display: inline-block; font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; min-width: 56px; padding: 5px 14px; border: 1px solid light-dark(var(--on-taxi), #a87c00); border-bottom-width: 3px; border-radius: 7px; background: var(--taxi); color: var(--on-taxi); font-weight: 600; font-size: 18px; line-height: 26px; text-align: center; }"
+    },
+    {
+      "name": "Setting Row",
+      "kind": "card",
+      "refersTo": "group",
+      "description": "A group with one row: the name, a hint and a control.",
+      "html": "<div class=\"ds-group\"><div class=\"ds-row\"><div><b class=\"ds-name\">Translator</b><p class=\"ds-hint\">Free and private</p></div><button class=\"ds-rowbtn\">Change</button></div></div>",
+      "css": ".ds-group { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; border: 1px solid transparent; border-radius: 8px; background: var(--panel); color: var(--ink); } .ds-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 12px 16px; } .ds-name { font-weight: 600; } .ds-hint { margin: 0; color: var(--soft); font-size: 13px; line-height: 18px; } .ds-rowbtn { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; transition: background-color .16s cubic-bezier(.2, .8, .2, 1); background-color: var(--panel); color: var(--ink); } .ds-rowbtn:hover { background-color: var(--hover); } .ds-rowbtn:active { transform: translateY(1px); } .ds-rowbtn:disabled { opacity: .55; cursor: default; transform: none; } .ds-rowbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "refersTo": "switch",
+      "description": "A setting that is on or off.",
+      "html": "<input class=\"ds-switch\" type=\"checkbox\" role=\"switch\" aria-label=\"Start with Windows\" checked>",
+      "css": ".ds-switch { appearance: none; box-sizing: border-box; position: relative; width: 40px; height: 22px; margin: 0; border: 1px solid var(--edge); border-radius: 11px; background: var(--panel); cursor: pointer; transition: background-color .16s cubic-bezier(.2, .8, .2, 1); } .ds-switch::before { content: ''; position: absolute; inset-block-start: 4px; inset-inline-start: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--edge); transition: inset-inline-start .16s cubic-bezier(.2, .8, .2, 1); } .ds-switch:hover:not(:checked, :disabled) { background: var(--hover); } .ds-switch:checked { border-color: var(--chosen); background: var(--chosen); } .ds-switch:checked::before { inset-inline-start: 22px; background: var(--on-chosen); } .ds-switch:disabled { opacity: .55; cursor: default; } .ds-switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segments",
+      "kind": "input",
+      "refersTo": "segment-chosen",
+      "description": "Two or three short options side by side.",
+      "html": "<div class=\"ds-segments\" role=\"radiogroup\" aria-label=\"How to press\"><label class=\"ds-segment\"><input class=\"ds-radio\" type=\"radio\" name=\"ds-way\" checked><span class=\"ds-option\">Double-tap</span></label><label class=\"ds-segment\"><input class=\"ds-radio\" type=\"radio\" name=\"ds-way\"><span class=\"ds-option\">Hold</span></label></div>",
+      "css": ".ds-segments { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); color: var(--ink); } .ds-segment { cursor: pointer; } .ds-segment + .ds-segment { border-inline-start: 1px solid var(--edge); } .ds-radio { position: absolute; opacity: 0; } .ds-option { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 4px 12px; border-radius: 5px; } .ds-segment:hover .ds-radio:not(:checked) + .ds-option { background: var(--hover); } .ds-radio:checked + .ds-option { background: var(--chosen); color: var(--on-chosen); font-weight: 600; } .ds-radio:focus-visible + .ds-option { outline: 2px solid var(--ink); outline-offset: 3px; }"
+    },
+    {
+      "name": "Problem",
+      "kind": "card",
+      "refersTo": "group",
+      "description": "The only outlined area on the page.",
+      "html": "<section class=\"ds-trouble\"><svg class=\"ds-alert\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 .8a7.2 7.2 0 1 0 0 14.4A7.2 7.2 0 0 0 8 .8ZM7 4h2v5.2H7ZM7 10.6h2v2H7Z\"/></svg><div><b class=\"ds-what\">Your ChatGPT sign-in has ended.</b><p class=\"ds-todo\">Sign in again.</p></div></section>",
+      "css": ".ds-trouble { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; display: flex; gap: 10px; padding: 14px 16px; border: 1px solid var(--bad); border-radius: 8px; background: var(--panel); color: var(--ink); } .ds-alert { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: var(--bad); fill-rule: evenodd; } .ds-what { font-weight: 600; } .ds-todo { margin: 0; }"
+    },
+    {
+      "name": "Road Between Languages",
+      "kind": "custom",
+      "refersTo": "bubble-tool",
+      "description": "The foot of the bubble: from one language to the other.",
+      "html": "<div class=\"ds-foot\"><button class=\"ds-pick\">Spanish</button><span class=\"ds-road\" aria-hidden=\"true\"></span><button class=\"ds-pick\">English</button></div>",
+      "css": ".ds-foot { font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-sizing: border-box; display: flex; align-items: center; gap: 4px 8px; padding: 6px 14px; background: var(--hover); } .ds-road { flex: none; width: 30px; height: 2px; background: repeating-linear-gradient(90deg, var(--soft) 0 7px, transparent 7px 12px); } .ds-pick { min-height: 28px; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; } .ds-pick:hover { background: var(--line); } .ds-pick:active { transform: translateY(1px); } .ds-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Airmail",
+    "overview": "Words travel from one language to another, and the app shows that trip. It is pale letter blue by day and night blue in the dark. Deep airmail blue is for the header and for what is chosen. Taxi yellow shows what to press.\n\nThere are two windows. The bubble is small and lies on top of someone's chat. The settings window is opened rarely. Both are quiet: the translation, or the thing to do next, comes first.\n\nThe styles are in `src/base.css` (shared), `src/settings.css` and `src/bubble.css`. The small parts are in `src/dom.ts`. If this file and the CSS differ, the CSS is right, and this file needs a change.",
+    "keyCharacteristics": [
+      "Blue tones, with one yellow that means \"press this\".",
+      "A dashed road that shows where words go.",
+      "Areas are told apart by tone, not by outlines.",
+      "Small corners, tight rows, and Windows' own typeface.",
+      "Nothing moves while someone reads it or points at it."
+    ],
+    "rules": [
+      {
+        "name": "The Yellow Rule",
+        "body": "Yellow means \"press this\": the shortcut keys while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border. If a problem already has the yellow button, nothing else gets one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Rule",
+        "body": "Text has a contrast of at least 4.5:1 and the edge of a control at least 3:1, in both themes. In light, do not put `--soft` text on `--line` (4.48:1). Use `--ink` there. A color never says something alone: add an icon or words.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stay Put Rule",
+        "body": "In the bubble, nothing that someone reads or points at moves. A longer reply gets more lines, not more width. A list opens above its button when there is no room under it, and the button stays where it is.",
+        "section": "layout"
+      },
+      {
+        "name": "The Tone Rule",
+        "body": "Areas are told apart by tone, not by outlines. The only outlined area on the page is a problem. The bubble and dialogs have an edge because they float, and controls have one because they can be pressed.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Road Rule",
+        "body": "The road shows a way that words or a download take. Never use it only as decoration, for example to separate two areas. With less motion it stands still.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do use the tokens and the parts that are there before you make a new one.",
+      "Do make at most one button yellow, the one to press next.",
+      "Do check a new part in light, dark, high contrast and right to left, with less motion, and at 400px wide with a long language such as German or Tamil.",
+      "Do show a problem where it can be fixed, with the button that fixes it.",
+      "Do keep the logo artwork as it is."
+    ],
+    "donts": [
+      "Don't use yellow for text, lines, borders or decoration.",
+      "Don't put an outline around an area, unless it is a problem or it floats.",
+      "Don't move or resize what someone reads or points at in the bubble.",
+      "Don't add decorative animation. Only the road moves by itself, and only while something is happening.",
+      "Don't use gradients as decoration. The ones in the CSS only draw dashes and the bars of a coming text.",
+      "Don't add images besides the logo artwork, or load a font or anything else from the internet."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "b7d32430557549ea0ee252e5375ea8bb9b00cce9b5d4adfcb36c2d94d5903eb4"
+  }
+}

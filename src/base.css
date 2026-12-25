@@ -70,6 +70,9 @@ button:disabled, select:disabled, input:disabled { opacity: .55; cursor: default
   [dir=rtl] .busy .road::before { animation-direction: reverse }
   @keyframes drive { to { transform: translateX(calc(-1 * var(--dash))) } }
 }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before { transition: none !important }
+}
 
 .keys { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px }
 kbd {
@@ -88,4 +91,5 @@ kbd {
 /* Windows replaces the colours, so what is only a coloured area has to use its own. */
 @media (forced-colors: active) {
   .road::before { forced-color-adjust: none; --road: CanvasText }
+  .icon-alert { fill: CanvasText }
 }

@@ -344,6 +344,24 @@ function choice(engine: Engine, title: string, first: string, note: string, acti
     ...(problem ? [h('div', { class: 'news' }, icon('alert'), h('div', {}, h('p', {}, together(...plainText(problem.code))), details(problem.detail)))] : news(id)));
 }
 
+/** The ChatGPT account can be used, as far as we know. */
+function signedIn() {
+  const refused = view.settings.engine === 'chatgpt' && ['signin', 'rejected', 'declined'].includes(view.problem?.code ?? '');
+  return view.account !== null && !refused;
+}
+
+/** The one yellow button among the translators: for the key they are entering, or else the only one
+ * that is ready. If they have to choose between more, none is. */
+function next() {
+  const { engine } = view.settings;
+  if (service && (typed !== null || !view.keys.includes(service))) return 'save-key';
+  const others = [view.installed && 'local', signedIn() && 'chatgpt', service].filter((id) => id && id !== engine);
+  if (others.length > 1) return '';
+  const [only] = others;
+  return only ? `${only === service ? 'key' : only}-use` : engine ? '' : 'download';
+}
+const look = (id: string) => (next() === id ? 'main' : 'plain');
+
 /** The model and what else there is for a translator that is ready. */
 function ready(at: string, engine: Engine, ...links: Content[]) {
   const used = view.settings.engine === engine;
@@ -352,22 +370,21 @@ function ready(at: string, engine: Engine, ...links: Content[]) {
     models.length > 0 && h('label', { class: 'line' }, t('translators.model'),
       select(`${at}-model`, models.map((m) => [m.id, m.name]), modelOf(engine).id,
         (id) => save(at, { models: { ...view.settings.models, [engine]: id } }), t('translators.model'))),
-    used ? button(`${at}-test`, t('translators.test'), () => use(at, engine)) : button(`${at}-use`, t('translators.use', { name: nameOf(engine) }), () => use(at, engine), 'main'),
+    used ? button(`${at}-test`, t('translators.test'), () => use(at, engine)) : button(`${at}-use`, t('translators.use', { name: nameOf(engine) }), () => use(at, engine), look(`${at}-use`)),
     ...links);
 }
 
 function chatgpt() {
-  const refused = view.settings.engine === 'chatgpt' && ['signin', 'rejected', 'declined'].includes(view.problem?.code ?? '');
-  const signedIn = view.account !== null && !refused;
+  const usable = signedIn();
   const waiting = busy?.at === 'chatgpt';
   const accounts = view.saved.map((a): [string, string] => [a.id, a.email ?? t('chatgpt.usedBefore')]);
   return choice('chatgpt', 'ChatGPT',
-    !signedIn ? t('chatgpt.needs') : view.account ? t('chatgpt.yourPlanOf', { account: view.account }) : t('chatgpt.yourPlan'),
+    !usable ? t('chatgpt.needs') : view.account ? t('chatgpt.yourPlanOf', { account: view.account }) : t('chatgpt.yourPlan'),
     t('chatgpt.note'),
-    !signedIn && !waiting && button('sign-in', t('chatgpt.signIn'), signIn, 'black'),
-    !signedIn && !waiting && accounts.length > 0 && h('label', { class: 'line' }, t('chatgpt.account'),
+    !usable && !waiting && button('sign-in', t('chatgpt.signIn'), signIn, 'black'),
+    !usable && !waiting && accounts.length > 0 && h('label', { class: 'line' }, t('chatgpt.account'),
       select('account', [...accounts, ['', t('chatgpt.another')]], savedAccount(), (value) => { chosen = value; }, t('chatgpt.accountLabel'))),
-    signedIn && ready('chatgpt', 'chatgpt', web('usage', t('chatgpt.manageUsage')),
+    usable && ready('chatgpt', 'chatgpt', web('usage', t('chatgpt.manageUsage')),
       link('sign-out', t('chatgpt.signOut'), () => change('chatgpt', 'sign_out', {}, t('chatgpt.signingOut')))));
 }
 
@@ -385,7 +402,7 @@ function local() {
   const starting = installing && !loading;
   return choice('local', t('local.name'), t('local.free'),
     t('local.note', { memory: measure(2, 'gigabyte') }),
-    !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service || view.account !== null ? 'plain' : 'main'),
+    !view.installed && !loading && !starting && button('download', download(), install, look('download')),
     loading && h('div', { class: 'loading' },
       trip(view.downloading!),
       h('div', { class: 'line' }, h('p', { class: 'soft' }, t('local.downloading')),
@@ -434,7 +451,7 @@ function apiKey() {
     return h('form', { onsubmit: store },
       h('div', { class: 'line apart' }, h('label', { for: 'key' }, t('key.yours', { name })), web(now, t('key.get'))),
       h('div', { class: 'line' }, input,
-        h('button', { id: 'save-key', type: 'submit', class: 'main', disabled: busy !== null }, used === now ? t('key.save') : t('translators.use', { name })),
+        h('button', { id: 'save-key', type: 'submit', class: look('save-key'), disabled: busy !== null }, used === now ? t('key.save') : t('translators.use', { name })),
         saved && link('keep-key', t('translators.cancel'), () => { typed = null; message = null; focusLater('keep-key', 'new-key'); draw(); })));
   };
   return choice(used ?? now, ...about, false,
@@ -511,7 +528,7 @@ function how(works: boolean) {
     h('div', {}, h('h2', {}, t(`shortcuts.${job}.title`)), h('p', {}, t(`shortcuts.${job}.hint`))));
   const same = isSame(read, write);
   const open = editing || listening !== null;
-  return h('section', { class: works ? 'how' : 'how off', 'aria-label': t('shortcuts.title') }, h('div', {},
+  return h('div', { class: works ? 'how' : 'how off' }, h('div', {},
     h('div', { class: 'fork' }, ...(same
       ? [press(read), h('span', { class: 'split' }, road()), does('read'), does('write')]
       : [press(read), road(), does('read'), press(write), road(), does('write')])),
