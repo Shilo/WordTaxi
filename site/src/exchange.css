@@ -1,21 +1,22 @@
 .exchange :is(.theirs, .mine, .box) { position: relative }
-.exchange .line { display: block }
+.exchange .meaning .line { display: block; text-wrap: balance }
 
+/* The bubble is the app's, a third larger: what was translated, the translation, and the way it went. */
 .exchange :is(.read, .wrote) {
   min-inline-size: 0;
   max-inline-size: 100%;
+  overflow: hidden;
   border: 1px solid var(--edge);
-  border-radius: 1rem;
-  background: var(--panel);
-  color: var(--ink);
+  border-radius: 13px;
+  background: light-dark(#f1f6fc, var(--panel));
+  box-shadow: 0 4px 12px light-dark(#0d162638, #0009);
 }
-.exchange .read {
-  padding: .85rem 1rem .7rem;
-  inline-size: fit-content;
-}
+.exchange .read { inline-size: fit-content }
 .exchange .read.closed,
 .exchange .under [inert] { visibility: hidden }
+.exchange .top { display: flex; align-items: center; gap: 4px; padding: 4px 4px 0 18px }
 .exchange .source {
+  flex: 1;
   min-inline-size: 0;
   overflow: hidden;
   color: var(--soft);
@@ -23,82 +24,97 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.exchange .source b { font-weight: 600 }
+.exchange .close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--soft);
+}
+.exchange .close:hover { background: var(--hover); color: var(--ink) }
+.exchange .close .icon { inline-size: 20px; block-size: 20px }
 .exchange .meaning {
-  margin-block: .4rem .28rem;
-  font-size: 1.9rem;
-  line-height: 1.16;
+  padding: 0 18px 14px;
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 .exchange .foot {
-  color: var(--soft);
-  font-size: 1rem;
-  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  padding: 2px 8px 2px 18px;
+  background: var(--hover);
 }
-.exchange .foot img { vertical-align: middle; margin-inline-end: .4rem }
+.exchange .foot b { font-weight: 600 }
+.exchange .foot img { display: block; flex: none }
+.exchange .foot .road { --road: var(--soft); inline-size: 42px }
+.exchange .foot .icon-to { inline-size: 18px; block-size: 18px; margin-inline: -20px -8px; color: var(--soft) }
 .exchange .pick {
   position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
-  gap: .35em;
+  gap: .3em;
   min-block-size: 44px;
   min-inline-size: 44px;
   max-inline-size: 100%;
-  padding: .2em .6em;
+  padding: .2em .5em;
   border: 0;
-  background: transparent;
-  color: var(--ink);
-  white-space: normal;
+  background: none;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
-.exchange .pick::before {
-  position: absolute;
-  inset: 5px 0;
-  border: 1px solid var(--edge);
-  border-radius: .4rem;
-  content: '';
-}
-.exchange .pick:hover::before { background: var(--ink); opacity: .07 }
+.exchange .pick::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 8px }
+.exchange .pick:hover::before { background: var(--line) }
+.exchange .pick[aria-expanded=true] { color: var(--on-chosen) }
+.exchange .pick[aria-expanded=true]::before { background: var(--chosen) }
 
+/* Your reply. The taxi stands on its edge, drives over your words, and behind it they are in their language, on
+   their blue. On the way back it takes that along. */
 .exchange .mine {
-  --taxi-size: clamp(3.6rem, 6.1cqw, 5.2rem);
-  --taxi-space: calc(var(--taxi-size) + .45rem);
+  --cab: 74px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  column-gap: .4rem;
-  inline-size: calc(100% - var(--taxi-space));
+  column-gap: 12px;
+  padding-block-start: calc(var(--cab) - 13px);
 }
 .exchange .box {
   display: grid;
-  align-items: center;
-  min-block-size: 100px;
-  padding: .6rem .8rem;
-  border: 3px solid #1f1b12;
-  border-radius: 18px;
-  background: light-dark(#fff, #f4f2ec);
-  color: #1f1b12;
-  font: 500 clamp(1.6rem, 3.5cqw, 3.3rem)/1.12 var(--speech);
+  min-block-size: 88px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--panel);
+  font: 500 clamp(1.7rem, 3.3cqw, 3rem)/1.14 var(--speech);
   overflow-wrap: anywhere;
 }
-.exchange .box > :is(.draft, .draft-reserve) {
+.exchange .box::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--chosen); border-radius: inherit; pointer-events: none }
+.exchange .words {
   grid-area: 1 / 1;
+  display: grid;
+  align-content: center;
+  padding: 13px 20px 15px;
   font-family: var(--speech);
   text-wrap: balance; /* never one word alone at the end */
 }
 /* Chinese goes to the next line after a comma, not inside a word. */
-.exchange :is(.draft, .draft-reserve, .meaning):lang(zh) { word-break: keep-all }
-.exchange .meaning .line { text-wrap: balance }
-.exchange .draft-reserve { visibility: hidden }
-.exchange[data-state='sent'] .box { border-style: double }
-.exchange:not([data-state='sent']) .draft::after {
-  content: '';
-  display: inline-block;
-  block-size: .87em;
-  inline-size: .055em;
-  margin-inline-start: .12em;
-  background: currentColor;
-  vertical-align: -.02em;
+.exchange :is(.words, .meaning):lang(zh) { word-break: keep-all }
+.exchange .foreign {
+  background: var(--band);
+  color: var(--on-band);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--drive);
 }
+.exchange[data-translated] .foreign { clip-path: inset(0) }
 .exchange .target-button {
   position: absolute;
   inset: 0;
@@ -108,132 +124,116 @@
   border-radius: inherit;
   background: none;
 }
-/* In the vertical scene the message spans beside the controls, not across them. */
-@media (min-width: 1000.02px) {
-  #since .theirs { pointer-events: none }
-  #since .theirs > :is(.name, .target-button, .taxi) { pointer-events: auto }
-  #since .theirs > .target-button { grid-column: 3 / -1 }
-}
 .exchange .target-button:active, .exchange .taxi:active { transform: none }
 .exchange .target-button:disabled { display: none }
-.exchange :is(.target-button, .taxi):focus-visible {
-  outline: 2px solid var(--ground-ink, var(--ink));
-  outline-offset: 5px;
-}
-.exchange .mine .target-button:focus-visible {
-  outline-offset: -7px;
-  outline-color: #1f1b12;
-}
-.exchange [data-ctrl-active]:not([data-sent]) > .taxi { display: grid }
+.exchange .theirs > .target-button:focus-visible { outline-color: var(--on-band); outline-offset: -4px }
+.exchange .box:has(> .target-button:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px }
+.exchange .box > .target-button { outline: 0 }
+
 .exchange .taxi {
   display: none;
-  position: absolute;
   z-index: 2;
-  inset-block-start: 0;
-  inline-size: var(--taxi-size, 4.1rem);
-  block-size: var(--taxi-size, 4.1rem);
   padding: 0;
   border: 0;
   place-items: center;
-  background: transparent;
+  background: none;
 }
-.exchange .mine > .taxi { inset-inline-end: calc(100% + .45rem) }
-.exchange .theirs > .taxi { inset-inline-start: 0; inset-block-start: 2.1rem }
+.exchange [data-ctrl-active]:not([data-sent]) > .taxi { display: grid }
 .exchange .taxi img { display: block; inline-size: 100%; block-size: 100% }
+.exchange .mine > .taxi {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 14px;
+  inline-size: var(--cab);
+  block-size: var(--cab);
+  transition: inset-inline-start var(--drive);
+}
+.exchange[data-translated] .mine > .taxi { inset-inline-start: calc(100% - var(--cab) - 14px) }
+/* The Enter key stands beside the box, and the taxi stays on the box. */
+.exchange[data-translated] .mine:has(> .enter) > .taxi { inset-inline-start: calc(100% - var(--cab) - 14px - 6.2rem) }
+.exchange .theirs > .taxi { inline-size: 52px; block-size: 52px }
+.exchange .theirs > .taxi:focus-visible { outline-color: var(--on-band) }
+
 .exchange .under {
   display: grid;
   grid-area: 2 / 1 / auto / -1;
   align-items: start;
-  margin-block-start: .35rem;
+  margin-block-start: 10px;
 }
 .exchange .under > * { grid-area: 1 / 1 }
-.exchange .hint { padding-block: .35em }
 .exchange .for-touch { display: none }
-.exchange .wrote {
-  display: grid;
-  gap: .1rem;
-  padding: .45rem .65rem .2rem;
-  border-start-start-radius: .4rem;
-}
-.exchange .wrote-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0 .5rem;
-}
-.exchange .wrote-foot > p { font-weight: 600 }
+/* Also the app's: what it says after it swapped your words */
+.exchange .wrote { justify-self: start; box-shadow: none }
+.exchange .wrote .source { padding: 7px 14px 5px }
+.exchange .wrote .foot { gap: 0 9px; padding: 0 6px 0 14px }
+.exchange .now { font-weight: 600 }
 .exchange :is(.undo, .again) {
   min-block-size: 44px;
   min-inline-size: 44px;
-  padding: .2em .35em;
+  padding: .2em .5em;
   border: 0;
-  background: transparent;
+  background: none;
   color: var(--ink);
   text-decoration: underline;
-  text-underline-offset: .2em;
+  text-decoration-color: var(--edge);
+  text-underline-offset: .24em;
   text-align: start;
 }
+.exchange :is(.undo, .again):hover { text-decoration-color: currentColor }
+.exchange .again { padding-inline: 0 }
 .exchange .undo kbd { display: inline-block; white-space: nowrap } /* no line behind the key */
-.exchange .sent-note p { margin-block-start: .25em }
 .exchange .enter[hidden] { display: none }
+
+/* Sent: it is a message now, not a box to write in. */
+.exchange[data-state=sent] .box { background: light-dark(var(--panel), var(--hover)); border-end-end-radius: 3px }
+.exchange[data-state=sent] .box::after { border-color: transparent }
 
 .ctrl-key, .exchange .enter {
   display: inline-flex;
   align-items: start;
   justify-content: start;
   gap: .35em;
-  padding: .45em .6em;
+  padding: .5em .65em;
   border: 2px solid var(--edge);
   border-block-end-width: 6px;
-  border-radius: .65rem;
+  border-radius: 11px;
   background: var(--panel);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
-}
-.ctrl-key {
-  inline-size: 6.1rem;
-  block-size: 4.95rem;
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; /* as the small ones in the text */
-  font-size: 1.3rem;
 }
 .exchange .enter {
   grid-area: 1 / 2;
-  min-inline-size: 44px;
-  min-block-size: 3.9rem;
+  min-inline-size: 5.5rem;
+  min-block-size: 4.4rem;
   font-size: 1rem;
 }
 .exchange .enter .icon { flex-shrink: 0 }
+.exchange .enter:hover { background: var(--hover) }
 .ctrl-key {
   position: relative;
-  border-color: var(--on-taxi);
+  inline-size: var(--key);
+  block-size: 6.9rem;
+  border-color: light-dark(var(--on-taxi), var(--taxi));
+  border-block-end: 9px solid var(--lip);
+  border-radius: 17px;
   background: var(--taxi);
   color: var(--on-taxi);
-  box-shadow: 0 0 0 1px var(--edge); /* so that it has a shape on dark ground too */
+  font: 600 1.9rem/1.1 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  box-shadow: 0 0 0 1.5px var(--page); /* so that it has a shape on every ground */
 }
 @media (hover: hover) { .ctrl-key:hover { background: var(--taxi-hover) } }
-.ctrl-key:focus-visible {
-  outline: 2px solid #f4f2ec;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px var(--on-taxi);
-}
+.ctrl-key:focus-visible { outline-offset: 4px }
 .ctrl-key .icon-tap {
   position: absolute;
-  inset-inline-end: .6em;
-  inset-block-end: .43em;
-  inline-size: 1.4em;
-  block-size: 1.4em;
+  inset-inline-end: .5em;
+  inset-block-end: .4em;
+  inline-size: 1.15em;
+  block-size: 1.15em;
 }
-.exchange :is(.hint, .undo) kbd {
-  border-color: var(--on-taxi);
-  background: var(--taxi);
-  color: var(--on-taxi);
-}
-.exchange .enter:hover { background: var(--hover) }
 .ctrl-key:is(.down, :active), .exchange .enter:active {
-  transform: translateY(4px);
-  border-block-end-width: 2px;
+  transform: translateY(5px);
+  border-block-end-width: 3px;
 }
 
 .exchange-live {
@@ -246,26 +246,19 @@
 }
 
 @media (max-width: 1000px) {
-  .exchange .meaning { font-size: 1.35rem }
-  .exchange .theirs > .name { min-block-size: 54px; padding-inline-end: 3.65rem }
-  .exchange .theirs > .taxi {
-    --taxi-size: 54px;
-    inset-block-start: 0;
-    inset-inline: auto 0;
-  }
-  .exchange .mine { --taxi-size: 54px }
-  .exchange .box { min-block-size: 68px; padding: .5rem .55rem }
-  .exchange .enter { min-block-size: 54px; padding-inline: .35em; font-size: .83rem }
+  .exchange .meaning { font-size: 1.4rem }
+  .exchange .mine { --cab: 54px }
+  .exchange .box { min-block-size: 64px; font-size: clamp(1.45rem, 6.6cqw, 2.4rem) }
+  .exchange .words { padding: 9px 14px 11px }
+  .exchange .theirs > .taxi { inline-size: 44px; block-size: 44px }
+  .exchange .enter { min-inline-size: 0; min-block-size: 58px; padding-inline: .45em; font-size: .83rem }
   .exchange .enter .icon { display: none }
+  .exchange[data-translated] .mine:has(> .enter) > .taxi { inset-inline-start: calc(100% - var(--cab) - 14px - 4.6rem) }
+  .ctrl-key { inline-size: 5.2rem; block-size: 3.3rem; border-block-end-width: 6px; border-radius: 11px; font-size: 1.1rem }
 }
-
 /* The smallest phones: the longest words of French and Turkish still fit into one line. */
 @media (max-width: 350px) {
   .exchange .box { font-size: 1.3rem }
-}
-
-@media (max-width: 1000px) {
-  .ctrl-key { inline-size: 4.95rem; block-size: 3.3rem; font-size: 1.05rem }
 }
 @media (pointer: coarse) {
   .exchange .for-keys { display: none }

@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "消息：",
+    "close": "关闭",
     "nowIn": "已译为{language}",
     "undo": "连按两下 {keys} 撤销",
     "undoOnce": "按 {keys} 撤销",

@@ -1,5 +1,5 @@
 import { TRANSLATORS, type Translator } from './cast';
-import { h } from './dom';
+import { h, icon } from './dom';
 import { t } from './i18n';
 
 export function chooser(pick: (which: Translator) => void): HTMLElement {
@@ -13,7 +13,10 @@ export function chooser(pick: (which: Translator) => void): HTMLElement {
     options.append(h('label', {}, radio, t(`who.${which}`)));
     const sheet = h('dl', { class: 'translator-sheet', inert: which !== 'pc' });
     for (const [label, suffix] of [['sees', 'Sees'], ['costs', 'Costs'], ['good', 'Good']] as const) {
-      sheet.append(h('div', {}, h('dt', {}, t(`who.${label}`)), h('dd', {}, t(`who.${which}${suffix}`))));
+      // Who sees the text is a road: it turns round on this PC, or goes over to their side and back.
+      const trip = label === 'sees' && h('span', { class: 'trip', 'aria-hidden': 'true' }, icon('back'));
+      sheet.append(h('div', { class: label, 'data-leaves': label === 'sees' && which !== 'pc' },
+        h('dt', {}, t(`who.${label}`)), h('dd', {}, trip, h('span', {}, t(`who.${which}${suffix}`)))));
     }
     sheets.set(which, sheet);
     details.append(sheet);

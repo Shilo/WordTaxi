@@ -103,6 +103,7 @@
   "app": {
     "key": "Strg",
     "message": "Nachricht:",
+    "close": "Schließen",
     "nowIn": "Jetzt auf {language}",
     "undo": "Rückgängig: {keys} zweimal drücken",
     "undoOnce": "Rückgängig: {keys} drücken",

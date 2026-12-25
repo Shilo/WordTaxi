@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "Pesan:",
+    "close": "Tutup",
     "nowIn": "Sekarang dalam bahasa {language}",
     "undo": "Tekan {keys} dua kali untuk mengurungkan",
     "undoOnce": "Tekan {keys} untuk mengurungkan",

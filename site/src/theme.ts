@@ -10,7 +10,7 @@ const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : night
 function colorBrowser() {
   document.querySelectorAll('meta[name=theme-color]').forEach((meta) => {
     const dark = root.dataset.theme ? isDark() : meta.getAttribute('media')!.includes('dark');
-    meta.setAttribute('content', dark ? '#171611' : '#f4f3f0');
+    meta.setAttribute('content', dark ? '#17427f' : '#123a72');
   });
 }
 

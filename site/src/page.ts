@@ -1,5 +1,4 @@
-import logoLight from '../../public/brand/horizontal-light.svg';
-import logoDark from '../../public/brand/horizontal.svg';
+import logoArt from '../../public/brand/horizontal.svg';
 import { SCENES, writer, type Scene } from './cast';
 import { localeName } from 'whisper-i18n';
 import { chooser } from './chooser';
@@ -10,6 +9,7 @@ import { t } from './i18n';
 import { languageButton } from './menu';
 import { themeSwitch } from './theme';
 import { TONGUES } from './tongues';
+import { way } from './way';
 
 const REPO = 'https://github.com/Shilo/WordTaxi';
 const RELEASE = `${REPO}/releases/latest`;
@@ -36,8 +36,7 @@ function getIt() {
 
 const logo = () =>
   h('a', { class: 'logo', href: '#top', 'aria-label': t('head.home') },
-    h('img', { class: 'by-day', src: logoLight, alt: '', width: 184, height: 40 }),
-    h('img', { class: 'by-night', src: logoDark, alt: '', width: 184, height: 40 }));
+    h('img', { src: logoArt, alt: '', width: 184, height: 40 }));
 
 const key = () => h('kbd', {}, t('app.key'));
 /** What is true about the reply above, in the visitor's language. */
@@ -55,26 +54,29 @@ function apps() {
 function under(scene: Exclude<Scene, 'game'>, part: ReturnType<typeof exchange>) {
   switch (scene) {
     case 'since':
-      return facts(p(...fill(t('since.read'), { key: key() })), p(...fill(t('since.write'), { key: key() })), h('p', { class: 'strong' }, t('since.send')));
+      return [facts(p(...fill(t('since.read'), { key: key() })), p(...fill(t('since.write'), { key: key() })), h('p', { class: 'strong' }, t('since.send')))];
     case 'apps':
-      return facts(apps(), h('div', { class: 'tongues' },
+      return [facts(apps()), h('div', { class: 'tongues' },
         h('h3', {}, t('apps.languages')),
-        h('ul', {}, ...TONGUES.map((id) => h('li', { lang: id, dir: 'auto' }, localeName(id, id === 'yue' ? 'zh-HK' : id))))));
+        h('ul', {}, ...TONGUES.map((id) => h('li', { lang: id, dir: 'auto' }, localeName(id, id === 'yue' ? 'zh-HK' : id)))))];
     case 'who':
-      return facts(chooser(part.setTranslator), p(t('who.only')));
+      return [facts(chooser(part.setTranslator), p(t('who.only')))];
     case 'warning':
-      return facts(
+      return [facts(
         p(t('warning.why')), p(t('warning.how')), p(t('warning.then')),
-        p(...fill(t('warning.early'), { tell: h('a', { href: `${REPO}/issues/new` }, t('warning.tell')) })),
-        h('div', { class: 'last' }, getIt(), onPhone && h('p', { class: 'note' }, t('start.phone'))));
+        p(...fill(t('warning.early'), { tell: h('a', { href: `${REPO}/issues/new` }, t('warning.tell')) }))),
+        h('div', { class: 'last' }, getIt(), onPhone && h('p', { class: 'note' }, t('start.phone')))];
   }
 }
 
-function scene(name: Scene) {
+/** The first one has what the page is about in it. */
+function scene(name: Scene, start?: HTMLElement) {
   const part = exchange(name, { enter: name === 'since' });
   if (name === 'game') part.element.prepend(h('p', { class: 'note' }, t('start.sample')));
-  else part.element.append(under(name, part)); // what stands beside whom is a matter of the grid
-  return h('section', { class: 'scene', id: name, 'data-voice': writer(name).language }, part.element);
+  else part.element.append(...under(name, part)); // what stands beside whom is a matter of the grid
+  const section = h('section', { class: 'scene', id: name, 'data-voice': writer(name).language }, start, part.element);
+  way(section);
+  return section;
 }
 
 let watch: IntersectionObserver | undefined;
@@ -92,7 +94,7 @@ export function page() {
       h('div', { class: 'go' }, first,
         onPhone ? h('p', { class: 'why' }, t('start.phone')) : h('a', { class: 'why', href: '#warning' }, t('start.warns')))));
 
-  const main = h('main', { class: onPhone ? 'on-phone' : undefined }, start, ...SCENES.map(scene));
+  const main = h('main', { class: onPhone ? 'on-phone' : undefined }, ...SCENES.map((name) => scene(name, name === 'game' ? start : undefined)));
   const bar = h('div', { class: 'bar' }, ctrlKey(), getIt());
   // The button is on the screen all the time, but never twice.
   const last = main.querySelector('.last .get')!;
