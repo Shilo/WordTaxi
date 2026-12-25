@@ -263,6 +263,7 @@ function goHome() {
 /** Shows the translators, and maybe the box for a new key of the one in use. */
 function choose(newKey = false) {
   const { engine } = view.settings;
+  picks++;
   choosing = true;
   trying = false;
   message = null;
@@ -384,7 +385,7 @@ function local() {
   const starting = installing && !loading;
   return choice('local', t('local.name'), t('local.free'),
     t('local.note', { memory: measure(2, 'gigabyte') }),
-    !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service ? 'plain' : 'main'),
+    !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service || view.account !== null ? 'plain' : 'main'),
     loading && h('div', { class: 'loading' },
       trip(view.downloading!),
       h('div', { class: 'line' }, h('p', { class: 'soft' }, t('local.downloading')),
@@ -416,6 +417,8 @@ function apiKey() {
   };
   const remove = () => {
     removing = false;
+    service = now;
+    focusLater('remove-now', 'key');
     void change('key', 'remove_key', { engine: now });
   };
   const box = () => {
@@ -432,7 +435,7 @@ function apiKey() {
       h('div', { class: 'line apart' }, h('label', { for: 'key' }, t('key.yours', { name })), web(now, t('key.get'))),
       h('div', { class: 'line' }, input,
         h('button', { id: 'save-key', type: 'submit', class: 'main', disabled: busy !== null }, used === now ? t('key.save') : t('translators.use', { name })),
-        saved && link('keep-key', t('translators.cancel'), () => { typed = null; message = null; draw(); })));
+        saved && link('keep-key', t('translators.cancel'), () => { typed = null; message = null; focusLater('keep-key', 'new-key'); draw(); })));
   };
   return choice(used ?? now, ...about, false,
     h('div', { class: 'services', role: 'radiogroup', 'aria-label': t('key.service') },
@@ -460,7 +463,7 @@ function translators() {
   }
   return [
     header(standing(), t('setup.title'), h('p', {}, summary())),
-    h('p', { class: 'promise' }, t('setup.promise')),
+    h('p', {}, t('setup.promise')),
     h('div', { class: 'group' }, row(t('setup.whichLanguage'), false, languagePicker(), ...news('language'))),
     h('section', {}, h('h2', {}, t('setup.chooseTranslator')), list),
     terms(),
@@ -515,7 +518,7 @@ function how(works: boolean) {
     same && h('p', {}, t('shortcuts.same')),
     h('div', { class: 'line apart' },
       button('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }, 'quiet'),
-      h('button', { id: 'edit', class: 'quiet', disabled: busy !== null, 'aria-expanded': String(open), onclick: () => { stop(false); editing = !open; draw(); } },
+      h('button', { id: 'edit', class: 'quiet', disabled: busy !== null, 'aria-expanded': String(open), onclick: () => { stop(false); picks++; editing = !open; draw(); } },
         icon('pen'), t('shortcuts.title')))));
 }
 
@@ -561,7 +564,7 @@ async function setShortcut(job: Job, gesture: Gesture, picked = false) {
   const mine = ++picks;
   let code = '';
   await saveShortcuts(job, { [job]: gesture }, (failure) => { code = failure.code; });
-  if (mine !== picks) return;
+  if (mine !== picks || choosing) return;
   if (refusals.includes(code)) listenFor(job, gesture.way, picked, message);
   else if (code === 'clash') clash(job, gesture);
 }
@@ -741,6 +744,10 @@ function apps() {
     focusLater(`remove-${app}`, 'add-app');
     set(apps.filter((a) => a !== app));
   };
+  const added = (app: string) => {
+    focusLater('app', 'add-app');
+    set([...apps, app]);
+  };
   const add = async () => {
     // Windows may be slow to say what is installed. The open ones are enough then.
     const slow = new Promise<never[]>((resolve) => setTimeout(resolve, 3000, []));
@@ -762,8 +769,8 @@ function apps() {
         button(`remove-${a}`, icon('close'), () => remove(a), 'bare', t('settings.removeApp', { app: appName(a) })))),
       toAdd
         ? select('app', [['', t('settings.pickApp')], ...toAdd], '',
-          (exe) => exe && set([...apps, exe]), t('settings.apps'), () => { toAdd = null; later(); })
-        : button('add-app', t('settings.addApp'), add)),
+          (exe) => exe && added(exe), t('settings.apps'), () => { toAdd = null; later(); })
+        : button('add-app', t('settings.addApp'), add, apps.length || everywhere || view.problem ? 'plain' : 'main')),
     h('p', { class: 'soft' }, t('settings.appsHint'))),
   toggle('everywhere', t('settings.everywhere'), t('settings.everywhereHint'), everywhere,
     (on) => save('apps', { everywhere: on }), ...news('apps')));
@@ -821,6 +828,8 @@ let waiting = '';
 function draw() {
   const kept = document.activeElement?.id || waiting;
   const top = document.scrollingElement!.scrollTop;
+  const field = document.activeElement as HTMLInputElement | null;
+  const { selectionStart: start, selectionEnd: end } = field ?? {};
   const which = choosing || !view.settings.engine ? 'translators' : 'home';
   const moved = shown !== '' && shown !== which;
   shown = which;
@@ -831,7 +840,11 @@ function draw() {
   drawing = false;
   document.scrollingElement!.scrollTop = moved ? 0 : top;
   if (moved) page.querySelector('h1')!.focus();
-  else if (kept) document.getElementById(kept)?.focus();
+  else if (kept) {
+    const now = document.getElementById(kept) as HTMLInputElement | null;
+    now?.focus();
+    if (start != null && now?.id === field?.id) now?.setSelectionRange(start, end ?? start);
+  }
   waiting = !moved && document.activeElement?.id !== kept ? kept : '';
   const words = busy?.text || (listening ? `${message ? `${message.what} ${message.todo ?? ''} ` : ''}${prompt(listening.way)}`
     : message ? `${message.what} ${message.todo ?? ''}${message.fix ? t('shortcuts.button', { name: message.fix.text }) : ''}` : installing ? t('local.downloading') : '');

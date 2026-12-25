@@ -300,6 +300,20 @@ test('a quick second pick wins over a late refusal', async () => {
   expect(text()).not.toContain('Esc');
 });
 
+test('a late refusal does not record where they cannot see it', async () => {
+  for (const leave of ['edit', 'change']) {
+    await openHome({}, { save: async () => { await settle(5); throw problem('onlyalone'); } });
+    pick('read-once');
+    await settle(1);
+    at(leave).click();
+    await settle(40);
+    press('F9');
+    await settle();
+    expect(saved(), leave).toHaveLength(1);
+    expect(spoken(), leave).not.toContain('Esc');
+  }
+});
+
 test('two shortcuts that clash get a way out', async () => {
   const ctrlE = { way: 'twice', keys: 'Ctrl+E' };
   await openHome({ read: ctrlE, write: ctrlE });
@@ -369,10 +383,28 @@ test('a key is only removed after a second click, on another button', async () =
   expect(focused(), 'a double click does not remove it').toBe('keep-key');
   at('keep-key').click();
   expect([focused(), removed.mock.calls.length]).toEqual(['remove-key', 0]);
+  at('new-key').click();
+  at('keep-key').focus();
+  at('keep-key').click();
+  expect(focused()).toBe('new-key');
   at('remove-key').click();
+  at('remove-now').focus();
   at('remove-now').click();
   await settle();
   expect(removed).toHaveBeenCalledOnce();
+  expect(focused(), 'its button is gone').toBe('key');
+});
+
+test('the place in a key stays when the page is drawn again', async () => {
+  await open(view());
+  at('open-key').click();
+  at('key').value = 'sk-123';
+  at('key').dispatchEvent(new Event('input'));
+  at('key').focus();
+  at('key').setSelectionRange(1, 3);
+  changed();
+  await settle();
+  expect([focused(), at('key').value, at('key').selectionStart, at('key').selectionEnd]).toEqual(['key', 'sk-123', 1, 3]);
 });
 
 test('the sample chat follows the app, and is off while new keys are chosen', async () => {
@@ -462,6 +494,7 @@ test('an app can be added without opening it', async () => {
   at('app').value = 'gajim';
   at('app').dispatchEvent(new Event('change'));
   await settle();
+  expect(focused(), 'the list is gone').toBe('add-app');
   expect(saved().at(-1).apps).toEqual(['discord', 'gajim']);
   expect(text()).toContain('Ready in Discord and Gajim');
   at('remove-gajim').focus();

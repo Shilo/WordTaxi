@@ -23,32 +23,35 @@ header {
 header > div { grid-column: 2; grid-row: 1; padding-block: 16px 18px; padding-inline-start: 74px }
 header > img { grid-column: 2; grid-row: 1; align-self: end; width: 58px; height: 58px; margin-bottom: 3px }
 header > .road { --road: var(--soft-on-band); position: absolute; inset: auto 0 2px }
-.home header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 14px 0 4px }
+.home header > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 14px 0 4px }
 .home .state { padding-block: 2px 8px }
+.home h1 { flex: none; align-self: end }
 .home h1 img { display: block; width: 184px; height: 40px }
 header p { color: var(--soft-on-band); font-size: 13px; line-height: 18px }
 header :focus-visible { outline-color: var(--on-band) }
 h1 { font: 600 20px/26px 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif }
 h1:focus { outline: 0 !important } /* it only has the focus to be read out */
 h2, h3 { font-size: 14px; line-height: 20px; font-weight: 600 }
-.back { grid-column: 2; grid-row: 1; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--soft-on-band); border-radius: 6px; background: none }
+.back { z-index: 1; grid-column: 2; grid-row: 1; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--soft-on-band); border-radius: 6px; background: none }
 .back:hover { background: #ffffff24 }
 .back + div { padding-inline-start: 52px }
-.state { display: flex; align-items: flex-start; gap: 6px; color: var(--on-band) }
+.state { display: flex; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; color: var(--on-band) }
 .state .icon { width: 16px; height: 16px; margin-top: 1px }
 .state .icon-alert { fill: #ffb9b2 }
 
 /* What to press, and what it does. It is as blue as the header for as long as that works. */
 .how { --quiet: var(--soft-on-band); grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin-top: -16px; background: var(--band); color: var(--on-band) }
 .how > div { grid-column: 2; display: grid; gap: 12px; padding: 18px 0 16px }
-.how.off { --quiet: var(--soft); grid-column: 2; display: block; margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink) }
+.how.off { --quiet: var(--soft); grid-column: 2; display: block; margin: 0; border: 1px solid transparent; border-radius: 8px; background: var(--panel); color: var(--ink) }
 .how.off > div { padding-inline: 16px }
 .how p { color: var(--quiet); font-size: 13px; line-height: 18px }
 .how .road, .how .road + .does { --road: var(--quiet) }
-.fork { --reach: 24px; display: grid; grid-template-columns: auto calc(28px + var(--reach)) minmax(0, 1fr); row-gap: 12px }
+.fork { --reach: 24px; display: grid; grid-template-columns: fit-content(50%) calc(28px + var(--reach)) minmax(0, 1fr); row-gap: 12px }
 .press { display: grid; justify-items: center; align-content: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 600; text-align: center }
 .press kbd { min-width: 56px; padding: 5px 14px; border-bottom-width: 3px; border-radius: 7px; font-size: 18px; line-height: 26px }
+.press .keys { flex-wrap: wrap; justify-content: center }
 .press .keys:has(kbd + kbd) kbd { min-width: 32px; padding-inline: 9px; font-size: 15px }
+.press .keys:has(kbd ~ kbd ~ kbd) kbd { padding-inline: 7px }
 .how:not(.off) .press:not(.off) kbd { border-color: light-dark(var(--on-taxi), #a87c00); background: var(--taxi); color: var(--on-taxi) }
 /* Taken by another program */
 .how:not(.off) .press.off kbd { border-style: dashed; border-color: var(--quiet); background: none; color: inherit }
@@ -69,8 +72,8 @@ h2, h3 { font-size: 14px; line-height: 20px; font-weight: 600 }
 .off .quiet:is(:hover, [aria-expanded=true]) { background: var(--hover) }
 .how:not(.off) :focus-visible { outline-color: var(--on-band) }
 
-/* Settings that belong together */
-.group { border: 1px solid var(--line); border-radius: 8px; background: var(--panel) }
+/* Settings that belong together. The edge is only there when Windows picks the colours. */
+.group { border: 1px solid transparent; border-radius: 8px; background: var(--panel) }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 12px 16px }
 .row > * { grid-column: 1 / -1 }
 .row > .about { grid-column: 1 }
@@ -96,7 +99,9 @@ select {
 option { background: var(--panel) }
 [id$='-model'] { max-width: 170px }
 input[type=password], #reply { flex: 1 1 180px; background-color: var(--page) }
-input[type=radio] { width: 17px; height: 17px; margin: 0; flex: none }
+::placeholder { color: var(--soft) }
+input[type=radio] { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--panel) }
+input[type=radio]:checked { border: 5px solid var(--chosen) }
 
 .toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; cursor: pointer }
 [role=switch] {
@@ -177,8 +182,7 @@ details p { overflow-wrap: anywhere; user-select: text }
 .bare:hover { background: var(--line) }
 
 /* The translators */
-.promise { padding-inline: 2px }
-section > h2 { margin: 8px 0 }
+section > h2 { margin: 8px 0; font-size: 16px; line-height: 22px }
 .trouble h2 { margin: 0 }
 .choice { display: grid; gap: 10px; padding: 14px 16px }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px }
@@ -198,10 +202,10 @@ form { display: grid; gap: 4px }
 /* The download, with the taxi as far on the road as it is */
 .loading { display: grid; gap: 8px }
 .trip { position: relative; padding-top: 30px }
-.trip img { position: absolute; bottom: 7px; inset-inline-start: calc(var(--done) * (100% - 28px)); width: 28px; height: 28px }
-progress { appearance: none; display: block; width: 100%; height: 6px; border: 0 }
-progress::-webkit-progress-bar { border-radius: 3px; background: var(--line) }
-progress::-webkit-progress-value { border-radius: 3px; background: var(--chosen) }
+.trip img { position: absolute; bottom: 5px; inset-inline-start: calc(var(--done) * (100% - 28px)); width: 28px; height: 28px }
+progress { appearance: none; display: block; width: 100%; height: 4px; border: 0 }
+progress::-webkit-progress-bar { background: repeating-linear-gradient(90deg, var(--edge) 0 7px, transparent 7px 12px) }
+progress::-webkit-progress-value { background: var(--chosen) }
 
 dialog { max-width: 400px; padding: 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: inherit }
 dialog::backdrop { background: #0d1626a6 }
@@ -211,6 +215,9 @@ dialog .line { margin-top: 16px }
 /* Windows replaces the colours, so the ones that say something have to be its own. */
 @media (forced-colors: active) {
   header { border-bottom: 1px solid }
+  .home h1 img { forced-color-adjust: none; background: var(--band) }
+  .how .does .icon { color: CanvasText }
+  .state .icon-alert { fill: CanvasText }
   .services input:checked + span, .used, progress::-webkit-progress-value, [role=switch]:checked { forced-color-adjust: none; background: Highlight; color: HighlightText }
   [role=switch]::before { forced-color-adjust: none; background: ButtonText }
   [role=switch]:checked::before { background: HighlightText }
@@ -219,6 +226,7 @@ dialog .line { margin-top: 16px }
 @media (max-width: 480px) {
   header > div { padding-inline-start: 60px }
   header > img { width: 46px; height: 46px }
+  .home .state { padding-block: 0 4px }
   .fork { --reach: 14px }
   .choice .head { flex-wrap: wrap }
   .services span { padding-inline: 8px; overflow-wrap: anywhere; hyphens: auto }
