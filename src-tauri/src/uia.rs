@@ -30,9 +30,9 @@ use windows::{
         UI::{
             Accessibility::*,
             WindowsAndMessaging::{
-                GA_ROOT, GUITHREADINFO, GetAncestor, GetClassNameW, GetForegroundWindow,
-                GetGUIThreadInfo, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-                WindowFromPoint,
+                GA_ROOT, GUITHREADINFO, GetAncestor, GetClassNameW, GetDesktopWindow,
+                GetForegroundWindow, GetGUIThreadInfo, GetWindowRect, GetWindowTextW,
+                GetWindowThreadProcessId, WindowFromPoint,
             },
         },
     },
@@ -47,6 +47,10 @@ pub struct Uia {
     places: IUIAutomationCacheRequest,
     /// What a single element is.
     role: IUIAutomationCacheRequest,
+    /// Which window a single element is, if it is one.
+    handle: IUIAutomationCacheRequest,
+    /// Where an element is, and where the ones right in it are.
+    parts: IUIAutomationCacheRequest,
     /// What the app answers if not all of a text looks the same.
     mixed: IUnknown,
     /// Matches what a window with readable content has at least one of.
@@ -298,6 +302,12 @@ impl Uia {
             let some = [UIA_ControlTypePropertyId, UIA_AriaRolePropertyId];
             let role = snapshot_of(&some, AutomationElementMode_Full)?;
             role.SetTreeScope(TreeScope_Element)?;
+            let some = [UIA_NativeWindowHandlePropertyId];
+            let handle = snapshot_of(&some, AutomationElementMode_Full)?;
+            handle.SetTreeScope(TreeScope_Element)?;
+            let some = [UIA_BoundingRectanglePropertyId];
+            let parts = snapshot_of(&some, AutomationElementMode_Full)?;
+            parts.SetTreeScope(TreeScope(TreeScope_Element.0 | TreeScope_Children.0))?;
 
             // Not buttons: a title bar has those even when there is nothing else.
             let kinds = [
@@ -321,6 +331,8 @@ impl Uia {
                 snapshot,
                 places,
                 role,
+                handle,
+                parts,
             })
         }
     }
@@ -388,10 +400,62 @@ impl Uia {
         }
     }
 
+    /// What is at this spot of the screen.
+    fn element_at(&self, point: POINT) -> Option<IUIAutomationElement> {
+        let found = unsafe {
+            self.automation
+                .ElementFromPointBuildCache(point, &self.handle)
+        };
+        let found = found.ok()?;
+        // Sometimes Windows says for every spot that only the desktop is there, whatever is open.
+        let is_desktop = unsafe { found.CachedNativeWindowHandle() == Ok(GetDesktopWindow()) };
+        if !is_desktop {
+            return Some(found);
+        }
+        let window = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+        self.part_at(window, point)
+    }
+
+    /// What is at this spot of a window, found by where its parts are, without asking Windows for it.
+    pub fn part_at(&self, window: HWND, point: POINT) -> Option<IUIAutomationElement> {
+        let root = unsafe {
+            self.automation
+                .ElementFromHandleBuildCache(window, &self.parts)
+        };
+        let root = root.ok()?;
+        let area = |e: &IUIAutomationElement| {
+            let r = unsafe { e.CachedBoundingRectangle() }.unwrap_or_default();
+            i64::from(r.right - r.left) * i64::from(r.bottom - r.top)
+        };
+        let whole = area(&root);
+        let mut smallest = root.clone();
+        let mut open = vec![root];
+        // Much more than there is around one spot, but an app may have anything.
+        for _ in 0..200 {
+            let Some(element) = open.pop() else { break };
+            let before = open.len();
+            open.extend(children_of(&element).filter_map(|child| {
+                let place = unsafe { child.CachedBoundingRectangle() }.ok()?;
+                let child = inside(place, point, 0).then_some(child)?;
+                unsafe { child.BuildUpdatedCache(&self.parts) }.ok()
+            }));
+            // The last one is on top, so it is next. Discord has empty layers over everything.
+            if open.len() == before {
+                if area(&element) * 2 < whole {
+                    return Some(element);
+                }
+                if area(&element) < area(&smallest) {
+                    smallest = element;
+                }
+            }
+        }
+        Some(smallest)
+    }
+
     /// Whether a page only says that this spot is somewhere in it. In Discord that is always the first
     /// answer, because it has layers over everything.
     fn is_guess(&self, point: POINT) -> bool {
-        let Ok(leaf) = (unsafe { self.automation.ElementFromPoint(point) }) else {
+        let Some(leaf) = self.element_at(point) else {
             return true;
         };
         let size = |e: &IUIAutomationElement| {
@@ -413,8 +477,7 @@ impl Uia {
     }
 
     pub fn message_at(&self, point: POINT) -> std::result::Result<Found, ReadError> {
-        let leaf =
-            unsafe { self.automation.ElementFromPoint(point) }.map_err(|_| ReadError::NoMessage)?;
+        let leaf = self.element_at(point).ok_or(ReadError::NoMessage)?;
         if let Some((element, id)) = self.discord_message(&leaf) {
             let content = self.snapshot(&element).and_then(|e| content_of(e, &id));
             return self.found(&[content.ok_or(ReadError::NoText)?], element, true);
@@ -472,7 +535,7 @@ impl Uia {
     /// Where the Discord message at this spot is, and where its words are, if it has any. It doesn't
     /// look at what they say.
     pub fn words_at(&self, point: POINT) -> Option<Words> {
-        let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
+        let leaf = self.element_at(point)?;
         let (element, id) = self.discord_message(&leaf)?;
         let rect = unsafe { element.CurrentBoundingRectangle() }.ok()?;
         Some(Words {
@@ -825,7 +888,7 @@ impl Uia {
     /// because then they mean that one, and not in a text box, because that is their own. Without a
     /// message it has to be right there: a selection elsewhere may be old and private.
     pub fn selected_at(&self, point: POINT, message: Option<&Found>) -> Option<Found> {
-        let leaf = unsafe { self.automation.ElementFromPoint(point) }.ok()?;
+        let leaf = self.element_at(point)?;
         // The whole page knows it, or in simpler apps the text itself.
         let mut element = Some(leaf);
         for _ in 0..40 {
