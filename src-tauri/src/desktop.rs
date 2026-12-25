@@ -440,6 +440,9 @@ struct Worker {
     hands_in: HWND,
     /// They clicked in the last round of the loop, while Windows wasn't asked for clicks.
     clicked: bool,
+    /// Where the mouse is, and when it was last seen to move.
+    pointer: POINT,
+    moved: Instant,
     /// Input until this time was the user doing a shortcut.
     own: u32,
     trying: bool,
@@ -503,6 +506,8 @@ impl Worker {
             hands: Hands::default(),
             hands_in: HWND::default(),
             clicked: false,
+            pointer: POINT::default(),
+            moved: Instant::now(),
             own: 0,
             trying: false,
             later: None,
@@ -599,9 +604,9 @@ impl Worker {
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
         // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
         // front, and Windows may have told too early, or couldn't say which app it is.
-        let usual = if used && self.guides() {
+        let usual = if self.guides() && self.moves() {
             50
-        } else if busy || guesses || used && self.is_visible() {
+        } else if busy || guesses || used && (self.guides() || self.is_visible()) {
             100
         } else {
             500
@@ -615,13 +620,18 @@ impl Worker {
     }
 
     /// Asks for the clicks only while they mean something. Windows gives a message for every move too,
-    /// and a mouse can make thousands of those in a second. After a pause, the first one starts the taxi,
-    /// and from there on it is enough to look where the mouse is.
+    /// and a mouse can make thousands of those in a second. In a chat app, the first one makes the taxi
+    /// react at once, and while the mouse moves on, it is enough to look where it is. This thread can be
+    /// busy for long when it asks the app what is there, but it does that only once the mouse rests.
     fn watch_mouse(&mut self) {
+        let pointer = pointer();
+        if pointer != self.pointer {
+            (self.pointer, self.moved) = (pointer, Instant::now());
+        }
         let needed = self.presses.as_ref().is_some_and(|presses| {
             !self.watcher.has_keyboard()
                 || (self.trying && self.front.is_none())
-                || (self.guides() && since_input() >= AFTER)
+                || (self.guides() && !self.moves())
                 || self.hands.typed()
                 || presses.is_open()
                 || self.is_visible()
@@ -630,7 +640,12 @@ impl Worker {
                 || self.later.is_some()
         });
         self.watcher.mouse(needed);
-        self.clicked = !needed && keys::has_clicked();
+        self.clicked = !needed && keys::clicks().1;
+    }
+
+    /// Whether the mouse is on its way.
+    fn moves(&self) -> bool {
+        self.moved.elapsed() < Duration::from_millis(100)
     }
 
     /// Ctrl or Shift went down at this time. A click from here on says that it is for something else. One
@@ -642,7 +657,8 @@ impl Worker {
         let was_busy = since(time, now()) > LATE;
         let before = self.clicked;
         self.watch_mouse();
-        let missed = keys::is_clicking() || was_busy && (before || keys::has_clicked());
+        let (clicking, clicked) = keys::clicks();
+        let missed = clicking || was_busy && (before || clicked);
         if missed && let Some(presses) = &mut self.presses {
             presses.clicked();
         }
@@ -1802,7 +1818,7 @@ impl Worker {
 
     fn send(&mut self, bubble: Bubble) {
         if !self.page.is_ready() {
-            self.page.fetch_now(); // and once it is there, it gets the latest one
+            self.page.fetch(); // and once it is there, it gets the latest one
             if let Some(why) = self.page.problem() {
                 std::thread::spawn(move || window::complain(&why));
             }

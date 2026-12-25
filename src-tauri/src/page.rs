@@ -43,7 +43,7 @@ pub struct Page {
     needed: Instant,
     keep: Duration,
     used: Instant,
-    /// How often in a row it couldn't be made, and why.
+    /// How often in a row it couldn't be made, and why, until they were told.
     failed: u32,
     problem: Option<String>,
 }
@@ -110,16 +110,20 @@ impl Page {
     pub fn arrived(&mut self, window: Result<HWND, String>) {
         match window {
             // One that was given up can still say this after its end.
+            Ok(_) if matches!(self.state, State::Gone | State::Failed(_)) => {}
             Ok(window) if unsafe { IsWindow(Some(window)) }.as_bool() => {
                 self.used = Instant::now();
                 self.window = window;
                 self.state = State::Ready;
                 self.failed = 0;
+                self.problem = None;
             }
             Err(why) if matches!(self.state, State::Coming(_)) => {
                 self.state = State::Failed(Instant::now());
                 self.failed += 1;
-                self.problem = Some(why);
+                if self.failed == 2 {
+                    self.problem = Some(why); // once can happen, while Windows updates its browser for example
+                }
             }
             _ => {}
         }
@@ -133,10 +137,9 @@ impl Page {
         }
     }
 
-    /// Why nothing can be shown, to say it once in another way. It can fail once, while Windows updates
-    /// its browser for example.
+    /// Why nothing can be shown, to say it in another way. Once, until it worked again.
     pub fn problem(&mut self) -> Option<String> {
-        self.problem.take_if(|_| self.failed > 1)
+        self.problem.take()
     }
 
     fn free(&mut self) {
