@@ -102,17 +102,24 @@ uv run scripts/brand.py
 
 ### The app's look
 
-**Yellow means "press this".** It marks the keys of the two shortcuts while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border: on white it has a contrast of only 1.6.
+**Airmail.** Words travel from one language to another, so the app is pale letter blue by day and night blue in the dark, with deep airmail blue for the header and for what is chosen. [DESIGN.md](../DESIGN.md) has every rule.
+
+**The road** is the dashed line that the words travel along. It splits from the shortcut to its two jobs, lies between the two languages, moves past the taxi while it translates, and fills up during a download. It is never only decoration.
+
+**Yellow means "press this".** It marks the keys of the shortcuts while they work, and the one button to press next. It is always a filled area with dark text, never text, a line or a border: on white it has a contrast of only 1.6.
 
 | Use | Light | Dark |
 | --- | --- | --- |
-| Window | `#f4f3f0` | `#171611` |
-| Cards and the bubble | `#ffffff` | `#23211b` |
-| Text | `#1f1b12` | `#f4f2ec` |
-| Second line | `#625d52` | `#b5b0a3` |
-| Edges of controls | `#8a8473` | `#8a8473` |
+| Window | `#dfe9f4` | `#0d1626` |
+| Cards | `#fbfdff` | `#17233a` |
+| The bubble | `#f1f6fc` | `#17233a` |
+| Header and shortcut | `#123a72` | `#17427f` |
+| What is chosen or on | `#123a72` | `#bcd4f7` |
+| Text | `#13233b` | `#eef4fc` |
+| Second line | `#4a5c75` | `#abbbd2` |
+| Edges of controls | `#677b95` | `#7a8eac` |
 | Taxi yellow, with `#1f1b12` on it | `#ffc21a` | `#ffc21a` |
-| Problems, always with an icon | `#b3261e` | `#ff9d94` |
+| Problems, always with an icon | `#b3261e` | `#ffa69e` |
 
 The colors live in `src/base.css`. The font is the one Windows 11 uses, so all languages look right. "Continue with ChatGPT" stays black (white in the dark), to look like OpenAI's own button.
 
@@ -123,7 +130,9 @@ The colors live in `src/base.css`. The font is the one Windows 11 uses, so all l
 - One page once it works. Setting up a translator has its own view, behind "Change".
 - The working translator stays in use until another one has passed a test. Looking never switches.
 - A problem shows where it can be fixed, with the button that fixes it. Codes go under "Details".
-- The bubble shows the translation first, then one quiet line with the taxi.
+- The shortcut comes first, drawn once if it does both jobs. Changing it is behind "Shortcuts".
+- What a setting does is there before it is turned on. What can't be undone takes a second click.
+- The bubble shows the translation big, what was translated small above it, and the way it went below.
 
 ### Product copy
 

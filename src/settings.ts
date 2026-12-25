@@ -614,9 +614,9 @@ let said: keyof typeof en.sample = 'start';
 const saying = () => t(`sample.${said}`, { text: t('sample.theirs') });
 
 function tryIt() {
-  const box = h('input', { id: 'reply', type: 'text', value: written ?? t('sample.mine'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('sample.yourReply'), oninput: () => { written = box.value; } });
+  const box = h('input', { id: 'reply', type: 'text', dir: 'auto', value: written ?? t('sample.mine'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('sample.yourReply'), oninput: () => { written = box.value; } });
   return h('section', { class: 'group sample', 'aria-label': t('sample.title') },
-    h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: mateo().lang }, mateo().says)),
+    h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: mateo().lang, dir: 'auto' }, mateo().says)),
     box,
     h('p', { id: 'said', class: 'soft', role: 'status' }, saying()));
 }

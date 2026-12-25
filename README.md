@@ -33,6 +33,8 @@ You press Enter yourself. The app never sends anything.
 
 To have only a part of a message translated, or several at once, select the text first. Then point at it and double-tap Ctrl. If you select messages of several people in Discord or Gajim, you see who said what. The times are left out, and so are the names if it was only one person.
 
+While it translates, the road moves past the taxi. Then the line at the bottom of the bubble says which language the message came from and which one it went to.
+
 The first line in the bubble is what was translated, so you can check that it was the right thing. For someone else's text it also says where it comes from: the whole **message**, what you **selected**, or a picture of what is **on screen**. Click it to see all of it and to copy it.
 
 The translation looks like the message: with its line breaks, **bold**, *italics*, headings, lists, quotes and code. Long texts get a wider bubble, and scroll if they don't fit on the screen.
@@ -56,7 +58,7 @@ WordTaxi stays in the background, with its icon beside the clock. If you want it
 
 ## Your own shortcuts
 
-In the settings, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**.
+The top of the settings shows what to press and what it does. Under **Shortcuts** there, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**.
 
 - **Keys that work:** Ctrl or Shift alone (double-tap or hold), Ctrl or Alt with a letter or number, and the F keys except F12.
 - **The same for both,** as at the start: it reads if you last moved the mouse, and translates your text if you last typed. If there is nothing to do there, it does the other one.

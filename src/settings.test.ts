@@ -341,6 +341,40 @@ test('says what decides while both are the same, and resets', async () => {
   expect(button('Reset')).toBeUndefined();
 });
 
+test('shows the shortcut once if it is the same for both, and how each is changed only when asked', async () => {
+  const shown = () => [...document.querySelectorAll('.press')].map((p) => p.textContent);
+  await openHome();
+  expect(shown()).toEqual(['Double-tapCtrl']);
+  at('edit').click();
+  expect([at('edit').getAttribute('aria-expanded'), at('read-keys')]).toEqual(['false', null]);
+  await openHome({ read: { way: 'hold', keys: 'Shift' } });
+  expect(shown()).toEqual(['HoldShift', 'Double-tapCtrl']);
+});
+
+test('a shortcut that another program has taken is there to be changed at once', async () => {
+  commands = { view: () => view({ taken: ['F9'] }, { engine: 'local', write: { way: 'once', keys: 'F9' } }) };
+  vi.resetModules();
+  document.body.innerHTML = '<main id="settings"></main><p id="spoken" role="status"></p>';
+  await import('./settings');
+  expect(at('edit').getAttribute('aria-expanded')).toBe('true');
+  expect(text()).toContain('Another program uses these keys.');
+  expect(document.querySelector('.press.off')!.textContent).toBe('Press onceF9');
+});
+
+test('a key is only removed after a second click, on another button', async () => {
+  const removed = vi.fn(() => view());
+  await open(view({ keys: ['deepseek'] }, { engine: 'deepseek' }), { remove_key: removed });
+  at('change').click();
+  at('remove-key').click();
+  expect(focused(), 'a double click does not remove it').toBe('keep-key');
+  at('keep-key').click();
+  expect([focused(), removed.mock.calls.length]).toEqual(['remove-key', 0]);
+  at('remove-key').click();
+  at('remove-now').click();
+  await settle();
+  expect(removed).toHaveBeenCalledOnce();
+});
+
 test('the sample chat follows the app, and is off while new keys are chosen', async () => {
   await openHome();
   const on = () => asked.filter(([name]) => name === 'try_shortcuts').map(([, input]) => input.on);
@@ -430,11 +464,16 @@ test('an app can be added without opening it', async () => {
   await settle();
   expect(saved().at(-1).apps).toEqual(['discord', 'gajim']);
   expect(text()).toContain('Ready in Discord and Gajim');
+  at('remove-gajim').focus();
+  at('remove-gajim').click();
+  await settle();
+  expect(document.activeElement!.id, 'its button is gone').toBe('add-app');
 });
 
 test('all other apps are off until you turn them on', async () => {
   await open(view({}, { engine: 'local', apps: [], everywhere: false }), { save: ({ new: s }) => view({}, s) });
   expect(at('everywhere').checked).toBe(false);
+  expect(text(), 'what it means is there before').toContain("every app that isn't full screen");
   expect(text()).toContain('Add an app below to start');
   pick('everywhere');
   await settle();
@@ -455,9 +494,10 @@ test('it starts with Windows only if you say so, and shows what Windows does', a
   expect(at('startup').checked).toBe(true);
   at('startup').click();
   at('startup').click();
-  await settle(40);
-  expect(asked.filter(([name]) => name === 'start_with_windows').map(([, input]) => input.on)).toEqual([true, false, true]);
-  expect(at('startup').checked).toBe(true);
+  await vi.waitFor(() => {
+    expect(asked.filter(([name]) => name === 'start_with_windows').map(([, input]) => input.on)).toEqual([true, false, true]);
+    expect(at('startup').checked).toBe(true);
+  });
   expect(saved()).toEqual([]);
 
   on = false; // in the Task Manager
