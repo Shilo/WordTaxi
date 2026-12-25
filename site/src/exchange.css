@@ -182,7 +182,7 @@
 .exchange :is(.undo, .again):hover { text-decoration-color: currentColor }
 .exchange .again { padding-inline: 0 }
 .exchange .undo kbd { display: inline-block; white-space: nowrap } /* no line behind the key */
-.exchange .enter[hidden] { display: none }
+.exchange .enter[hidden] { visibility: hidden } /* its room stays, so that nothing moves */
 
 /* Sent: it is a message now, not a box to write in. */
 .exchange[data-state=sent] .box { background: light-dark(var(--panel), var(--hover)); border-end-end-radius: 3px }
@@ -267,4 +267,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ctrl-key:is(.down, :active), .exchange .enter:active { transform: none }
+}
+@media (forced-colors: active) {
+  .exchange .foot .icon-to { color: CanvasText }
 }

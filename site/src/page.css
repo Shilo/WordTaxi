@@ -159,3 +159,9 @@ footer p { margin-top: 6px; color: var(--soft); max-width: 44em }
 @media (max-width: 379px) {
   .your-language .now { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
 }
+
+/* Windows replaces the colors, but not those of the logo. Its white letters need their blue. */
+@media (forced-colors: active) {
+  header { border-bottom: 1px solid }
+  .logo { forced-color-adjust: none; padding-inline: 8px; background: var(--band) }
+}

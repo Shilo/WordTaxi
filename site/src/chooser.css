@@ -72,3 +72,8 @@
   .translator-sheet > .sees { padding-block-start: 12px }
   .sees dd > span:last-child { min-block-size: 76px; padding-inline: 14px }
 }
+
+@media (forced-colors: active) {
+  .translator-options label:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText }
+  .trip .icon { color: CanvasText }
+}
