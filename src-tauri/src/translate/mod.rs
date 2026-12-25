@@ -7,6 +7,7 @@ pub mod local;
 pub mod signin;
 
 use crate::{App, languages, marked::Marked};
+use local::Room;
 use serde::{Deserialize, Serialize};
 use std::{pin::pin, sync::Arc, time::Duration};
 
@@ -293,8 +294,8 @@ async fn translate_with(
     if engine == Engine::Local {
         // The first message after a break waits for this, and with a slow disk it alone can take as
         // long as a message may. On its own, so that giving up on this one doesn't stop it.
-        let loading = app.clone();
-        let loading = tokio::spawn(async move { loading.local.start().await });
+        let (loading, room) = (app.clone(), Room::for_text(sent));
+        let loading = tokio::spawn(async move { loading.local.start(room).await.map(drop) });
         tokio::time::timeout(LOADING, loading)
             .await
             .map_err(|_| Failure::new("timeout"))?

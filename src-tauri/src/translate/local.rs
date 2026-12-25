@@ -21,7 +21,10 @@ use tokio::{
     task::JoinSet,
     time::timeout,
 };
-use windows::Win32::Foundation::HANDLE;
+use windows::Win32::{
+    Foundation::{HANDLE, WAIT_TIMEOUT},
+    System::Threading::WaitForSingleObject,
+};
 
 struct Download {
     url: &'static str,
@@ -44,9 +47,31 @@ const NO_WINDOW: u32 = 0x0800_0000;
 /// Long enough for a break in a chat. Loading it again takes a few seconds.
 const IDLE: Duration = Duration::from_secs(10 * 60);
 
+/// How many tokens a message, what the model is told about it and the translation can have together. The
+/// model takes 64 KB of memory for each of them once it is loaded, so the room for long messages is only
+/// there after one came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Room {
+    Usual = 2048,
+    Large = 8192,
+}
+
+impl Room {
+    /// Its bytes say more about its tokens than its letters do, because in most languages two to four
+    /// of them are a token. The same text can have five times as many in another language.
+    pub fn for_text(text: &str) -> Self {
+        if text.len() <= 1200 {
+            Self::Usual
+        } else {
+            Self::Large
+        }
+    }
+}
+
 pub struct Local {
     folder: PathBuf,
-    server: Arc<Mutex<Option<Server>>>,
+    /// Those who use it hold on to it, so it can be replaced while it still answers someone.
+    server: Arc<Mutex<Option<Arc<Server>>>>,
     /// How many loads and translations are going on.
     uses: watch::Sender<usize>,
     /// How long nobody has to use the model before its memory is freed. Tests don't wait that long.
@@ -60,9 +85,10 @@ pub struct Local {
     failure: std::sync::Mutex<Option<Failure>>,
 }
 
-struct Server {
-    url: String,
+pub struct Server {
+    pub url: String,
     key: String,
+    room: Room,
     process: tokio::process::Child,
     _job: Job,
     /// Waits until nobody uses it. Dropping it ends the waiting too.
@@ -238,29 +264,26 @@ impl Local {
         fs::rename(&part, to).await.map_err(disk)
     }
 
-    /// Loads the model, which takes a few seconds, so the first translation doesn't have to wait.
-    pub async fn start(&self) -> Result<(String, String), Failure> {
+    /// Loads the model if it isn't loaded with this much room. That takes a few seconds.
+    pub async fn start(&self, room: Room) -> Result<Arc<Server>, Failure> {
         let _use = Use::of(&self.uses);
         let mut server = self.server.lock().await;
-        if let Some(running) = server.as_mut()
-            && running
-                .process
-                .try_wait()
-                .is_ok_and(|ended| ended.is_none())
+        if let Some(running) = &*server
+            && running.room >= room
+            && running.is_running()
         {
-            return Ok((running.url.clone(), running.key.clone()));
+            return Ok(running.clone());
         }
         if !self.installed() {
             return Err(Failure::new("download"));
         }
-        let mut new = Server::start(&self.program(), &self.model())?;
+        *server = None; // first, or the memory would have to be there twice
+        let mut new = Server::start(&self.program(), &self.model(), room)?;
         new.ready(&self.http).await?;
-        let address = (new.url.clone(), new.key.clone());
         let uses = self.uses.subscribe();
         new.waiting
             .spawn(free_when_idle(self.server.clone(), uses, self.idle));
-        *server = Some(new);
-        Ok(address)
+        Ok(server.insert(Arc::new(new)).clone())
     }
 
     /// Frees the memory the model takes.
@@ -269,8 +292,7 @@ impl Local {
     }
 
     pub async fn translate(&self, text: &str, to: &str) -> Result<String, Failure> {
-        let _use = Use::of(&self.uses); // from before it has the address until it has the answer
-        let (url, key) = self.start().await?;
+        let _use = Use::of(&self.uses); // from before it has the server until it has the answer
         // The model was trained on this wording. It takes no other instructions.
         let prompt = format!(
             "Translate the following casual chat message into {to}, without additional \
@@ -281,19 +303,21 @@ impl Local {
             "temperature": 0,
             "max_tokens": 4096,
         });
-        let answer = chat::post(
-            &self.http,
-            &format!("{url}/v1/chat/completions"),
-            &key,
-            &body,
-        )
-        .await?;
-        Ok(answer)
+        let mut room = Room::for_text(text);
+        loop {
+            let server = self.start(room).await?;
+            let url = format!("{}/v1/chat/completions", server.url);
+            match chat::post(&self.http, &url, &server.key, &body).await {
+                // It had more tokens than it looked like.
+                Err(f) if room < Room::Large && f.code == "cut" => room = Room::Large,
+                answer => return answer,
+            }
+        }
     }
 }
 
 impl Server {
-    fn start(program: &Path, model: &Path) -> Result<Self, Failure> {
+    fn start(program: &Path, model: &Path, room: Room) -> Result<Self, Failure> {
         // A free port, and a password so that no other program on this PC can use the server.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
@@ -307,21 +331,19 @@ impl Server {
             .arg("-m")
             .arg(model)
             .args(["--host", "127.0.0.1", "--port", &port.to_string()])
-            .args([
-                "-c",
-                "8192",
-                "-np",
-                "1",
-                "--jinja",
-                "--no-webui",
-                "--offline",
-            ])
+            .args(["-c", &(room as u32).to_string(), "-np", "1"])
+            .args(["--jinja", "--no-webui", "--offline"])
+            // It would keep what it worked out for every message, up to 8 GB of that, in case the same
+            // one comes again. And it would copy a third of the model into an order that is only faster
+            // for reading a text, which is the smallest part of the work.
+            .args(["--cache-ram", "0", "--no-repack", "-b", "128", "-ub", "128"])
             .args(["--prio", "1", "--threads", &threads.to_string()])
             .env("LLAMA_API_KEY", &key)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .creation_flags(NO_WINDOW)
+            .kill_on_drop(true) // also if it can't be put in the job
             .spawn()
             .map_err(disk)?;
         let handle = process
@@ -331,10 +353,16 @@ impl Server {
         Ok(Self {
             url: format!("http://127.0.0.1:{port}"),
             key,
+            room,
             process,
             _job: job,
             waiting: JoinSet::new(),
         })
+    }
+
+    fn is_running(&self) -> bool {
+        let runs = |p| unsafe { WaitForSingleObject(HANDLE(p), 0) } == WAIT_TIMEOUT;
+        self.process.raw_handle().is_some_and(runs)
     }
 
     async fn ready(&mut self, http: &reqwest::Client) -> Result<(), Failure> {
@@ -428,11 +456,28 @@ mod tests {
         assert!(!is_loaded_after(2, &model).await);
     }
 
+    #[test]
+    fn only_long_messages_get_much_room() {
+        for (text, letters, room) in [
+            ("a", 1000, Room::Usual),
+            ("a", 3000, Room::Large),
+            ("今", 300, Room::Usual),
+            ("今", 1000, Room::Large),
+        ] {
+            assert_eq!(
+                Room::for_text(&text.repeat(letters)),
+                room,
+                "{letters} {text}"
+            );
+        }
+        assert!(Room::Large > Room::Usual);
+    }
+
     #[tokio::test]
     async fn a_model_that_ends_at_once_is_not_waited_for() {
         let windows = std::env::var("SystemRoot").unwrap();
         let program = PathBuf::from(windows).join("System32/where.exe"); // knows none of the options
-        let mut server = Server::start(&program, Path::new("none")).unwrap();
+        let mut server = Server::start(&program, Path::new("none"), Room::Usual).unwrap();
         let http = reqwest::Client::new();
         let answer = timeout(Duration::from_secs(20), server.ready(&http)).await;
         assert_eq!(answer.unwrap().unwrap_err().code, "other");

@@ -179,17 +179,13 @@ fn starts_with_windows() -> bool {
     startup().is_on()
 }
 
-/// Loads the local model if it is picked, and frees its memory if not.
-fn ready_engine(app: &Arc<App>) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if app.settings().engine == Some(Engine::Local) {
-            // If it fails, the next translation says why.
-            let _ = app.local.start().await;
-        } else {
-            app.local.stop().await;
-        }
-    });
+/// Frees the memory of the local model if another translator is picked. The next translation loads it
+/// again, so it never has to be there for nothing.
+fn free_unused(app: &Arc<App>) {
+    if app.settings().engine != Some(Engine::Local) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { app.local.stop().await });
+    }
 }
 
 #[derive(Serialize)]
@@ -215,7 +211,7 @@ async fn use_engine(
     if engine == Engine::Local && result.is_ok() {
         app.local.set_failure(None);
     }
-    ready_engine(&app);
+    free_unused(&app);
     Ok(Tried {
         text: result?,
         milliseconds: start.elapsed().as_millis(),
@@ -253,7 +249,7 @@ async fn sign_in(
         } => result,
         () = stop.0.notified() => Err(Failure::new("stopped")),
     };
-    ready_engine(&app);
+    free_unused(&app);
     if let Err(f) = &result
         && ["plan", "blocked", "rejected"].contains(&f.code)
     {
@@ -299,7 +295,7 @@ async fn install_local(handle: AppHandle, app: Shared<'_>) -> Result<View, Failu
         Ok(())
     }
     .await;
-    ready_engine(&app);
+    free_unused(&app);
     let failure = result
         .as_ref()
         .err()
@@ -547,7 +543,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         });
     }
     app.manage(desktop);
-    ready_engine(&shared);
 
     let tray_size = unsafe { GetSystemMetrics(SM_CXSMICON) } as u32;
     TrayIconBuilder::new()

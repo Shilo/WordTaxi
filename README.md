@@ -93,7 +93,7 @@ Where the text is hidden:
 
 | | Cost | Your messages go to |
 | --- | --- | --- |
-| **This PC** | Free, 1.4 GB download, 2.3 GB of memory while you use it. Weaker with slang | Nobody |
+| **This PC** | Free, 1.4 GB download, 1.5 GB of memory while you use it. Weaker with slang | Nobody |
 | **ChatGPT** Plus or Pro plan | Counts toward your plan's usage | OpenAI |
 | **API key** for DeepSeek, Claude or OpenCode | You pay for what you use | That service |
 

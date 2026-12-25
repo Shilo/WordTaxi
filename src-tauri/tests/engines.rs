@@ -9,7 +9,7 @@ use tokio::time::{sleep, timeout};
 use wordtaxi::{
     App,
     marked::{Kind, Mark, Marked, Run},
-    translate::{self, Direction, Engine, signin::Servers},
+    translate::{self, Direction, Engine, local::Room, signin::Servers},
 };
 
 fn app(folder: std::path::PathBuf, engine: Engine) -> Arc<App> {
@@ -50,7 +50,7 @@ async fn the_local_model_translates_both_ways() {
     app.local.install(&app.http).await.unwrap();
     println!("installed in {:.1} s", start.elapsed().as_secs_f32());
     let start = Instant::now();
-    app.local.start().await.unwrap();
+    app.local.start(Room::Usual).await.unwrap();
     println!("loaded in {:.1} s", start.elapsed().as_secs_f32());
     for (text, to, direction) in [
         (
@@ -154,7 +154,7 @@ async fn the_local_model_goes_when_idle_and_comes_back() {
     let line = |i| format!("El día {i} compré pan para {i} personas y luego volví a casa.\n");
     let long: String = (2..10).map(line).collect();
 
-    let (first, _) = app.local.start().await.unwrap();
+    let first = url(&app).await;
     let left = end_of(&first).await;
     println!("ended {:.1} s after loading", left.as_secs_f32());
     assert!(left > idle * 3 / 4);
@@ -162,29 +162,45 @@ async fn the_local_model_goes_when_idle_and_comes_back() {
     let start = Instant::now();
     translate("hola, ¿qué tal?").await.unwrap();
     println!("back in {:.1} s", start.elapsed().as_secs_f32());
-    let (second, _) = app.local.start().await.unwrap();
+    let second = url(&app).await;
     assert_ne!(second, first);
 
     let start = Instant::now();
     translate(&long).await.unwrap();
     println!("a long one took {:.1} s", start.elapsed().as_secs_f32());
     assert!(start.elapsed() > idle * 3 / 2, "too short to show anything");
-    let (same, _) = app.local.start().await.unwrap();
+    let same = url(&app).await;
     assert_eq!(same, second, "it ended in the middle");
+
+    // One that needs more room, while the model still answers another.
+    let more = async {
+        sleep(Duration::from_millis(100)).await;
+        app.local.start(Room::Large).await.unwrap().url.clone()
+    };
+    let (answer, large) = tokio::join!(translate("hola, ¿qué tal?"), more);
+    answer.unwrap();
+    assert_ne!(large, second);
+    assert_eq!(url(&app).await, large, "enough for the others too");
 
     let given_up = timeout(idle / 2, translate(&long)).await;
     assert!(given_up.is_err(), "too short to give up on");
-    let left = end_of(&second).await;
+    let left = end_of(&large).await;
     println!("ended {:.1} s after giving up", left.as_secs_f32());
     assert!(left > idle * 3 / 4);
 
     // As when the user picks another translator, and then this one again.
-    let (third, _) = app.local.start().await.unwrap();
+    let third = url(&app).await;
     app.local.stop().await;
     let left = end_of(&third).await;
     println!("ended {:.1} s after stopping it", left.as_secs_f32());
     assert!(left < idle / 2);
     translate("hola, ¿qué tal?").await.unwrap();
+}
+
+/// Where the model is, which is another place each time that it is loaded.
+async fn url(app: &App) -> String {
+    let server = app.local.start(Room::Usual).await.unwrap();
+    server.url.clone()
 }
 
 /// Waits until the model's process is gone: then nothing takes connections there anymore.
