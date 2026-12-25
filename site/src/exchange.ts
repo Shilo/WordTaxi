@@ -46,7 +46,7 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
     'aria-label': t('app.changeTo', { language: nameOf(locale) }),
     onclick: () => document.dispatchEvent(new CustomEvent('your-language', { detail: picker })),
   }, nameOf(locale), icon('down'));
-  const fromTo = fill(t('app.fromTo', { from: '{from}', to: '{to}' }),
+  const fromTo = fill(t('sample.fromTo', { from: '{from}', to: '{to}' }),
     { from: h('span', { class: 'from' }, nameOf(person.language)), to: picker });
   const read = h('div', { class: 'read', id: `translation-${scene}` },
     h('p', { class: 'source' }, h('b', {}, t('app.message')), ' ',
@@ -54,7 +54,7 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
     h('h2', { class: 'meaning', id: `meaning-${scene}` }, ...lines(meaning)),
     h('p', { class: 'foot' }, h('img', { src: taxiArt, alt: '', width: 26, height: 26 }), ...fromTo));
   const readButton = h('button', {
-    class: 'target-button', 'aria-label': t('app.fromTo', { from: nameOf(person.language), to: nameOf(locale) }),
+    class: 'target-button', 'aria-label': t('sample.fromTo', { from: nameOf(person.language), to: nameOf(locale) }),
     'aria-expanded': 'true', 'aria-controls': read.id, onclick: sampleClick(toggleRead),
   });
 

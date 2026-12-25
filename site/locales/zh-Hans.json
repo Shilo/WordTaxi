@@ -50,7 +50,8 @@
     "nowIn": "回复已翻译为{language}：{text}",
     "back": "已恢复原文：{text}",
     "opened": "已显示译文：{text}",
-    "closed": "已关闭译文"
+    "closed": "已关闭译文",
+    "fromTo": "从{from}译为{to}"
   },
   "since": {
     "read": "把鼠标指针移到消息上，连按两下 {key}，就能看到用自己的语言写的译文。",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "消息：",
-    "fromTo": "从{from}译为{to}",
     "nowIn": "已译为{language}",
     "undo": "连按两下 {keys} 撤销",
     "undoOnce": "按 {keys} 撤销",

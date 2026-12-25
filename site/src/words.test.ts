@@ -19,7 +19,6 @@ describe('the words of the site', () => {
     expect(site(id).app).toEqual({
       key: keys.Ctrl,
       message: bubble.message,
-      fromTo: bubble.fromTo,
       nowIn: bubble.nowIn,
       undo: bubble.undo.twice,
       undoOnce: bubble.undo.once,

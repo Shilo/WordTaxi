@@ -50,7 +50,8 @@
     "nowIn": "返信の言語は{language}です：{text}",
     "back": "元の文に戻りました：{text}",
     "opened": "翻訳を表示しました：{text}",
-    "closed": "翻訳を閉じました"
+    "closed": "翻訳を閉じました",
+    "fromTo": "{from}から{to}へ"
   },
   "since": {
     "read": "メッセージにマウスを合わせ、{key}を2回押すと、自分の言語で翻訳が表示されます。",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "メッセージ：",
-    "fromTo": "{from}から{to}へ",
     "nowIn": "{language}に翻訳しました",
     "undo": "{keys}を2回押して元に戻す",
     "undoOnce": "{keys}を押して元に戻す",

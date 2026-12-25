@@ -50,7 +50,8 @@
     "nowIn": "Balasanmu sekarang dalam bahasa {language}: {text}",
     "back": "Teks awalmu sudah kembali: {text}",
     "opened": "Terjemahan ditampilkan: {text}",
-    "closed": "Terjemahan ditutup"
+    "closed": "Terjemahan ditutup",
+    "fromTo": "Dari {from} ke {to}"
   },
   "since": {
     "read": "Arahkan kursor ke pesan dan tekan {key} dua kali. Terjemahannya muncul dalam bahasamu.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "Pesan:",
-    "fromTo": "Dari {from} ke {to}",
     "nowIn": "Sekarang dalam bahasa {language}",
     "undo": "Tekan {keys} dua kali untuk mengurungkan",
     "undoOnce": "Tekan {keys} untuk mengurungkan",

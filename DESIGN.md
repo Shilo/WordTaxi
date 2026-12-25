@@ -149,6 +149,8 @@ Words travel from one language to another, and the app shows that trip. It is pa
 
 There are two windows. The bubble is small and lies on top of someone's chat. The settings window is opened rarely. Both are quiet: the translation, or the thing to do next, comes first.
 
+The website in `site/` has a look of its own, with its own `site/src/base.css`. This file is only about the app.
+
 The styles are in `src/base.css` (shared), `src/settings.css` and `src/bubble.css`. The small parts are in `src/dom.ts`. If this file and the CSS differ, the CSS is right, and this file needs a change.
 
 **Key Characteristics:**

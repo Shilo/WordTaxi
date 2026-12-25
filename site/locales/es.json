@@ -50,7 +50,8 @@
     "nowIn": "Tu respuesta ahora está en {language}: {text}",
     "back": "Se restauró tu texto original: {text}",
     "opened": "Se muestra la traducción: {text}",
-    "closed": "Traducción cerrada"
+    "closed": "Traducción cerrada",
+    "fromTo": "De {from} a {to}"
   },
   "since": {
     "read": "Pon el puntero sobre un mensaje y presiona dos veces {key}. Un globo lo muestra en tu idioma.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "Mensaje:",
-    "fromTo": "De {from} a {to}",
     "nowIn": "Ahora en {language}",
     "undo": "Presiona dos veces {keys} para deshacer",
     "undoOnce": "Presiona {keys} para deshacer",

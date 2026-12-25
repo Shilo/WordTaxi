@@ -50,7 +50,8 @@
     "nowIn": "Your reply is now in {language}: {text}",
     "back": "Your own words are back: {text}",
     "opened": "Translation shown: {text}",
-    "closed": "Translation closed"
+    "closed": "Translation closed",
+    "fromTo": "From {from} to {to}"
   },
   "since": {
     "read": "Point at a message and double-tap {key}. A bubble shows it in your language.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "Message:",
-    "fromTo": "From {from} to {to}",
     "nowIn": "Now in {language}",
     "undo": "Double-tap {keys} to undo",
     "undoOnce": "Press {keys} to undo",

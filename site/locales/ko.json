@@ -50,7 +50,8 @@
     "nowIn": "답장 언어: {language}. 내용: {text}",
     "back": "원래 글로 되돌렸어요. 내용: {text}",
     "opened": "번역을 표시했어요. 내용: {text}",
-    "closed": "번역을 닫았어요"
+    "closed": "번역을 닫았어요",
+    "fromTo": "{from} → {to}"
   },
   "since": {
     "read": "메시지에 마우스를 올리고 {key} 키를 두 번 누르면 내 언어로 번역이 표시돼요.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "메시지:",
-    "fromTo": "{from} → {to}",
     "nowIn": "{language} 번역 완료",
     "undo": "{keys} 두 번 눌러 되돌리기",
     "undoOnce": "{keys} 눌러 되돌리기",

@@ -50,7 +50,8 @@
     "nowIn": "Deine Antwort ist jetzt auf {language}: {text}",
     "back": "Deine eigenen Worte sind wieder da: {text}",
     "opened": "Übersetzung geöffnet: {text}",
-    "closed": "Übersetzung geschlossen"
+    "closed": "Übersetzung geschlossen",
+    "fromTo": "Von {from} nach {to}"
   },
   "since": {
     "read": "Zeig auf eine Nachricht und drück zweimal {key}. Eine Sprechblase zeigt sie in deiner Sprache.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Strg",
     "message": "Nachricht:",
-    "fromTo": "Von {from} nach {to}",
     "nowIn": "Jetzt auf {language}",
     "undo": "Rückgängig: {keys} zweimal drücken",
     "undoOnce": "Rückgängig: {keys} drücken",

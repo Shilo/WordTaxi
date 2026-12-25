@@ -50,7 +50,8 @@
     "nowIn": "Yanıtın yeni dili: {language}. Yanıt: {text}",
     "back": "İlk yazdığınız metin geri geldi: {text}",
     "opened": "Çeviri açıldı: {text}",
-    "closed": "Çeviri kapatıldı"
+    "closed": "Çeviri kapatıldı",
+    "fromTo": "{from} → {to}"
   },
   "since": {
     "read": "Fareyi mesajın üzerine getirip {key} tuşuna art arda iki kez basın. Çeviri kendi dilinizde açılır.",
@@ -102,7 +103,6 @@
   "app": {
     "key": "Ctrl",
     "message": "Mesaj:",
-    "fromTo": "{from} → {to}",
     "nowIn": "Artık {language}",
     "undo": "Geri almak için iki kez {keys}",
     "undoOnce": "Geri almak için {keys}",
