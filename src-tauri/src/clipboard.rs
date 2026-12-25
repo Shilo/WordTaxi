@@ -259,11 +259,11 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
         if made || !memory || tied.contains(format) {
             continue;
         }
+        size += size_of_format(*format);
+        if size > LARGEST {
+            return None;
+        }
         if let Some(bytes) = bytes_of(*format) {
-            size += bytes.len();
-            if size > LARGEST {
-                return None;
-            }
             kept.push((*format, bytes));
         }
     }
@@ -301,6 +301,12 @@ fn text_there() -> Option<String> {
 /// Whether the program with this window may have copied it. Some programs don't say that they did.
 fn is_of(owner: u32, window: HWND) -> bool {
     owner == 0 || owner == process_of(window)
+}
+
+/// How much memory a copy of it would take, to know that before there is one.
+fn size_of_format(format: u32) -> usize {
+    let memory = unsafe { GetClipboardData(format) };
+    memory.map_or(0, |m| unsafe { GlobalSize(HGLOBAL(m.0)) })
 }
 
 /// One kind of content of the open clipboard. The program that copied may only make it now.
