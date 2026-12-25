@@ -357,7 +357,10 @@ function clear() {
   untick();
   kept.clear();
   box.replaceChildren();
+  box.classList.remove('wide');
+  box.style.removeProperty('--least');
   last = opened = null;
+  subject = '';
 }
 subscribe(() => {
   kept.clear();

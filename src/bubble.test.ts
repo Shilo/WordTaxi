@@ -172,6 +172,7 @@ test('nothing stays in it after it was closed', async () => {
   asked.length = 0;
   events.bubble({ payload: null });
   expect(box().innerHTML).toBe('');
+  expect(box().style.getPropertyValue('--least'), 'the next one gets its own size').toBe('');
   events.language({ payload: 'French' });
   await vi.waitFor(() => expect(document.documentElement.lang).toBe('fr'));
   expect(box().innerHTML, 'not even in another language').toBe('');
