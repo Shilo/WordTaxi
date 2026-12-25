@@ -243,6 +243,7 @@ export function ctrlKey() {
 
 export function sampleClick(action: () => void) {
   return (event: MouseEvent) => {
-    if (!event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) action();
+    // The second click of a double-click would only undo the first one.
+    if (event.detail < 2 && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) action();
   };
 }

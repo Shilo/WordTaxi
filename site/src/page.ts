@@ -1,5 +1,5 @@
 import logoArt from '../../public/brand/horizontal.svg';
-import { SCENES, writer, type Scene } from './cast';
+import { SCENES, writer, type Scene, type Translator } from './cast';
 import { localeName } from 'whisper-i18n';
 import { chooser } from './chooser';
 import { ctrlKey } from './ctrl';
@@ -51,6 +51,9 @@ function apps() {
   ]));
 }
 
+/** Stays when the page is drawn again in another language. */
+let translator: Translator = 'pc';
+
 function under(scene: Exclude<Scene, 'game'>, part: ReturnType<typeof exchange>) {
   switch (scene) {
     case 'since':
@@ -59,8 +62,11 @@ function under(scene: Exclude<Scene, 'game'>, part: ReturnType<typeof exchange>)
       return [facts(apps()), h('div', { class: 'tongues' },
         h('h3', {}, t('apps.languages')),
         h('ul', {}, ...TONGUES.map((id) => h('li', { lang: id, dir: 'auto' }, localeName(id, id === 'yue' ? 'zh-HK' : id)))))];
-    case 'who':
-      return [facts(chooser(part.setTranslator), p(t('who.only')))];
+    case 'who': {
+      const pick = (which: Translator) => part.setTranslator(translator = which);
+      pick(translator);
+      return [facts(chooser(pick, translator), p(t('who.only')))];
+    }
     case 'warning':
       return [facts(
         p(t('warning.why')), p(t('warning.how')), p(t('warning.then')),
@@ -110,6 +116,7 @@ export function page() {
   return [
     h('header', { id: 'top' }, logo(), getIt(), h('div', { class: 'choices' },
       h('a', { class: 'github', href: REPO, 'aria-label': 'GitHub', title: 'GitHub' }, icon('github')), languageButton(), themeSwitch())),
+    bar, // always in sight, so nobody has to go through the whole page to reach it
     main,
     h('footer', {},
       h('nav', {},
@@ -118,6 +125,5 @@ export function page() {
         h('a', { href: `${REPO}/blob/main/LICENSE` }, t('end.license')),
         h('a', { href: `${REPO}/blob/main/docs/brand.md` }, t('end.brand'))),
       h('p', {}, t('end.others'))),
-    bar,
   ];
 }

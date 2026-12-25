@@ -126,7 +126,8 @@
 }
 .exchange .target-button:active, .exchange .taxi:active { transform: none }
 .exchange .target-button:disabled { display: none }
-.exchange .theirs > .target-button:focus-visible { outline-color: var(--on-band); outline-offset: -4px }
+/* White for the blue side, and a blue line beside it for the pale one */
+.exchange .theirs > .target-button:focus-visible { outline-color: var(--on-band); outline-offset: -4px; box-shadow: inset 0 0 0 2px var(--band) }
 .exchange .box:has(> .target-button:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px }
 .exchange .box > .target-button { outline: 0 }
 
