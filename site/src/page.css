@@ -56,7 +56,7 @@ header { position: sticky; top: 0; z-index: 10; display: flex; align-items: cent
   :root:not([data-theme=light]) .logo .by-night { display: block }
 }
 .choices { display: flex; min-width: 0; align-items: center; gap: 8px }
-.your-language, .theme {
+.your-language, .theme, .github {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 12px;
   border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); font-size: 16px;
@@ -65,9 +65,10 @@ header { position: sticky; top: 0; z-index: 10; display: flex; align-items: cent
 .your-language { min-width: 0 }
 .your-language .icon { flex: none }
 .your-language .now { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
-.theme { flex: none; width: 44px; padding: 0 }
-.theme .icon { width: 20px; height: 20px }
-.your-language:hover, .theme:hover, .your-language[aria-expanded=true] { background: var(--hover) }
+.theme, .github { flex: none; width: 44px; padding: 0 }
+:is(.theme, .github) .icon { width: 20px; height: 20px }
+.icon-github { fill: currentColor; stroke: none }
+.your-language:hover, .theme:hover, .github:hover, .your-language[aria-expanded=true] { background: var(--hover) }
 
 /* The list of languages, as in the app's bubble */
 .languages {
@@ -148,8 +149,13 @@ footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
   .languages { width: min(400px, calc(100vw - 16px)) }
   footer { padding: 28px var(--edge-of-page) 32px }
 }
-/* The smallest phones */
-@media (max-width: 350px) {
-  .logo img { width: 118px }
+/* Phones: room for the name of the language beside the two square buttons */
+@media (max-width: 440px) {
+  header, .choices { gap: 6px }
+  .logo img { width: 126px }
   .your-language .icon-down { display: none }
+}
+/* Small phones: the globe alone. Screen readers still get the name. */
+@media (max-width: 379px) {
+  .your-language .now { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
 }

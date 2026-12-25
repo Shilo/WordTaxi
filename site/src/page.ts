@@ -106,7 +106,8 @@ export function page() {
   watch.observe(last);
 
   return [
-    h('header', { id: 'top' }, logo(), getIt(), h('div', { class: 'choices' }, languageButton(), themeSwitch())),
+    h('header', { id: 'top' }, logo(), getIt(), h('div', { class: 'choices' },
+      h('a', { class: 'github', href: REPO, 'aria-label': 'GitHub', title: 'GitHub' }, icon('github')), languageButton(), themeSwitch())),
     main,
     h('footer', {},
       h('nav', {},
