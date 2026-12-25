@@ -12,7 +12,7 @@ The page is a story in five short chats. Friends write to the visitor in their o
 | --- | --- | --- |
 | `theirs` | The friend, as WordTaxi would translate it | The way friends type in a chat: casual, short, often without a capital or a full stop. A line break is a new message. |
 | `mine` | The visitor, answering the friend | The same. It stands in a message box in large type, so keep it short. |
-| `sample` | The page, about the sample chat | Short and plain. `nowIn`, `back`, `opened`, `closed` and `sent` are only read out by screen readers, except `sent`. |
+| `sample` | The page, about the sample chat | Short and plain. `fromTo`, `nowIn`, `back`, `opened` and `closed` are never seen, only read out by screen readers. `fromTo` is the name of the button that opens and closes a translation. |
 | `app` | The app | Never translate these here. They are copied from `src/locales`, and a test compares them. |
 | The rest | The page | Like a helpful friend: plain, short words. |
 

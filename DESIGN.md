@@ -149,7 +149,7 @@ Words travel from one language to another, and the app shows that trip. It is pa
 
 There are two windows. The bubble is small and lies on top of someone's chat. The settings window is opened rarely. Both are quiet: the translation, or the thing to do next, comes first.
 
-The website in `site/` has a look of its own, with its own `site/src/base.css`. This file is only about the app.
+The website in `site/` takes the same look further. What is different there is in [The website](#the-website). Everything else in this file is about the app.
 
 The styles are in `src/base.css` (shared), `src/settings.css` and `src/bubble.css`. The small parts are in `src/dom.ts`. If this file and the CSS differ, the CSS is right, and this file needs a change.
 
@@ -302,7 +302,23 @@ While it translates, bars in `--line` stand where the text will be. They appear 
 
 Windows replaces all colors with its own. What is said only by a filled area must then use a system color: `Highlight` for chosen, `CanvasText` for the road and the alert icon, `ButtonText` for the knob. These rules are at the end of `base.css` and `settings.css`. Add one there if a new part loses its meaning.
 
+## The website
+
+**Creative North Star: "Two sides"**
+
+Blue is their side, in their language. Paper is yours. Everything big on the page is what a friend wrote, and the border between the two colors runs through its last line. The letters change color there. The site uses `src/base.css`, so its colors, its keys and its road are the app's. Its own styles are in `site/src`: `page.css` for the page, `poster.css` for the two sides, `exchange.css` for a chat, `chooser.css` for "Who sees the text".
+
+- **The two sides.** `.big` holds the letters and `.side` the blue behind them. Both are measured from the same box, so the border is always in the same place: `--over` is how much of the letters lies on paper. The border lies flat, except where the message is Japanese (it runs from the top down) or is about apps. In one column only the Japanese one stands.
+- **The road** (`way.ts`) goes from the end of a message to its translation and changes color on the border. It is gone when the bubble is closed. The Road Rule holds here too.
+- **The taxi** stands on the box or beside the message that Ctrl acts on, nowhere else. When you translate your reply it drives along the box once and leaves the words in their language behind it, white on blue. It never drives away with a reply, because WordTaxi never sends anything.
+- **Yellow** is the Ctrl key and the button to press next. The taxi is the logo artwork.
+- **Type.** Every friend writes in a voice of their own: Fredoka in several widths and weights, Dela for Japanese, Bagel for Korean, Huangyou for Chinese. Titles and replies are in Fredoka. The bubble and all facts are in Windows' own typeface, as in the app. The fonts are files of the site, never loaded from elsewhere.
+- **Sizes.** Text is at least 15px and whatever can be pressed at least 44px high. From 1000px down it is one column, with the key and the button in a bar at the bottom.
+- **Low windows.** The size of the letters depends on the height too, so that the first reply fits on the first screen.
+
 ## Do's and Don'ts
+
+These are the app's.
 
 ### Do:
 
