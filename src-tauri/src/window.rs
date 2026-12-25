@@ -33,8 +33,8 @@ use windows::{
     Win32::{
         Foundation::{LPARAM, WPARAM},
         UI::WindowsAndMessaging::{
-            DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR,
-            MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW, SM_CXSMICON, SendMessageW, WM_SETICON,
+            DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR, MB_TOPMOST,
+            MessageBoxW, SM_CXSMICON, SendMessageW, WM_SETICON,
         },
     },
     core::{HSTRING, w},
@@ -487,8 +487,9 @@ fn give_icons(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> 
 /// Without any page of its own. It waits until they have read it.
 pub fn complain(why: &str) {
     let why = HSTRING::from(why);
-    // Or it would open behind the window that they are in.
-    let how = MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND;
+    // Or it would open behind the window that they are in. It doesn't take the focus, because while they
+    // type, a space would close it unread.
+    let how = MB_ICONERROR | MB_TOPMOST;
     unsafe { MessageBoxW(None, &why, w!("WordTaxi"), how) };
 }
 
