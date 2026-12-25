@@ -41,6 +41,7 @@
       "hold": "I-hold ang {keys} para i-undo",
       "once": "Pindutin ang {keys} para i-undo"
     },
+    "undoNow": "I-undo",
     "aboutScreen": "Tungkol sa text mula sa screen mo",
     "screenSelect": "Hindi ibinigay ng app na ito ang text, kaya binasa ito ng WordTaxi mula sa larawan ng screen mo. Baka may maling letra. Para sa eksaktong text, i-select muna ito, saka i-translate.",
     "screenAdd": "Hindi ibinigay ng app na ito ang text, kaya binasa ito ng WordTaxi mula sa larawan ng screen mo. Baka may maling letra. Para sa eksaktong text, idagdag ang app na ito sa “{worksIn}” sa mga setting. Pagkatapos, puwede mo nang i-select muna ang text.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Handa na sa lahat ng app",
     "cannot": "Hindi makapag-translate ngayon",
     "noApps": "Magdagdag ng app sa ibaba para magsimula",
-    "badShortcut": "May shortcut na hindi gumagana"
+    "badShortcut": "May shortcut na hindi gumagana",
+    "allOff": "Naka-off ang mga shortcut at ang taxi"
   },
   "problem": {
     "title": "Problema",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "2 pindot",
       "hold": "I-hold",
-      "once": "1 pindot"
+      "once": "1 pindot",
+      "off": "Naka-off"
     },
+    "clickTaxi": "I-click ang taxi",
     "press": {
       "twice": "Pindutin nang dalawang beses ang Ctrl o Shift, o pumindot ng ibang key. Esc para kanselahin.",
       "hold": "I-hold ang Ctrl o Shift, o pumindot ng ibang key. Esc para kanselahin.",
@@ -302,6 +306,14 @@
     "same": "Pareho para sa dalawa: nagbabasa ito kung mouse ang huli mong ginalaw, at nagta-translate kung huli kang nag-type.",
     "reset": "I-reset",
     "button": "Button: {name}."
+  },
+  "noTaxi": {
+    "title": "Ipakita ang taxi?",
+    "read": "Wala nang shortcut ang pagbabasa ng mensahe. Sa Discord, puwede mong i-click na lang ang taxi sa tabi ng mensahe.",
+    "write": "Wala nang shortcut ang pag-translate ng text mo. Puwede mong i-click na lang ang taxi sa tabi nito.",
+    "both": "Naka-off ang dalawang shortcut, kaya sa taxi ka na lang makakapag-translate. I-click ito sa tabi ng mensahe sa Discord, o sa tabi ng text mo.",
+    "show": "Ipakita ang taxi",
+    "leave": "Hayaang naka-off"
   },
   "sample": {
     "open": "Subukan dito",

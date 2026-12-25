@@ -627,7 +627,89 @@ test('two quick clicks on the taxi leave it on', async () => {
   expect(saved().map((s) => s.taxi)).toEqual([false, true]);
 });
 
+const dialog = () => document.querySelector('dialog');
+const off = { way: 'off', keys: 'Ctrl' };
+
+test('a shortcut can be off, and gets its keys back', async () => {
+  const shown = () => [...document.querySelectorAll('.press')].map((p) => p.textContent);
+  await openHome();
+  pick('read-off');
+  await settle();
+  expect(saved().at(-1)).toMatchObject({ read: off, write: ctrl });
+  expect(shown()).toEqual(['Click the taxi', 'Double-tapCtrl']);
+  expect(text()).not.toContain('Same for both');
+  expect([at('read-keys'), dialog()], 'no keys to change, and the taxi is there').toEqual([null, null]);
+  pick('read-hold');
+  await settle();
+  expect(saved().at(-1)).toMatchObject({ read: { way: 'hold', keys: 'Ctrl' } });
+  pick('read-off');
+  await settle();
+  at('reset').click();
+  await settle();
+  expect(shown()).toEqual(['Double-tapCtrl']);
+});
+
+test('keys that another program has taken do not matter while they are off', async () => {
+  await open(view({ taken: ['F9'] }, { engine: 'local', read: { way: 'off', keys: 'F9' }, write: { way: 'once', keys: 'F9' } }));
+  expect(document.querySelectorAll('.shortcut.off').length).toBe(1);
+  expect(document.querySelector('.press')!.textContent).toBe('Click the taxi');
+});
+
+test('without the taxi, turning a shortcut off asks whether to show it', async () => {
+  await openHome({ taxi: false });
+  at('write-off').focus();
+  pick('write-off');
+  await settle();
+  expect(dialog()!.textContent).toContain('You can click the taxi beside it instead.');
+  at('no-taxi').click();
+  expect([dialog(), focused()]).toEqual([null, 'write-off']);
+  expect(document.querySelectorAll('.press')[1].textContent).toBe('Off');
+
+  pick('read-off');
+  await settle();
+  expect(dialog()!.textContent).toContain('Both shortcuts are off');
+  expect(text()).toContain('The shortcuts and the taxi are off');
+  expect(at('try'), 'nothing to try').toBeNull();
+  at('show-taxi').click();
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(saved().at(-1)).toMatchObject({ taxi: true, read: off, write: off });
+  expect(at('taxi').checked).toBe(true);
+  expect(text()).toContain('Ready in Discord');
+});
+
+test('with a shortcut off, turning the taxi off asks too, but not if it is on again', async () => {
+  await openHome({ read: off });
+  at('taxi').click();
+  await settle();
+  expect(dialog()!.textContent).toContain('In Discord, you can click the taxi beside the message instead.');
+  at('show-taxi').click();
+  await settle();
+  at('taxi').click();
+  at('taxi').click();
+  await settle();
+  expect([dialog(), at('taxi').checked]).toEqual([null, true]);
+
+  await openHome();
+  at('taxi').click();
+  await settle();
+  expect(dialog(), 'both shortcuts work').toBeNull();
+});
+
+test('without a shortcut it only works in the apps on the list', async () => {
+  await openHome({ read: off, write: off, apps: [], everywhere: true });
+  expect(text()).toContain('Add an app below to start');
+  await openHome({ read: off, write: off, apps: ['slack'], everywhere: true });
+  expect(text()).toContain('Ready in Slack');
+  const shown = [...document.querySelectorAll('.press')].map((p) => p.textContent);
+  expect(shown, 'the taxi knows only the messages of Discord').toEqual(['Off', 'Click the taxi']);
+});
+
 test('the first page names the shortcut that is set', async () => {
+  await open(view({}, { write: { way: 'off', keys: 'F8' } }));
+  expect(text()).toContain('It translates your chats when you double-tap Ctrl.');
+  await open(view({}, { read: off, write: off }));
+  expect(document.querySelector('header')!.textContent).toBe('Set up WordTaxi');
   await open(view());
   expect(text()).toContain('It translates your chats when you double-tap Ctrl.');
   await open(view({}, { read: { way: 'hold', keys: 'F8' } }));

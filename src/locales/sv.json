@@ -41,6 +41,7 @@
       "hold": "Håll ner {keys} för att ångra",
       "once": "Tryck på {keys} för att ångra"
     },
+    "undoNow": "Ångra",
     "aboutScreen": "Om text från skärmen",
     "screenSelect": "Den här appen delade inte texten, så WordTaxi läste den från en bild av skärmen. Någon bokstav kan vara fel. Vill du ha den exakta texten markerar du den först och översätter sedan.",
     "screenAdd": "Den här appen delade inte texten, så WordTaxi läste den från en bild av skärmen. Någon bokstav kan vara fel. Vill du ha den exakta texten lägger du till appen under ”{worksIn}” i inställningarna. Sedan kan du markera texten innan du översätter.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Redo i alla appar",
     "cannot": "Kan inte översätta just nu",
     "noApps": "Lägg till en app nedan för att börja",
-    "badShortcut": "Ett kortkommando fungerar inte"
+    "badShortcut": "Ett kortkommando fungerar inte",
+    "allOff": "Kortkommandona och taxin är avstängda"
   },
   "problem": {
     "title": "Problem",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Dubbeltryck",
       "hold": "Håll ner",
-      "once": "Tryck en gång"
+      "once": "Tryck en gång",
+      "off": "Av"
     },
+    "clickTaxi": "Klicka på taxin",
     "press": {
       "twice": "Dubbeltryck på Ctrl eller Shift, eller tryck på andra tangenter. Esc avbryter.",
       "hold": "Håll ner Ctrl eller Shift, eller tryck på andra tangenter. Esc avbryter.",
@@ -302,6 +306,14 @@
     "same": "Samma för båda: om du senast rörde musen läser du meddelandet, och om du senast skrev översätts din text.",
     "reset": "Återställ",
     "button": "Knapp: {name}."
+  },
+  "noTaxi": {
+    "title": "Vill du visa taxin?",
+    "read": "Det finns nu inget kortkommando för att läsa ett meddelande. I Discord kan du i stället klicka på taxin bredvid meddelandet.",
+    "write": "Det finns nu inget kortkommando för att översätta din text. Du kan i stället klicka på taxin bredvid den.",
+    "both": "Båda kortkommandona är avstängda, så du kan bara översätta med taxin. Klicka på den bredvid ett meddelande i Discord eller bredvid din egen text.",
+    "show": "Visa taxin",
+    "leave": "Låt den vara av"
   },
   "sample": {
     "open": "Testa här",

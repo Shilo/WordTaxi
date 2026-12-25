@@ -41,6 +41,7 @@
       "hold": "Tieni premuto {keys} per annullare",
       "once": "Premi {keys} per annullare"
     },
+    "undoNow": "Annulla",
     "aboutScreen": "Informazioni sul testo dello schermo",
     "screenSelect": "Questa app non ha condiviso il testo, quindi WordTaxi l’ha letto da un’immagine del tuo schermo. Qualche lettera può essere sbagliata. Per avere il testo esatto, prima selezionalo, poi traduci.",
     "screenAdd": "Questa app non ha condiviso il testo, quindi WordTaxi l’ha letto da un’immagine del tuo schermo. Qualche lettera può essere sbagliata. Per avere il testo esatto, aggiungi questa app a “{worksIn}” nelle impostazioni. Così potrai selezionare il testo prima di tradurre.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Attivo su tutte le app",
     "cannot": "Al momento non può tradurre",
     "noApps": "Aggiungi un’app qui sotto per iniziare",
-    "badShortcut": "Una scorciatoia non funziona"
+    "badShortcut": "Una scorciatoia non funziona",
+    "allOff": "Le scorciatoie e il taxi sono disattivati"
   },
   "problem": {
     "title": "Problema",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Due volte",
       "hold": "Tieni premuto",
-      "once": "Una volta"
+      "once": "Una volta",
+      "off": "Nessuna"
     },
+    "clickTaxi": "Fai clic sul taxi",
     "press": {
       "twice": "Premi due volte Ctrl o Maiusc, oppure premi altri tasti. Esc annulla.",
       "hold": "Tieni premuto Ctrl o Maiusc, oppure premi altri tasti. Esc annulla.",
@@ -302,6 +306,14 @@
     "same": "Uguali per entrambi: legge se l’ultima cosa che hai fatto è muovere il mouse, traduce se è scrivere.",
     "reset": "Ripristina",
     "button": "Pulsante: {name}."
+  },
+  "noTaxi": {
+    "title": "Mostrare il taxi?",
+    "read": "Ora non c’è una scorciatoia per leggere un messaggio. Su Discord puoi fare clic sul taxi accanto al messaggio.",
+    "write": "Ora non c’è una scorciatoia per tradurre il tuo testo. Puoi fare clic sul taxi lì accanto.",
+    "both": "Entrambe le scorciatoie sono disattivate, quindi puoi tradurre solo con il taxi. Fai clic sul taxi accanto a un messaggio su Discord o accanto al tuo testo.",
+    "show": "Mostra il taxi",
+    "leave": "Non mostrarlo"
   },
   "sample": {
     "open": "Prova qui",

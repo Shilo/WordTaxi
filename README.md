@@ -58,11 +58,12 @@ WordTaxi stays in the background, with its icon beside the clock. If you want it
 
 ## Your own shortcuts
 
-The top of the settings shows what to press and what it does. Under **Shortcuts** there, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**.
+The top of the settings shows what to press and what it does. Under **Shortcuts** there, each of the two jobs has its own keys, and a way to use them: **double-tap**, **hold** or **press once**. You can also turn each one **off**.
 
 - **Keys that work:** Ctrl or Shift alone (double-tap or hold), Ctrl or Alt with a letter or number, and the F keys except F12.
 - **The same for both,** as at the start: it reads if you last moved the mouse, and translates your text if you last typed. If there is nothing to do there, it does the other one.
 - **Different ones** never have to guess. For example, double-tap Ctrl for your text and hold Ctrl for a message.
+- **Off** leaves the taxi for that job, so click it instead. Beside messages, it shows only in Discord. If the taxi is off too, the settings ask whether to show it. After your text was translated, the bubble has an **Undo** button.
 - **Try it here** opens a sample chat in the settings.
 
 If another program also uses a double-tap of Ctrl, like Find My Mouse in PowerToys, both will react. Change one of them.
@@ -104,7 +105,7 @@ A Claude subscription can't be used, because [Anthropic doesn't allow it in othe
 ## What it does with your messages
 
 - It reads one message, what you selected or your draft, and only when you ask for it. Nothing else. Pictures of your screen are read on this PC and never saved.
-- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your apps is in front, or the sample chat is open. If you turned on all other apps, it does it in those too. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel. For the moment in which it pastes into an app that hides its text, like Gajim, it watches for any key or click, and stops if there is one.
+- For Ctrl or Shift alone, it has to watch which keys go down and up, because Windows has no such shortcut. It does that only while one of your apps is in front, or the sample chat is open. If you turned on all other apps, it does it in those too. It looks for your shortcut and for whether you typed, and keeps no keys. With other keys, or with both shortcuts off, it only notices that you pressed something, not what. In both cases it also notices that you clicked or turned the wheel. For the moment in which it pastes into an app that hides its text, like Gajim, it watches for any key or click, and stops if there is one.
 - To know where to put the taxi, it looks where a message or your text box is. It also reads the text box to see whether it is empty, forgets the text at once, and sends it nowhere.
 - Only that text goes to the service you picked. If there is no answer after three seconds, it goes there once more. There are no logs and no telemetry.
 - Keys and sign-ins are encrypted for your Windows user. Chat names are stored only as hashes.

@@ -41,6 +41,7 @@
       "hold": "Cofanie: przytrzymaj {keys}",
       "once": "Cofanie: naciśnij {keys}"
     },
+    "undoNow": "Cofnij",
     "aboutScreen": "O tekście z ekranu",
     "screenSelect": "Ta aplikacja nie udostępniła tekstu, więc został odczytany ze zrzutu ekranu. Jakaś litera może się nie zgadzać. Aby mieć dokładny tekst, najpierw go zaznacz, a potem przetłumacz.",
     "screenAdd": "Ta aplikacja nie udostępniła tekstu, więc został odczytany ze zrzutu ekranu. Jakaś litera może się nie zgadzać. Aby mieć dokładny tekst, dodaj tę aplikację w ustawieniach, w sekcji „{worksIn}”. Wtedy możesz najpierw zaznaczyć tekst.",
@@ -257,7 +258,8 @@
     "readyEverywhere": "Działa w każdej aplikacji",
     "cannot": "Teraz nie można tłumaczyć",
     "noApps": "Aby zacząć, dodaj aplikację poniżej",
-    "badShortcut": "Któryś skrót nie działa"
+    "badShortcut": "Któryś skrót nie działa",
+    "allOff": "Skróty i taksówka są wyłączone"
   },
   "problem": {
     "title": "Problem",
@@ -281,8 +283,10 @@
     "way": {
       "twice": "Podwójne naciśnięcie",
       "hold": "Przytrzymanie",
-      "once": "Jedno naciśnięcie"
+      "once": "Jedno naciśnięcie",
+      "off": "Wyłączone"
     },
+    "clickTaxi": "Kliknij taksówkę",
     "press": {
       "twice": "Dwa razy naciśnij Ctrl lub Shift albo naciśnij inne klawisze. Esc anuluje.",
       "hold": "Przytrzymaj Ctrl lub Shift albo naciśnij inne klawisze. Esc anuluje.",
@@ -304,6 +308,14 @@
     "same": "Oba skróty są takie same: po ruchu myszą WordTaxi czyta wiadomość, a po pisaniu tłumaczy twój tekst.",
     "reset": "Przywróć domyślne",
     "button": "Przycisk: {name}."
+  },
+  "noTaxi": {
+    "title": "Pokazywać taksówkę?",
+    "read": "Czytanie wiadomości nie ma teraz skrótu. W aplikacji Discord możesz zamiast tego kliknąć taksówkę obok wiadomości.",
+    "write": "Tłumaczenie twojego tekstu nie ma teraz skrótu. Możesz zamiast tego kliknąć taksówkę obok niego.",
+    "both": "Oba skróty są wyłączone, więc tłumaczyć można tylko taksówką. Kliknij ją obok wiadomości w aplikacji Discord albo obok swojego tekstu.",
+    "show": "Pokazuj taksówkę",
+    "leave": "Zostaw wyłączoną"
   },
   "sample": {
     "open": "Wypróbuj tutaj",

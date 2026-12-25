@@ -41,6 +41,7 @@
       "hold": "撳住 {keys} 還原",
       "once": "撳 {keys} 還原"
     },
+    "undoNow": "還原",
     "aboutScreen": "關於由螢幕讀到嘅文字",
     "screenSelect": "呢個 app 冇提供文字，所以 WordTaxi 係由螢幕截圖度讀返嚟，可能有一兩個字唔啱。想要準確嘅文字，就揀咗啲字先，再翻譯。",
     "screenAdd": "呢個 app 冇提供文字，所以 WordTaxi 係由螢幕截圖度讀返嚟，可能有一兩個字唔啱。想要準確嘅文字，就喺設定度將呢個 app 加入「{worksIn}」，之後就可以揀咗文字先。",
@@ -254,7 +255,8 @@
     "readyEverywhere": "喺所有 app 度都用得喇",
     "cannot": "而家翻譯唔到",
     "noApps": "喺下面加個 app 就可以開始",
-    "badShortcut": "有快捷鍵用唔到"
+    "badShortcut": "有快捷鍵用唔到",
+    "allOff": "快捷鍵同的士都熄咗"
   },
   "problem": {
     "title": "問題",
@@ -278,8 +280,10 @@
     "way": {
       "twice": "連撳兩下",
       "hold": "撳住",
-      "once": "撳一下"
+      "once": "撳一下",
+      "off": "唔用"
     },
+    "clickTaxi": "撳的士",
     "press": {
       "twice": "連撳兩下 Ctrl 或 Shift，或者撳其他鍵。撳 Esc 取消。",
       "hold": "撳住 Ctrl 或 Shift，或者撳其他鍵。撳 Esc 取消。",
@@ -301,6 +305,14 @@
     "same": "兩樣用同一個快捷鍵：啱啱郁過滑鼠就睇訊息，啱啱打過字就翻譯你嘅文字。",
     "reset": "回復預設",
     "button": "按鈕：{name}。"
+  },
+  "noTaxi": {
+    "title": "要唔要顯示的士？",
+    "read": "而家冇快捷鍵睇訊息。喺 Discord，你可以改為撳訊息旁邊嘅的士。",
+    "write": "而家冇快捷鍵翻譯你打嘅嘢。你可以改為撳旁邊嘅的士。",
+    "both": "兩個快捷鍵都熄咗，所以淨係可以用的士翻譯。喺 Discord 嘅訊息旁邊，或者你打嘅嘢旁邊撳佢。",
+    "show": "顯示的士",
+    "leave": "唔使喇"
   },
   "sample": {
     "open": "喺呢度試下",

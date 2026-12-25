@@ -290,7 +290,7 @@ Settings that belong together are in one `.group`, with a `.row` for each and a 
 - **Text box**: `--page` inside, so that it looks open to write in.
 - **Switch**: 40px by 22px, with a 12px knob. On is `--chosen`. The whole row can be clicked.
 - **Radio button**: 18px. The picked one has a 5px ring in `--chosen`.
-- **Segments** (`.services`): two or three short options side by side. The picked one is filled with `--chosen` and 600.
+- **Segments** (`.services`): two to four short options side by side, or four in two lines in a narrow window. The picked one is filled with `--chosen` and 600.
 
 ### The bubble
 

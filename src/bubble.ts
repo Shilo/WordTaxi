@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
 import smallTaxi from '../src-tauri/icons/icon-small.svg';
 import type { WhisperKey } from 'whisper-i18n';
-import { apart, h, icon, keys, road, type Gesture } from './dom';
+import { apart, h, icon, isOn, keys, road, type Gesture } from './dom';
 import { formatted, outlined, plain, type Marked } from './marked';
 import { fill, inOrder, languageName, speak, subscribe, t, together } from './i18n';
 import { failureText, isHint, offerText, type Failure } from './text';
@@ -329,7 +329,9 @@ function show(bubble: Bubble) {
         original(bubble.original),
         foot([bubble.to, bubble.from, bubble.undo], () => [
           ...fill('bubble.nowIn', { language: picker(bubble.to, 'bubble.changeNow', bubble.from) }),
-          h('span', { class: 'undo' }, ...fill(`bubble.undo.${bubble.undo.way}`, { keys: keys(bubble.undo.keys) })),
+          isOn(bubble.undo)
+            ? h('span', { class: 'undo' }, ...fill(`bubble.undo.${bubble.undo.way}`, { keys: keys(bubble.undo.keys) }))
+            : h('span', { class: 'tools' }, tool(t('bubble.undoNow'), icon('undo'), () => invoke('bubble_undo'), t('bubble.undoNow'))),
         ]));
     case 'offer': {
       const [what, why] = offerText(bubble.why, bubble.mine);

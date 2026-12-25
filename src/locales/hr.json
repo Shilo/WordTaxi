@@ -41,6 +41,7 @@
       "hold": "Drži {keys} da poništiš",
       "once": "Pritisni {keys} da poništiš"
     },
+    "undoNow": "Poništi",
     "aboutScreen": "O tekstu s tvog zaslona",
     "screenSelect": "Ova aplikacija nije dala tekst, pa ga je WordTaxi pročitao sa slike tvog zaslona. Neko slovo može biti pogrešno. Za točan tekst najprije ga označi, a zatim prevedi.",
     "screenAdd": "Ova aplikacija nije dala tekst, pa ga je WordTaxi pročitao sa slike tvog zaslona. Neko slovo može biti pogrešno. Za točan tekst dodaj ovu aplikaciju pod „{worksIn}” u postavkama. Tada tekst možeš najprije označiti.",
@@ -256,7 +257,8 @@
     "readyEverywhere": "Spremno u svim aplikacijama",
     "cannot": "Prevođenje trenutačno nije moguće",
     "noApps": "Za početak dolje dodaj aplikaciju",
-    "badShortcut": "Jedan prečac ne radi"
+    "badShortcut": "Jedan prečac ne radi",
+    "allOff": "Prečaci i taksi su isključeni"
   },
   "problem": {
     "title": "Problem",
@@ -280,8 +282,10 @@
     "way": {
       "twice": "Pritisni dvaput",
       "hold": "Drži",
-      "once": "Pritisni jednom"
+      "once": "Pritisni jednom",
+      "off": "Isključeno"
     },
+    "clickTaxi": "Klikni taksi",
     "press": {
       "twice": "Dvaput pritisni Ctrl ili Shift, ili pritisni druge tipke. Esc za odustajanje.",
       "hold": "Drži Ctrl ili Shift, ili pritisni druge tipke. Esc za odustajanje.",
@@ -303,6 +307,14 @@
     "same": "Isto za oboje: nakon pomicanja miša čita poruku, a nakon pisanja prevodi tvoj tekst.",
     "reset": "Vrati zadano",
     "button": "Gumb: {name}."
+  },
+  "noTaxi": {
+    "title": "Prikazati taksi?",
+    "read": "Čitanje poruke sada nema prečac. U Discordu umjesto toga možeš kliknuti taksi uz poruku.",
+    "write": "Prevođenje tvog teksta sada nema prečac. Umjesto toga možeš kliknuti taksi uz tekst.",
+    "both": "Oba su prečaca isključena, pa možeš prevoditi samo taksijem. Klikni ga uz poruku u Discordu ili uz svoj tekst.",
+    "show": "Prikaži taksi",
+    "leave": "Ostavi isključeno"
   },
   "sample": {
     "open": "Isprobaj ovdje",

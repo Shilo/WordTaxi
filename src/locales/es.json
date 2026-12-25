@@ -41,6 +41,7 @@
       "hold": "Mantén presionado {keys} para deshacer",
       "once": "Presiona {keys} para deshacer"
     },
+    "undoNow": "Deshacer",
     "aboutScreen": "Sobre el texto de tu pantalla",
     "screenSelect": "Esta app no compartió el texto, así que WordTaxi lo leyó de una imagen de tu pantalla. Puede que alguna letra esté mal. Para tener el texto exacto, selecciónalo primero y luego traduce.",
     "screenAdd": "Esta app no compartió el texto, así que WordTaxi lo leyó de una imagen de tu pantalla. Puede que alguna letra esté mal. Para tener el texto exacto, agrega esta app a “{worksIn}” en la configuración. Así podrás seleccionar el texto antes de traducir.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Activo en todas las apps",
     "cannot": "No puede traducir en este momento",
     "noApps": "Agrega una app abajo para empezar",
-    "badShortcut": "Un atajo no funciona"
+    "badShortcut": "Un atajo no funciona",
+    "allOff": "Los atajos y el taxi están desactivados"
   },
   "problem": {
     "title": "Problema",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Dos veces",
       "hold": "Mantener",
-      "once": "Una vez"
+      "once": "Una vez",
+      "off": "No usar"
     },
+    "clickTaxi": "Haz clic en el taxi",
     "press": {
       "twice": "Presiona dos veces Ctrl o Mayús, o presiona otras teclas. Esc cancela.",
       "hold": "Mantén presionado Ctrl o Mayús, o presiona otras teclas. Esc cancela.",
@@ -302,6 +306,14 @@
     "same": "Iguales para los dos: lee si lo último que hiciste fue mover el puntero, y traduce si fue escribir.",
     "reset": "Restablecer",
     "button": "Botón: {name}."
+  },
+  "noTaxi": {
+    "title": "¿Mostrar el taxi?",
+    "read": "Ahora no hay un atajo para leer mensajes. En Discord, puedes hacer clic en el taxi que aparece junto al mensaje.",
+    "write": "Ahora no hay un atajo para traducir lo que escribes. Puedes hacer clic en el taxi que aparece junto a tu texto.",
+    "both": "Los dos atajos están desactivados, así que solo puedes traducir con el taxi. Haz clic en él junto a un mensaje en Discord o junto a tu texto.",
+    "show": "Mostrar el taxi",
+    "leave": "Dejarlo desactivado"
   },
   "sample": {
     "open": "Probar aquí",

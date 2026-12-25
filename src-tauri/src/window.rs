@@ -5,7 +5,7 @@ use crate::{
     desktop::{self, Desktop, Event, Part},
     icon,
     languages::{self, LANGUAGES},
-    presses::{self, Gesture},
+    presses::{self, Gesture, Trigger},
     startup::{self, Startup},
     store::{self, Settings},
     translate::{self, Engine, Failure, Model, chatgpt, signin},
@@ -85,7 +85,10 @@ fn describe(app: &App) -> View {
         });
         (e, list.collect())
     });
-    let is_free = |g: &Gesture| g.trigger().is_ok_and(|t| !desktop::is_taken(t.keys));
+    let is_free = |g: &Gesture| {
+        let free = |t: Option<Trigger>| t.is_none_or(|t| !desktop::is_taken(t.keys));
+        g.trigger().is_ok_and(free)
+    };
     let taken = [&settings.read, &settings.write]
         .into_iter()
         .filter(|g| !is_free(g))
@@ -143,7 +146,9 @@ async fn save(
     let wanted = with(&old)?;
     let read = wanted.read.trigger().map_err(Failure::new)?;
     let write = wanted.write.trigger().map_err(Failure::new)?;
-    if read.clashes(write) {
+    if let (Some(read), Some(write)) = (read, write)
+        && read.clashes(write)
+    {
         return Err(Failure::new("clash"));
     }
     let new_model = old.models != wanted.models;
@@ -380,6 +385,11 @@ fn bubble_copy(part: Part, desktop: State<Desktop>) {
 }
 
 #[tauri::command]
+fn bubble_undo(desktop: State<Desktop>) {
+    desktop.send(Event::Undo);
+}
+
+#[tauri::command]
 fn bubble_reply(desktop: State<Desktop>) {
     desktop.send(Event::Reply);
 }
@@ -598,6 +608,7 @@ pub fn run() {
             bubble_pick,
             bubble_pick_to,
             bubble_copy,
+            bubble_undo,
             bubble_reply,
             bubble_close,
             try_shortcuts,

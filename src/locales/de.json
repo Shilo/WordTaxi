@@ -41,6 +41,7 @@
       "hold": "Rückgängig: {keys} gedrückt halten",
       "once": "Rückgängig: {keys} drücken"
     },
+    "undoNow": "Rückgängig",
     "aboutScreen": "Über Text von deinem Bildschirm",
     "screenSelect": "Diese App hat den Text nicht weitergegeben, deshalb hat WordTaxi ihn von einem Bild deines Bildschirms abgelesen. Ein Buchstabe kann falsch sein. Für den genauen Text markierst du ihn zuerst und übersetzt dann.",
     "screenAdd": "Diese App hat den Text nicht weitergegeben, deshalb hat WordTaxi ihn von einem Bild deines Bildschirms abgelesen. Ein Buchstabe kann falsch sein. Für den genauen Text fügst du diese App in den Einstellungen unter „{worksIn}“ hinzu. Dann kannst du den Text vor dem Übersetzen markieren.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Bereit in allen Apps",
     "cannot": "Kann gerade nicht übersetzen",
     "noApps": "Füg unten eine App hinzu, um loszulegen",
-    "badShortcut": "Ein Tastenkürzel funktioniert nicht"
+    "badShortcut": "Ein Tastenkürzel funktioniert nicht",
+    "allOff": "Tastenkürzel und Taxi sind aus"
   },
   "problem": {
     "title": "Problem",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Zweimal drücken",
       "hold": "Halten",
-      "once": "Einmal drücken"
+      "once": "Einmal drücken",
+      "off": "Aus"
     },
+    "clickTaxi": "Das Taxi anklicken",
     "press": {
       "twice": "Drück zweimal schnell Strg oder Umschalt, oder drück andere Tasten. Esc bricht ab.",
       "hold": "Halte Strg oder Umschalt gedrückt, oder drück andere Tasten. Esc bricht ab.",
@@ -302,6 +306,14 @@
     "same": "Für beides gleich: Hast du zuletzt die Maus bewegt, liest du die Nachricht. Hast du zuletzt geschrieben, wird dein Text übersetzt.",
     "reset": "Zurücksetzen",
     "button": "Schaltfläche: {name}."
+  },
+  "noTaxi": {
+    "title": "Taxi zeigen?",
+    "read": "Zum Lesen von Nachrichten gibt es jetzt kein Tastenkürzel. In Discord kannst du stattdessen das Taxi neben der Nachricht anklicken.",
+    "write": "Zum Übersetzen deines Textes gibt es jetzt kein Tastenkürzel. Du kannst stattdessen das Taxi neben dem Text anklicken.",
+    "both": "Beide Tastenkürzel sind aus, also kannst du nur noch mit dem Taxi übersetzen. Klick es neben einer Nachricht in Discord oder neben deinem Text an.",
+    "show": "Taxi zeigen",
+    "leave": "Ohne Taxi"
   },
   "sample": {
     "open": "Hier ausprobieren",
