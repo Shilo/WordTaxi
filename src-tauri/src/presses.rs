@@ -301,6 +301,12 @@ impl Presses {
         types(key)
     }
 
+    /// Whether they did the first half of a double press just now, if this key event was the last one.
+    pub fn is_half_done(&self) -> bool {
+        let twice = |(keys, _)| self.asked(keys, Way::Twice).is_some();
+        self.alone.tapped.is_some_and(twice) || self.together.tapped.is_some_and(twice)
+    }
+
     /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
     pub fn others(&self) -> Vec<VIRTUAL_KEY> {
         let other = |t: Trigger| match t.keys {
@@ -640,6 +646,27 @@ mod tests {
             "a third tap is a new first one"
         );
         assert_eq!(p.tap(VK_CONTROL, 1600, 80), BOTH);
+    }
+
+    #[test]
+    fn knows_the_first_half_of_a_double_press() {
+        let mut p = twice_ctrl();
+        assert!(!p.is_half_done());
+        p.tap(VK_CONTROL, 1000, 80);
+        assert!(p.is_half_done());
+        p.tap(VK_CONTROL, 1200, 80);
+        assert!(!p.is_half_done(), "it is done");
+        p.key(VK_CONTROL, true, 3000);
+        p.tap(VK_C, 3050, 50);
+        p.key(VK_CONTROL, false, 3150);
+        assert!(!p.is_half_done(), "they copied something");
+        let mut hold = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
+        hold.tap(VK_CONTROL, 1000, 80);
+        assert!(!hold.is_half_done(), "one tap is no part of a hold");
+        let (_, keys) = together("Ctrl+E");
+        let mut p = presses((Way::Twice, keys), (Way::Once, CTRL));
+        assert_eq!(p.shortcut(true, 1000), None);
+        assert!(p.is_half_done());
     }
 
     #[test]

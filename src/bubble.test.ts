@@ -160,13 +160,32 @@ test('every language is there after the question about a chat', async () => {
   await vi.waitFor(() => expect(button('English')).toBeDefined());
 });
 
-test('it speaks the language of the user, and so does the menu of the icon', async () => {
+test('it says when it can be used, which is once it hears what to show', async () => {
+  vi.resetModules();
+  await import('./bubble');
+  expect(asked.map(([name]) => name)).toEqual(['my_language', 'bubble_ready']);
+});
+
+test('nothing stays in it after it was closed', async () => {
+  show({ kind: 'working', doing: 'theirs', original: 'jaja ni de broma', source: 'message' });
+  expect(box().querySelector('.road'), 'it moves').not.toBeNull();
+  asked.length = 0;
+  events.bubble({ payload: null });
+  expect(box().innerHTML).toBe('');
+  events.language({ payload: 'French' });
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe('fr'));
+  expect(box().innerHTML, 'not even in another language').toBe('');
+  expect(asked, 'and the window stays closed').toEqual([]);
+  show(reading);
+  expect(box().textContent).toContain('lol no way');
+});
+
+test('it speaks the language of the user', async () => {
   show(reading);
   events.language({ payload: 'Spanish' });
   await vi.waitFor(() => expect(document.documentElement.lang).toBe('es'));
   expect(button(es.bubble.copyTranslation)).toBeDefined();
   expect(box().querySelector('.pick')!.textContent).toBe('Español');
-  expect(asked).toContainEqual(['name_tray_menu', es.tray]);
   events.language({ payload: 'Hebrew' });
   await vi.waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
 });

@@ -352,20 +352,30 @@ function show(bubble: Bubble) {
 
 /** What is in the bubble, to say it again in another language. */
 let last: Bubble | null = null;
-void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
-  number = payload.number;
-  last = payload;
-  show(payload);
-});
-void listen<Parameters<typeof copied>[0]>('copied', ({ payload }) => copied(payload));
-void listen<number>('room', ({ payload }) => { room = payload; });
-// This window is always there, so it also tells the menu of the icon beside the clock what to say.
+/** It is closed, so nothing in it needs to move, and nobody has to find what they read there. */
+function clear() {
+  untick();
+  kept.clear();
+  box.replaceChildren();
+  last = opened = null;
+}
 subscribe(() => {
   kept.clear();
   const places = scrolled();
   if (last) show(last);
   places();
-  void invoke('name_tray_menu', { settings: t('tray.settings'), quit: t('tray.quit') });
 });
-void listen<string>('language', ({ payload }) => speak(payload));
-void speak(await invoke<string>('my_language'));
+await Promise.all([
+  listen<Bubble & { number: number } | null>('bubble', ({ payload }) => {
+    if (!payload) return clear();
+    number = payload.number;
+    last = payload;
+    show(payload);
+  }),
+  listen<Parameters<typeof copied>[0]>('copied', ({ payload }) => copied(payload)),
+  listen<number>('room', ({ payload }) => { room = payload; }),
+  listen<string>('language', ({ payload }) => speak(payload)),
+]);
+// Even if it can't have the words of that language, it has the English ones.
+await speak(await invoke<string>('my_language')).catch(() => {});
+void invoke('bubble_ready');

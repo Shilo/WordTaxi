@@ -9,13 +9,18 @@ use crate::{
     startup::{self, Startup},
     store::{self, Settings},
     translate::{self, Engine, Failure, Model, chatgpt, signin},
-    windows_list,
+    tray, windows_list,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::{collections::HashMap, path::Path, sync::Arc, time::Instant};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use tauri::{
-    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent, Wry,
     image::Image,
     menu::{Menu, MenuItem},
@@ -25,7 +30,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Notify;
 use windows::{
     Win32::{
-        Foundation::{HWND, LPARAM, WPARAM},
+        Foundation::{LPARAM, WPARAM},
         UI::WindowsAndMessaging::{
             DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR, MessageBoxW,
             SM_CXSMICON, SendMessageW, WM_SETICON,
@@ -153,7 +158,7 @@ async fn save(
         app.next_round(); // the model may have been the problem
     }
     desktop.send(Event::SettingsChanged);
-    let _ = handle.emit_to("bubble", "language", app.settings().language());
+    speak(&handle, app.settings().language());
     Ok(describe(&app))
 }
 
@@ -363,6 +368,14 @@ fn bubble_fit(
     });
 }
 
+/// The page has what it needs to draw the bubble.
+#[tauri::command]
+fn bubble_ready(window: WebviewWindow, desktop: State<Desktop>) {
+    if let Ok(window) = window.hwnd() {
+        desktop.send(Event::Page(Some(window.0 as isize)));
+    }
+}
+
 /// The language to read messages in, from here on.
 #[tauri::command]
 fn bubble_pick_to(language: String, desktop: State<Desktop>) {
@@ -407,11 +420,17 @@ struct TrayMenu {
     quit: MenuItem<Wry>,
 }
 
-/// The windows have the words for every language, so one of them says what the menu is called.
-#[tauri::command]
-fn name_tray_menu(settings: &str, quit: &str, menu: State<TrayMenu>) {
-    let _ = menu.settings.set_text(settings);
-    let _ = menu.quit.set_text(quit);
+/// Has everything outside the settings window speak this language.
+pub fn speak(handle: &AppHandle, language: &str) {
+    let _ = handle.emit_to("bubble", "language", language);
+    let (settings, quit) = tray::words(language);
+    let menu = handle.clone();
+    // Changing it from another thread would wait for the main one.
+    let _ = handle.run_on_main_thread(move || {
+        let menu = menu.state::<TrayMenu>();
+        let _ = menu.settings.set_text(settings);
+        let _ = menu.quit.set_text(quit);
+    });
 }
 
 #[tauri::command]
@@ -466,27 +485,17 @@ fn give_icons(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> 
     Ok(())
 }
 
-/// Never takes the focus: the user stays in the chat app's text box.
-fn make_bubble(handle: &AppHandle) -> tauri::Result<HWND> {
-    WebviewWindowBuilder::new(handle, "bubble", WebviewUrl::App("bubble.html".into()))
-        .title("WordTaxi bubble")
-        .inner_size(400.0, 120.0)
-        .visible(false)
-        .focused(false)
-        .focusable(false)
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .build()?
-        .hwnd()
-}
-
 /// Tests use a folder of their own, so they never touch the user's settings.
 fn own_folder() -> Option<std::ffi::OsString> {
     std::env::var_os("WORDTAXI_FOLDER")
+}
+
+/// How long tests want the bubble's page to stay. It then comes back every few seconds, as if somebody
+/// used a shortcut, which they can't do on a hidden desktop.
+fn test_bubble() -> Option<Duration> {
+    own_folder()?;
+    let keep = std::env::args().find_map(|a| a.strip_prefix("--bubble=")?.parse().ok());
+    keep.map(Duration::from_millis)
 }
 
 fn startup() -> Startup {
@@ -522,12 +531,22 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(App::new(folder, signin::Servers::default())?);
     app.manage(shared.clone());
     app.manage(StopSignIn::default());
-    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let (settings, quit) = tray::words(shared.settings().language());
+    let settings = MenuItem::with_id(app, "settings", settings, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &quit])?;
     app.manage(TrayMenu { settings, quit });
-    let bubble = make_bubble(&handle)?;
-    app.manage(Desktop::start(shared.clone(), handle.clone(), bubble)?);
+    let desktop = Desktop::start(shared.clone(), handle.clone(), test_bubble())?;
+    if let Some(keep) = test_bubble() {
+        let desktop = desktop.clone();
+        std::thread::spawn(move || {
+            loop {
+                desktop.send(Event::FetchPage);
+                std::thread::sleep(keep * 10);
+            }
+        });
+    }
+    app.manage(desktop);
     ready_engine(&shared);
 
     let tray_size = unsafe { GetSystemMetrics(SM_CXSMICON) } as u32;
@@ -594,6 +613,7 @@ pub fn run() {
             installed_apps,
             open_page,
             show_settings,
+            bubble_ready,
             bubble_fit,
             bubble_pick,
             bubble_pick_to,
@@ -602,8 +622,7 @@ pub fn run() {
             bubble_close,
             try_shortcuts,
             languages,
-            my_language,
-            name_tray_menu
+            my_language
         ])
         .setup(|app| {
             // Without this the app would just not appear, with no reason given.
@@ -616,9 +635,20 @@ pub fn run() {
                 );
             })
         })
-        .run(tauri::generate_context!());
-    if let Err(e) = result {
-        eprintln!("{e}");
-        std::process::exit(1);
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => app.run(|_, event| {
+            // The app goes on without a window. Only "Quit" ends it, and that comes with a code.
+            if let RunEvent::ExitRequested {
+                code: None, api, ..
+            } = event
+            {
+                api.prevent_exit();
+            }
+        }),
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
     }
 }

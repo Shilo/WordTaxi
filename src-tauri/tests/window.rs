@@ -228,7 +228,8 @@ fn the_bubble_opens_the_settings() {
             "--remote-debugging-port=0",
         ),
     ];
-    let command = format!("\"{here}/target/release/wordtaxi.exe\" --startup");
+    // On a hidden desktop nobody can use a shortcut, so this has the bubble's page there for a day.
+    let command = format!("\"{here}/target/release/wordtaxi.exe\" --startup --bubble=86400000");
     let app = hidden::start("bubble", &command, &own);
     let settings = || app.windows().into_iter().find(|w| title(*w) == "WordTaxi");
     // Twice, because it must also work after it was closed.
@@ -243,6 +244,23 @@ fn the_bubble_opens_the_settings() {
         Page(Reader::new(window), window).named("Your language");
         unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
         until("the window to close", || settings().is_none().then_some(()));
+    }
+    end(app, &folder);
+}
+
+#[test]
+#[ignore = "starts the app on a hidden desktop"]
+fn the_page_of_the_bubble_comes_and_goes() {
+    let folder = new_folder("comes");
+    let here = env!("CARGO_MANIFEST_DIR");
+    let command = format!("\"{here}/target/release/wordtaxi.exe\" --startup --bubble=300");
+    let app = start("comes", &folder, &command);
+    for _ in 0..3 {
+        let bubble = app.window("the bubble", |w| title(w) == "WordTaxi bubble");
+        until("it to go again", || {
+            (!unsafe { IsWindow(Some(bubble)) }.as_bool()).then_some(())
+        });
+        // That was the last window, and the app goes on without one.
     }
     end(app, &folder);
 }
@@ -339,13 +357,16 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
         })
         .unwrap();
     let app = start("quiet", &folder, &command);
-    app.window("the bubble", |w| title(w) == "WordTaxi bubble");
     until("the entry again", || {
         (startup_entry(&folder)? == command).then_some(())
     });
     std::thread::sleep(std::time::Duration::from_secs(2));
-    let settings = app.windows().into_iter().any(|w| title(w) == "WordTaxi");
-    assert!(!settings, "it opened the settings");
+    let is_page = |w| ["WordTaxi", "WordTaxi bubble"].contains(&title(w).as_str());
+    assert!(
+        !app.windows().into_iter().any(is_page),
+        "it opened a window"
+    );
+    assert!(!folder.join("EBWebView").exists(), "it started a browser");
     assert_ne!(files.settings().unwrap().startup_build, Some(1));
     end(app, &folder);
     forget_startup(&folder);

@@ -10,6 +10,7 @@ use crate::{
     languages,
     marked::Marked,
     message::{self, LONGEST},
+    page::Page,
     place::{self, Size, Step, inside},
     presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
     screen,
@@ -20,6 +21,7 @@ use crate::{
         self, Blocked, Draft, DraftError, Found, ReadError, Source, Uia, Words, bottom_of, is_over,
         same_rect,
     },
+    window,
     windows_list::{exe_of, is_discord, is_full_screen, is_terminal, process_of},
 };
 use serde::{Deserialize, Serialize};
@@ -29,7 +31,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
     Graphics::Gdi::{
@@ -45,6 +47,8 @@ use windows::Win32::{
     },
 };
 
+/// Without any input for this long, in milliseconds, nobody is there.
+const AWAY: u32 = 5 * 60 * 1000;
 const READ: i32 = 1;
 const WRITE: i32 = 2;
 const WAKE: u32 = WM_APP;
@@ -75,6 +79,10 @@ pub enum Event {
         over: bool,
     },
     SettingsChanged,
+    /// The bubble's page is ready to draw, in this window. None if it could not be made.
+    Page(Option<isize>),
+    /// Gets the page ready. Only for tests, which can't use a shortcut on a desktop without a keyboard.
+    FetchPage,
     /// Whether the settings window wants to know when the user does a shortcut in it.
     Try(bool),
 }
@@ -201,8 +209,8 @@ pub struct Desktop {
 }
 
 impl Desktop {
-    pub fn start(app: Arc<App>, handle: AppHandle, bubble: HWND) -> Result<Self, String> {
-        let bubble = bubble.0 as isize; // a window handle can go to another thread, its Rust type can't
+    /// `keep` is how long the bubble's page stays, if not as long as usual.
+    pub fn start(app: Arc<App>, handle: AppHandle, keep: Option<Duration>) -> Result<Self, String> {
         let (events, inbox) = mpsc::channel();
         let (started, result) = mpsc::channel();
         std::thread::spawn(move || {
@@ -210,7 +218,8 @@ impl Desktop {
                 events,
                 thread: unsafe { GetCurrentThreadId() },
             };
-            match Worker::new(app, handle, desktop.clone(), HWND(bubble as _)) {
+            let page = Page::new(handle.clone(), desktop.clone(), keep);
+            match Worker::new(app, handle, desktop.clone(), page) {
                 Ok(mut worker) => {
                     let _ = started.send(Ok(desktop));
                     worker.run(&inbox);
@@ -398,7 +407,7 @@ struct Worker {
     handle: AppHandle,
     desktop: Desktop,
     uia: Uia,
-    window: HWND,
+    page: Page,
     front: Option<Front>,
     /// While an app in which the shortcuts work is in front.
     presses: Option<Presses>,
@@ -440,12 +449,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(
-        app: Arc<App>,
-        handle: AppHandle,
-        desktop: Desktop,
-        window: HWND,
-    ) -> Result<Self, String> {
+    fn new(app: Arc<App>, handle: AppHandle, desktop: Desktop, page: Page) -> Result<Self, String> {
         let hook = unsafe {
             SetWinEventHook(
                 EVENT_SYSTEM_FOREGROUND,
@@ -463,9 +467,9 @@ impl Worker {
         Ok(Self {
             uia: Uia::new().map_err(|e| e.to_string())?,
             app,
+            page,
             handle,
             desktop,
-            window,
             front: None,
             presses: None,
             watcher: Watcher::new().map_err(|e| e.to_string())?,
@@ -570,6 +574,9 @@ impl Worker {
         keys::keep_menu_closed();
         self.own = time.wrapping_add(400); // until the keys are let go
         let asked = presses.shortcut(reads, time);
+        if presses.is_half_done() {
+            self.page.fetch();
+        }
         self.settle();
         if let Some(asked) = asked {
             self.start(asked);
@@ -605,6 +612,11 @@ impl Worker {
                 asked = presses.key(key, down, time);
                 if new && !ours && !keys::MODIFIERS.contains(&key) {
                     self.hands.key(presses.writes(key), pointer);
+                }
+                // In a chat app the page is there already. In others, this is the first sign that they
+                // need it, and it may just come in time.
+                if !down && self.front.is_some() && presses.is_half_done() {
+                    self.page.fetch();
                 }
             }
         }
@@ -735,7 +747,7 @@ impl Worker {
             return;
         }
         // Copying keeps this thread busy, and then it couldn't show the bubble.
-        let visible = || unsafe { IsWindowVisible(self.window) }.as_bool();
+        let visible = || unsafe { IsWindowVisible(self.page.window()) }.as_bool();
         let soon = later.since.elapsed() < Duration::from_millis(150);
         if matches!(later.what, What::Copy(..)) && soon && !visible() {
             return;
@@ -862,6 +874,18 @@ impl Worker {
                 self.release();
                 self.look_at_front();
             }
+            // A window handle can go to another thread, its Rust type can't.
+            Event::Page(window) => {
+                self.page.arrived(window.map(|w| HWND(w as _)));
+                if self.page.is_ready()
+                    && let Some(drawing) = &mut self.drawing
+                {
+                    drawing.since = Instant::now();
+                    let bubble = drawing.bubble.clone();
+                    self.send(bubble);
+                }
+            }
+            Event::FetchPage => self.page.fetch(),
             Event::Try(on) => {
                 self.trying = on;
                 self.hands_in = HWND::default();
@@ -875,7 +899,7 @@ impl Worker {
 
     fn look_at_front(&mut self) {
         let window = unsafe { GetForegroundWindow() };
-        if window == self.window || window.is_invalid() {
+        if window == self.page.window() || window.is_invalid() {
             return; // a click on the bubble: the user is still in the chat app
         }
         let new = !self.is_front(window);
@@ -945,7 +969,7 @@ impl Worker {
         self.waiting.take_if(|w| !matches!(w.task, Task::Write(_)));
         self.later.take_if(|l| !matches!(l.what, What::Put(..)));
         if matches!(self.shown, Some(Shown::Offer { .. })) {
-            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            let _ = unsafe { ShowWindow(self.page.window(), SW_HIDE) };
         } else {
             self.hide();
         }
@@ -1372,7 +1396,7 @@ impl Worker {
             return self.note(e.code, e.detail);
         }
         let _ = self.handle.emit_to("settings", "changed", ());
-        let _ = self.handle.emit_to("bubble", "language", language);
+        window::speak(&self.handle, language);
         if let Some(Shown::Read(reading)) = self.shown.take() {
             // The bubble said what it is in, or they did.
             let from = reading.from.filter(|l| *l != language);
@@ -1468,7 +1492,7 @@ impl Worker {
     }
 
     fn put_now(&mut self, draft: &Draft, new: &str) -> Result<(), Blocked> {
-        if unsafe { GetForegroundWindow() } == self.window {
+        if unsafe { GetForegroundWindow() } == self.page.window() {
             // They clicked in the bubble, which can take the focus. Give it back.
             let _ = unsafe { SetForegroundWindow(draft.window) };
             std::thread::sleep(Duration::from_millis(60));
@@ -1686,6 +1710,9 @@ impl Worker {
     }
 
     fn send(&mut self, bubble: Bubble) {
+        if !self.page.is_ready() {
+            return self.page.fetch(); // and once it is there, it gets the latest one
+        }
         self.number += 1;
         let _ = self.handle.emit_to(
             "bubble",
@@ -1703,7 +1730,7 @@ impl Worker {
         let Some(drawing) = &mut self.drawing else {
             return;
         };
-        if drawing.since.elapsed() < Duration::from_secs(1) {
+        if drawing.since.elapsed() < Duration::from_secs(1) || self.page.is_coming() {
             return;
         }
         // Without giving up, the shortcut would go on being about a bubble that no one sees. An offer
@@ -1713,11 +1740,8 @@ impl Worker {
         }
         drawing.since = Instant::now();
         drawing.tries += 1;
-        if drawing.tries % 3 == 0
-            && let Some(page) = self.handle.get_webview_window("bubble")
-        {
-            let _ = page.reload();
-            return;
+        if drawing.tries % 3 == 0 && self.page.is_ready() {
+            return self.page.renew();
         }
         let bubble = drawing.bubble.clone();
         self.send(bubble);
@@ -1727,7 +1751,8 @@ impl Worker {
         self.drawing = None;
         self.slipped = None;
         if self.shown.take().is_some() {
-            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            let _ = unsafe { ShowWindow(self.page.window(), SW_HIDE) };
+            self.page.clear();
         }
     }
 
@@ -1748,7 +1773,7 @@ impl Worker {
         // The window may have moved to another screen in the meantime.
         self.anchor = text_box.unwrap_or(self.anchor);
         let (old, pointer) = (self.bubble(), pointer());
-        let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+        let visible = unsafe { IsWindowVisible(self.page.window()) }.as_bool();
         let held = visible && inside(old, pointer, 0);
         let by_text_box = text_box.is_some() || self.above;
         let new = !visible || by_text_box || (self.aimed && !held);
@@ -1799,10 +1824,10 @@ impl Worker {
             let room = f64::from(room) / scale;
             let _ = self.handle.emit_to("bubble", "room", room);
             let (x, y) = (to.left, to.top);
-            if MonitorFromWindow(self.window, MONITOR_DEFAULTTONULL) != monitor {
+            if MonitorFromWindow(self.page.window(), MONITOR_DEFAULTTONULL) != monitor {
                 // First onto that screen, because Windows resizes a window that changes scale.
                 let quiet = SWP_NOACTIVATE | SWP_NOSIZE;
-                let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, quiet);
+                let _ = SetWindowPos(self.page.window(), Some(HWND_TOPMOST), x, y, 0, 0, quiet);
             }
             if !visible {
                 self.forget_taps(); // a tap from before it was there isn't about it
@@ -1810,7 +1835,15 @@ impl Worker {
             let away = matches!(&self.shown, Some(Shown::Offer { draft, .. }) if !self.is_front(draft.window));
             let show = SWP_NOACTIVATE | if away { SWP_NOZORDER } else { SWP_SHOWWINDOW };
             let (width, height) = (to.right - x, to.bottom - y);
-            let _ = SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, width, height, show);
+            let _ = SetWindowPos(
+                self.page.window(),
+                Some(HWND_TOPMOST),
+                x,
+                y,
+                width,
+                height,
+                show,
+            );
         }
     }
 
@@ -1830,6 +1863,11 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
+        if self.is_listed() && now().wrapping_sub(keys::last_input()) < AWAY {
+            self.page.fetch();
+        } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
+            self.page.rest();
+        }
         // Sent or edited: the user's own text no longer belongs to what is in the box.
         if self
             .undo
@@ -1857,7 +1895,7 @@ impl Worker {
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             None => false,
         };
-        let visible = unsafe { IsWindowVisible(self.window) }.as_bool();
+        let visible = unsafe { IsWindowVisible(self.page.window()) }.as_bool();
         let moved = |d| !same_rect(self.uia.place_of(d), self.anchor);
         if over && self.is_reading() {
             self.stop_reading();
@@ -1877,7 +1915,7 @@ impl Worker {
     /// Where the bubble is while it shows.
     fn bubble(&self) -> RECT {
         let mut bubble = RECT::default();
-        let _ = unsafe { GetWindowRect(self.window, &mut bubble) };
+        let _ = unsafe { GetWindowRect(self.page.window(), &mut bubble) };
         bubble
     }
 
