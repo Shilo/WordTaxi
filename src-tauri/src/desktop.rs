@@ -51,8 +51,6 @@ use windows::Win32::{
 const AWAY: u32 = 5 * 60 * 1000;
 /// For this long after the last input, in milliseconds, what they did can still change something.
 const AFTER: u32 = 2000;
-/// If this thread hears of a key later than this, in milliseconds, a whole click may have come and gone.
-const LATE: u32 = 100;
 const READ: i32 = 1;
 const WRITE: i32 = 2;
 const WAKE: u32 = WM_APP;
@@ -438,8 +436,6 @@ struct Worker {
     hands: Hands,
     /// The window in which they did what `hands` knows.
     hands_in: HWND,
-    /// They clicked in the last round of the loop, while Windows wasn't asked for clicks.
-    clicked: bool,
     /// Where the mouse is, and when it was last seen to move.
     pointer: POINT,
     moved: Instant,
@@ -505,7 +501,6 @@ impl Worker {
             watcher: Watcher::new().map_err(|e| e.to_string())?,
             hands: Hands::default(),
             hands_in: HWND::default(),
-            clicked: false,
             pointer: POINT::default(),
             moved: Instant::now(),
             own: 0,
@@ -576,7 +571,12 @@ impl Worker {
                     self.start(asked);
                 }
             }
-            let pause = if self.later.is_some() { 15 } else { 50 };
+            // They can press many keys in a second, and each look costs the chat app some work.
+            let pause = match self.later {
+                Some(_) => 15,
+                None if self.moves() => 50,
+                None => 100,
+            };
             if self.looked.elapsed() >= Duration::from_millis(pause) {
                 self.looked = Instant::now();
                 self.look_at_front(); // in case Windows didn't tell
@@ -620,9 +620,9 @@ impl Worker {
     }
 
     /// Asks for the clicks only while they mean something. Windows gives a message for every move too,
-    /// and a mouse can make thousands of those in a second. In a chat app, the first one makes the taxi
-    /// react at once, and while the mouse moves on, it is enough to look where it is. This thread can be
-    /// busy for long when it asks the app what is there, but it does that only once the mouse rests.
+    /// and a mouse can make thousands of those in a second. In a chat app, this thread can be busy when they
+    /// click, because it asks the app what is there. It does that once the mouse rests, and then there are
+    /// no moves. The first one makes the taxi react at once, and from there on it looks where the mouse is.
     fn watch_mouse(&mut self) {
         let pointer = pointer();
         if pointer != self.pointer {
@@ -631,7 +631,7 @@ impl Worker {
         let needed = self.presses.as_ref().is_some_and(|presses| {
             !self.watcher.has_keyboard()
                 || (self.trying && self.front.is_none())
-                || (self.guides() && !self.moves())
+                || (self.is_listed() && !self.moves())
                 || self.hands.typed()
                 || presses.is_open()
                 || self.is_visible()
@@ -640,7 +640,6 @@ impl Worker {
                 || self.later.is_some()
         });
         self.watcher.mouse(needed);
-        self.clicked = !needed && keys::clicks().1;
     }
 
     /// Whether the mouse is on its way.
@@ -648,18 +647,16 @@ impl Worker {
         self.moved.elapsed() < Duration::from_millis(100)
     }
 
-    /// Ctrl or Shift went down at this time. A click from here on says that it is for something else. One
-    /// from before Windows was asked for the clicks is still going on, unless this thread was busy.
-    fn hear_clicks(&mut self, time: u32) {
+    /// Ctrl or Shift went down, and a click from here on says that it is for something else. One from
+    /// just before Windows was asked for the clicks is still going on.
+    fn hear_clicks(&mut self) {
         if self.watcher.has_mouse() {
             return;
         }
-        let was_busy = since(time, now()) > LATE;
-        let before = self.clicked;
-        self.watch_mouse();
-        let (clicking, clicked) = keys::clicks();
-        let missed = clicking || was_busy && (before || clicked);
-        if missed && let Some(presses) = &mut self.presses {
+        self.watcher.mouse(true);
+        if keys::is_clicking()
+            && let Some(presses) = &mut self.presses
+        {
             presses.clicked();
         }
     }
@@ -712,7 +709,7 @@ impl Worker {
                     self.hands.key(presses.writes(key), pointer);
                 }
                 if opens {
-                    self.hear_clicks(time);
+                    self.hear_clicks();
                 }
             }
         }
@@ -781,7 +778,9 @@ impl Worker {
             }
             return;
         }
-        self.page.fetch_now(); // before asking the app for anything, which can take a while
+        // Before asking the app for anything, which can take a while.
+        self.page.fetch_now();
+        self.watcher.mouse(true);
         if asked.read && asked.write {
             // They have typed since they asked about a message, so now it is about that.
             let typed = self.hands.typed();
@@ -1034,6 +1033,7 @@ impl Worker {
             self.hands_are_in(window);
             self.settle();
             if listed {
+                self.watcher.mouse(true); // the app can take a while, and they click meanwhile
                 self.uia.wake(window); // others only when asked, because it takes them some work
             }
             if let Some(Shown::Offer { draft, .. }) = &self.shown
@@ -1966,7 +1966,8 @@ impl Worker {
             self.aim(self.uia.place_of(&write.draft), true);
             self.show_working(Doing::Mine);
         }
-        if self.checked.elapsed() < Duration::from_millis(100) {
+        // A bit less than the pause between two looks, or every other one would come too early.
+        if self.checked.elapsed() < Duration::from_millis(90) {
             return;
         }
         self.checked = Instant::now();
@@ -2143,6 +2144,7 @@ impl Worker {
 
     fn taxi_clicked(&mut self) {
         self.taxi.hide();
+        self.watcher.mouse(true);
         match self.target {
             Some(Target::Message { .. }) => self.read_target(Otherwise::SayWhy),
             Some(Target::Draft(_)) => self.press_write(Otherwise::SayWhy),
