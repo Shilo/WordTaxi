@@ -91,6 +91,10 @@
   #game .start { grid-area: 2 / 1 / 4 / 2; padding-top: clamp(4px, 2vh, 24px) }
   #game .read { grid-area: 2 / 2 }
   #game .mine { grid-area: 3 / 2 }
+  /* What is under the letters needs 536px, so that the whole reply is on the first screen, up to its hint. */
+  #game .big { font-size: min(13cqw, max(90px, (100svh - 536px) / var(--rows))) }
+  #game[data-voice=es] { --rows: 2.17 }
+  #game[data-voice=zh-Hans] { --rows: 2.38 }
   #game .note { grid-area: 1 / 2; z-index: 1; place-self: start end; max-width: 30em; padding-top: 14px; color: var(--soft-on-band); font-size: 15px; line-height: 1.35; text-align: end; pointer-events: none }
 
   /* 2. Blue on the right. The text runs from right to left, so it walks toward you. */
@@ -99,7 +103,7 @@
   #since .exchange { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; column-gap: 100px; min-height: calc(100svh - 180px) }
   #since .theirs { grid-area: 1 / 2 / -1 / 3; grid-template-columns: minmax(0, 1fr) auto; align-content: start }
   #since .name { grid-area: 1 / 2; padding-top: 0; display: flex; align-items: center }
-  #since .taxi { grid-area: 1 / 1; justify-self: end }
+  #since .theirs > .taxi { grid-area: 1 / 1; justify-self: end }
   #since :is(.read, .mine, .facts) { grid-column: 1 }
   #since { padding-top: clamp(20px, 4vh, 40px) }
   #since .mine { margin-inline-end: 0 }
@@ -123,6 +127,14 @@
   #who .facts { grid-column: 1 / -1; max-width: 66rem; padding-inline-end: calc(var(--key) + 24px) }
   #warning .facts { grid-area: 3 / 2; padding-inline-end: calc(var(--key) + 24px) }
   #warning .last { grid-area: 3 / 1 }
+}
+
+/* A wide but low window, as on most laptops: it is all one line, from edge to edge. */
+@media (min-width: 1200px) and (max-height: 840px) {
+  #game .big .line { display: inline-block; margin: 0 }
+  #game .big .line + .line { margin-inline-start: .27em }
+  #game[data-voice=es] .big { font-size: 7.4cqw }
+  #game[data-voice=zh-Hans] .big { font-size: 8.4cqw }
 }
 
 /* One column, and the border always lies flat. In a wide but low window, what they say must still fit the height. */
@@ -150,7 +162,7 @@
   #since .side { inset: -100vh -100vw -24px var(--over) }
   #since .theirs { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 24px }
   #since .name { grid-area: 1 / 2; padding-top: 0; display: flex; align-items: center }
-  #since .taxi { grid-area: 1 / 1; justify-self: end }
+  #since .theirs > .taxi { grid-area: 1 / 1; justify-self: end }
   #since .line + .line { margin: 0 }
   #since[data-voice=zh-Hans] .big { font-size: min(22cqw, 15vh) }
   .facts { font-size: 1.03rem }

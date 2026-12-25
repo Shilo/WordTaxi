@@ -54,7 +54,11 @@ export function way(scene: HTMLElement) {
       ({ left: left - page.left, right: right - page.left, top: top - page.top, bottom: bottom - page.top });
     const range = document.createRange();
     range.selectNodeContents(words);
-    const end = inside([...range.getClientRects()].at(-1) ?? words.getBoundingClientRect());
+    // Where the last word ends, without the empty room that the font has around its letters.
+    const line = words.getBoundingClientRect();
+    const last = [...range.getClientRects()].at(-1) ?? line;
+    const [left, top] = [Math.max(last.left, line.left), Math.max(last.top, line.top)];
+    const end = inside(new DOMRect(left, top, Math.min(last.right, line.right) - left, Math.min(last.bottom, line.bottom) - top));
     const side = inside(big.querySelector('.side')!.getBoundingClientRect());
     const to = inside(bubble.getBoundingClientRect());
     const look = getComputedStyle(scene);
@@ -71,7 +75,7 @@ export function way(scene: HTMLElement) {
         ? [[x, end.bottom + GAP], [x, under], [beside, under], [beside, middle], [to.right + GAP, middle]]
         : [[x, end.bottom + GAP], [x, to.top - GAP]];
     } else {
-      const y = (end.top + end.bottom) / 2;
+      const y = end.top + (end.bottom - end.top) * .38; // above the border
       const start = end.right + GAP;
       const turn = Math.min(right - 2, Math.max(end.right, to.right) + 2 * ROOM);
       const above = Math.min(start + BEND, to.right - BEND);
