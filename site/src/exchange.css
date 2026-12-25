@@ -85,7 +85,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  column-gap: 12px;
+  align-content: start;
   padding-block-start: calc(var(--cab) - 13px);
 }
 .exchange .box {
@@ -204,6 +204,7 @@
 }
 .exchange .enter {
   grid-area: 1 / 2;
+  margin-inline-start: 12px;
   min-inline-size: 5.5rem;
   min-block-size: 4.4rem;
   font-size: 1rem;

@@ -130,7 +130,7 @@
 }
 
 /* A wide but low window, as on most laptops: it is all one line, with room for the road to turn at its end. */
-@media (min-width: 1200px) and (max-height: 840px) {
+@media (min-width: 1200px) and (max-height: 760px) {
   #game .big .line { display: inline-block; margin: 0 }
   #game .big .line + .line { margin-inline-start: .27em }
   #game[data-voice=es] .big { font-size: 6.9cqw }
