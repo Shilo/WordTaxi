@@ -13,6 +13,8 @@ pub enum Step {
     Answer { reading: bool },
     /// They opened something, or more came after the translation.
     More,
+    /// They opened or closed something above the button for it.
+    Over,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +81,11 @@ pub fn change(
         // The edge beside the message stays, so the message stays visible.
         let top = if above { old.bottom - height } else { old.top };
         return on_screen(old.left, top, size.width, height, screen);
+    }
+    if step == Step::Over {
+        // The bottom stays, with the button. The text scrolls before anything goes up.
+        let height = height.min((old.bottom - old.top).max(size.least.min(height)));
+        return on_screen(old.left, old.bottom - height, size.width, height, screen);
     }
     // The top stays, with everything that they can be reading or pointing at. If there is no room
     // for more under it, the text scrolls before anything moves.
@@ -208,6 +215,28 @@ mod tests {
             let low = r(50, 500, 350, 780);
             assert_eq!(more(low, false, 400), r(50, 480, 350, 800));
         }
+    }
+
+    #[test]
+    fn a_list_above_its_button_leaves_that_where_it_is() {
+        let pointer = POINT { x: 100, y: 690 };
+        let over = |old, height, least| {
+            let size = Size {
+                width: 300,
+                height,
+                least,
+                edge: 12,
+            };
+            change(old, Step::Over, false, size, SCREEN, pointer)
+        };
+        let old = r(50, 600, 350, 700);
+        let open = over(old, 288, 288);
+        assert_eq!(open, r(50, 412, 350, 700));
+        assert_eq!(over(open, 100, 100), old);
+        // A long text makes room for the list first.
+        let long = r(50, 300, 350, 700);
+        assert_eq!(over(long, 588, 288), long);
+        assert_eq!(over(long, 588, 450), r(50, 250, 350, 700));
     }
 
     #[test]

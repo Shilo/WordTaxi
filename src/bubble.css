@@ -20,6 +20,7 @@ html { background: transparent; overflow: hidden }
 #bubble.free { --wanted: 424px; width: max-content; min-width: var(--least); max-width: min(var(--wanted), var(--most)); height: auto }
 #bubble.free:has(.main-text, .undo, .tools) { --wanted: 480px }
 #bubble.free.wide { --wanted: 640px }
+#bubble.free.settled { max-width: min(var(--least, var(--wanted)), var(--most)) }
 .still, .still .text { overflow: hidden !important }
 #bubble > div, .foot { display: flex; flex-direction: column; gap: 8px }
 #bubble > div { height: 100% }
@@ -78,15 +79,14 @@ html { background: transparent; overflow: hidden }
 #bubble > div > .foot + .busy { margin-top: -8px }
 #bubble > div > .busy { min-height: 40px } /* as high as what comes in its place */
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; color: var(--soft); font-size: 13px; line-height: 20px }
-.status .road { width: 18px }
-.status .road + .icon-to { margin-inline: -11px -6px; color: var(--edge) }
+.status .road { --road: var(--soft); width: 30px }
+.status .road + .icon-to { margin-inline: -17px -6px }
 .busy .road { width: 36px }
 .taxi { position: relative; z-index: 0; flex: none; width: 20px; height: 20px; padding: 0; border: 0; background: none }
 .taxi img { display: block; width: 100%; height: 100% }
 /* As big to press as the other small buttons, without taking more room */
 .taxi::before { content: ''; position: absolute; z-index: -1; inset: -4px; border-radius: 6px }
 .taxi:hover::before { background: var(--hover) }
-/* As wide as the bubble is anyway */
 .why { width: 0; min-width: 100% }
 .status.says { color: var(--ink); font-size: 14px }
 /* Only a sentence, which stays beside the taxi however long it is */
@@ -94,7 +94,7 @@ html { background: transparent; overflow: hidden }
 .undo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-inline-start: auto; padding-inline-start: 10px }
 .pick { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding-block: 2px; padding-inline: 6px 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 600 }
 .tool:hover, .languages button:hover { background: var(--hover) }
-:is(.foot, .busy) :is(.pick, .tool, .languages button):hover, .foot .taxi:hover::before, .busy .taxi:hover::before { background: var(--line) }
+:is(.foot, .busy) :is(.pick:not([aria-expanded=true]), .tool, .languages button):hover, .reply .tool:hover, .foot .taxi:hover::before, .busy .taxi:hover::before { background: var(--line) }
 .pick[aria-expanded=true] { border-color: var(--chosen); background: var(--chosen); color: var(--on-chosen) }
 .pick[aria-expanded=true] .icon { transform: rotate(180deg) }
 .tools { display: inline-flex; gap: 2px; margin-inline: auto -8px; padding-inline-start: 4px }
@@ -103,7 +103,8 @@ html { background: transparent; overflow: hidden }
 .tool .icon-tick { color: var(--good) }
 
 .reply .text { max-height: 144px }
-.reply { padding: 8px 10px; border-radius: 6px; background: var(--hover) }
+.reply { position: relative; padding: 8px 10px; padding-inline-end: 42px; border-radius: 6px; background: var(--hover) }
+.reply .tool { position: absolute; inset-inline-end: 6px; top: 6px }
 .meaning { margin-top: 4px; unicode-bidi: plaintext; overflow-wrap: anywhere; white-space: pre-wrap }
 .says b { font-weight: 600 }
 
@@ -118,5 +119,6 @@ html { background: transparent; overflow: hidden }
 .languages button { min-height: 32px; padding: 4px 11px; border: 1px solid var(--edge); border-radius: 6px; background: none }
 .languages p { grid-column: 1 / -1; padding: 0 2px 4px }
 .languages .more { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 6px; border-color: transparent }
-.languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 350px; max-height: 188px; overflow: auto }
+/* As wide as the bubble is anyway, if that is wide enough */
+.languages.all { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; width: 0; min-width: max(100%, 326px); max-height: 188px; overflow: auto }
 .languages.all button { border-color: transparent; text-align: start }

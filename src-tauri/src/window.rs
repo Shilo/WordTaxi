@@ -2,7 +2,7 @@
 
 use crate::{
     App,
-    desktop::{self, Desktop, Event},
+    desktop::{self, Desktop, Event, Part},
     icon,
     languages::{self, LANGUAGES},
     presses::{self, Gesture},
@@ -350,6 +350,7 @@ fn bubble_fit(
     height: f64,
     least: f64,
     open: bool,
+    over: bool,
     desktop: State<Desktop>,
 ) {
     desktop.send(Event::Fit {
@@ -358,6 +359,7 @@ fn bubble_fit(
         height,
         least,
         open,
+        over,
     });
 }
 
@@ -373,13 +375,8 @@ fn bubble_pick(language: String, desktop: State<Desktop>) {
 }
 
 #[tauri::command]
-fn bubble_copy(desktop: State<Desktop>) {
-    desktop.send(Event::Copy);
-}
-
-#[tauri::command]
-fn bubble_copy_original(desktop: State<Desktop>) {
-    desktop.send(Event::CopyOriginal);
+fn bubble_copy(part: Part, desktop: State<Desktop>) {
+    desktop.send(Event::Copy(part));
 }
 
 #[tauri::command]
@@ -601,7 +598,6 @@ pub fn run() {
             bubble_pick,
             bubble_pick_to,
             bubble_copy,
-            bubble_copy_original,
             bubble_reply,
             bubble_close,
             try_shortcuts,

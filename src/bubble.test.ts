@@ -23,6 +23,10 @@ const show = (bubble: Record<string, unknown>) => {
   events.bubble({ payload: now });
 };
 const reading = { kind: 'read', original: 'jaja ni de broma', from: 'Spanish', to: 'English', text: 'lol no way', source: 'message', canSelect: true, canReply: true, reply: null };
+const reply = { state: 'written', text: 'jajaja sí', meaning: 'haha yes', copied: true };
+/** The app says how copying went. */
+const copied = (part: string, failure: object | null = null) => events.copied({ payload: { part, failure } });
+const ticks = () => [...box().querySelectorAll('.icon-tick')].map((tick) => tick.closest('button')!.getAttribute('aria-label'));
 const commands = () => asked.map(([name]) => name).filter((name) => name !== 'bubble_fit');
 
 beforeEach(async () => {
@@ -47,22 +51,54 @@ test('a reading can be copied and closed', () => {
   expect(box().textContent).toContain('lol no way');
   button('Copy translation')!.click();
   expect(box().querySelector('.icon-tick'), 'not before the app has done it').toBeNull();
-  events.copied({ payload: null });
-  expect(box().querySelector('.icon-tick')).not.toBeNull();
+  copied('text');
+  expect(ticks()).toEqual(['Copy translation']);
   button('Close')!.click();
-  expect(commands()).toEqual(['bubble_copy', 'bubble_close']);
+  expect(asked.filter(([name]) => name !== 'bubble_fit')).toEqual([['bubble_copy', { part: 'text' }], ['bubble_close', undefined]]);
+});
+
+test('the tick is on what is on the clipboard now', () => {
+  vi.useFakeTimers();
+  show(reading);
+  box().querySelector<HTMLButtonElement>('.words')!.click();
+  button('Copy translation')!.click();
+  button('Copy original')!.click(); // before the app has answered
+  copied('text');
+  expect(ticks()).toEqual(['Copy translation']);
+  vi.advanceTimersByTime(1000);
+  copied('original');
+  expect(ticks(), 'only one').toEqual(['Copy original']);
+  vi.advanceTimersByTime(1000);
+  expect(ticks(), 'for as long as the first').toEqual(['Copy original']);
+  copied('original', { code: 'copy', detail: '' });
+  expect(ticks(), 'the old one does not count for this').toEqual([]);
+  vi.useRealTimers();
+});
+
+test('a reply that is not on the clipboard is still there, with a button to copy it', () => {
+  show({ ...reading, reply });
+  expect(box().textContent).toContain('Paste it with');
+  show({ ...reading, reply: { ...reply, copied: false } }); // it failed, or they copied something else
+  expect(box().textContent).toContain('jajaja sí');
+  expect(box().textContent).not.toContain('Paste it with');
+  asked.length = 0;
+  button('Copy reply')!.click();
+  expect(asked[0]).toEqual(['bubble_copy', { part: 'reply' }]);
+  show({ ...reading, reply });
+  copied('reply');
+  expect(ticks()).toEqual(['Copy reply']);
 });
 
 test('a copy that fails says so, and the text stays to try again', () => {
   show({ kind: 'offer', why: 'changed', mine: true, text: 'my own words' });
   const copy = () => button('Copy your text')!.click();
   copy();
-  events.copied({ payload: { code: 'copy', detail: 'busy' } });
+  copied('text', { code: 'copy', detail: 'busy' });
   expect(box().querySelector('[role=alert]')!.textContent).toBe("Couldn't copy. (busy)");
   expect(box().textContent).toContain('my own words');
   copy();
   expect(commands()).toEqual(['bubble_copy', 'bubble_copy']);
-  events.copied({ payload: { code: 'copy', detail: 'busy' } });
+  copied('text', { code: 'copy', detail: 'busy' });
   expect(box().querySelectorAll('[role=alert]'), 'once').toHaveLength(1);
 });
 
@@ -157,7 +193,7 @@ test('a reply is asked for once, and says what it means', () => {
   expect(commands()).toEqual(['bubble_reply']);
   show({ ...reading, reply: { state: 'busy' } });
   expect(box().textContent).toContain('Writing a reply…');
-  show({ ...reading, reply: { state: 'copied', text: 'jajaja sí', meaning: 'haha yes' } });
+  show({ ...reading, reply });
   for (const part of ['lol no way', 'jajaja sí', 'haha yes', 'Reply copied.']) expect(box().textContent).toContain(part);
   expect(button('Write another reply and copy it')).toBeDefined();
   show({ ...reading, reply: { state: 'failed', code: 'timeout', detail: '' } });
@@ -185,9 +221,9 @@ test('it shows what it translates, and after a click all of it with a copy butto
   show(written);
   expect(line().getAttribute('aria-expanded'), 'the bubble only changed').toBe('true');
   button('Copy original')!.click();
-  expect(commands()).toEqual(['bubble_copy_original']);
-  events.copied({ payload: null });
-  expect(box().querySelector('.icon-tick')).not.toBeNull();
+  expect(asked.at(-1)).toEqual(['bubble_copy', { part: 'original' }]);
+  copied('original');
+  expect(ticks()).toEqual(['Copy original']);
   line().click();
   expect(button('Copy original')).toBeUndefined();
   line().click();
@@ -213,7 +249,7 @@ test('what they are reading stays in place when the rest arrives', () => {
   const translation = box().querySelector('.text')!;
   translation.scrollTop = 60;
   show({ ...reading, reply: { state: 'busy' } });
-  show({ ...reading, reply: { state: 'copied', text: 'sí', meaning: 'yes' } });
+  show({ ...reading, reply });
   still();
   expect(box().querySelector('.text')).toBe(translation);
   expect(translation.scrollTop).toBe(60);
@@ -297,7 +333,13 @@ test('without room under it, a list of languages opens above the button too', as
     events.room({ payload: room });
     box().querySelector<HTMLButtonElement>('.pick')!.click();
     await vi.waitFor(() => expect(box().querySelector('.languages')).not.toBeNull());
-    return box().querySelector('.languages')!.nextElementSibling === box().querySelector('.status');
+    const above = box().querySelector('.languages')!.nextElementSibling === box().querySelector('.status');
+    const over = () => asked.at(-1)![1].over;
+    await vi.waitFor(() => expect(over(), 'the button stays where it is').toBe(above));
+    box().querySelector<HTMLButtonElement>('.pick')!.click();
+    await vi.waitFor(() => expect(box().querySelector('.languages')).toBeNull());
+    expect([asked.at(-1)![0], over()], 'also when it closes').toEqual(['bubble_fit', above]);
+    return above;
   };
   expect(await isAbove(reading, 100)).toBe(true);
   expect(await isAbove({ ...reading, original: 'other' , from: 'Dutch' }, 188)).toBe(false);
@@ -309,10 +351,10 @@ test('a list they opened stays open when the reply comes', async () => {
   button('From Spanish. Change the language')!.click();
   await vi.waitFor(() => expect(box().querySelector('.languages')).not.toBeNull());
   const list = box().querySelector('.languages')!;
-  for (const reply of [{ state: 'busy' }, { state: 'copied', text: 'sí', meaning: 'yes' }]) {
-    show({ ...reading, reply });
+  for (const now of [{ state: 'busy' }, reply]) {
+    show({ ...reading, reply: now });
     expect(box().querySelector('.languages')).toBe(list);
-    expect(box().querySelector<HTMLButtonElement>('.icon-reply')!.closest('button')!.disabled).toBe(reply.state === 'busy');
+    expect(box().querySelector<HTMLButtonElement>('.icon-reply')!.closest('button')!.disabled).toBe(now.state === 'busy');
   }
 });
 
@@ -327,6 +369,15 @@ test('every bubble starts with its own width', () => {
     expect(width()).toBe('300px');
   }
   measured.mockRestore();
+});
+
+test('a reply does not make the bubble wider', () => {
+  show(reading);
+  expect(box().className).toBe('');
+  show({ ...reading, reply });
+  expect(box().className).toBe('settled');
+  show({ ...reading, original: 'hola' });
+  expect(box().className).toBe('');
 });
 
 test('what they scrolled to stays there in another language', async () => {
@@ -351,7 +402,7 @@ test('every bubble has the settings and close in the same corner', () => {
   const undo = { way: 'twice', keys: 'Ctrl' };
   for (const bubble of [
     { kind: 'working', doing: 'theirs', original: null }, { kind: 'working', doing: 'undo', original: 'hello' },
-    reading, { ...reading, reply: { state: 'copied', text: 'sí', meaning: 'yes' } },
+    reading, { ...reading, reply },
     { kind: 'same', original: 'ok', to: 'English' }, { kind: 'ask', chat: 'Ana', wholeApp: false, first: ['German'] },
     { kind: 'written', from: 'English', to: 'German', original: 'hello', undo },
     { kind: 'offer', why: 'changed', mine: false, text: 'hola' },

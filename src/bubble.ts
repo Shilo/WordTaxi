@@ -10,9 +10,11 @@ import { failureText, isHint, offerText, type Failure } from './text';
 
 type Reply =
   | { state: 'busy' }
-  | { state: 'copied'; text: string; meaning: string }
+  | { state: 'written'; text: string; meaning: string; copied: boolean }
   | ({ state: 'failed' } & Failure);
 type Source = 'message' | 'selection' | 'screen';
+/** A text that can be copied. */
+type Part = 'text' | 'original' | 'reply';
 export type Bubble =
   | { kind: 'working'; doing: 'theirs' | 'mine' | 'undo'; original: Marked | null; source: Source | null }
   | { kind: 'read'; original: Marked; from: string | null; to: string; text: Marked; source: Source; canSelect: boolean; canReply: boolean; reply: Reply | null }
@@ -40,8 +42,9 @@ let subject = '';
 let room = Infinity;
 
 /** Asks the app to make the window as big as the bubble and show it. The bubble then fills the window,
- * and if that got less room than this asks for, the text scrolls. */
-function fit() {
+ * and if that got less room than this asks for, the text scrolls. `over` means that what changed is
+ * above the button they pressed, which has to stay where it is. */
+function fit(over = false) {
   const text = box.querySelector<HTMLElement>('.main-text');
   const places = scrolled();
   // On a small screen with large letters, even this is too much.
@@ -56,7 +59,7 @@ function fit() {
   box.classList.remove('free');
   box.style.setProperty('--least', `${width}px`);
   places();
-  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE, least: height - spare + 2 * EDGE, open });
+  void invoke('bubble_fit', { number, width: width + 2 * EDGE, height: height + 2 * EDGE, least: height - spare + 2 * EDGE, open, over });
 }
 
 /** Remembers how far they scrolled, to do that again. */
@@ -104,7 +107,7 @@ const original = (marked: Marked, source: Source | null = null) => keep(`${sourc
   const all = h('span');
   const words = h('button', { class: 'words', onclick: () => { opened = opened === text ? null : text; update(); fit(); } },
     source && h('b', {}, `${t(`bubble.${source}`)} `), all, icon('down'));
-  const copy = copier(t('bubble.copyOriginal'), 'bubble_copy_original');
+  const copy = copier(t('bubble.copyOriginal'), 'original');
   const line = h('div', { class: 'original' }, words);
   const update = () => {
     const open = opened === text;
@@ -142,21 +145,28 @@ const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => u
   const button = h('button', { class: 'tool', title: name, 'aria-label': name, onclick: () => act(button) }, picture, word);
   return button;
 };
-const copier = (name: string, command: string) => tool(name, icon('copy'), (button) => {
-  copying = button;
-  void invoke(command);
-});
-/** The button they pressed to copy something. */
-let copying: HTMLElement | null = null;
+const copier = (name: string, part: Part) => {
+  const button = tool(name, icon('copy'), () => invoke('bubble_copy', { part }));
+  button.dataset.copies = part;
+  return button;
+};
+/** The button of the text that was copied just now. It has a tick for a moment. */
+let ticked: HTMLElement | null = null;
+let ticking = 0;
+function untick() {
+  clearTimeout(ticking);
+  ticked?.replaceChildren(icon('copy'));
+  ticked = null;
+}
 /** The app says how it went. If it failed, the text has to stay, because it may be the only one left. */
-function copied(why: Failure | null) {
-  const button = copying;
-  copying = null;
+function copied({ part, failure }: { part: Part; failure: Failure | null }) {
+  untick();
   box.querySelector('.uncopied')?.remove();
-  if (why) box.firstElementChild!.append(h('p', { class: 'uncopied', role: 'alert' }, icon('alert'), together(...failureText(why))));
-  else if (button) {
-    button.replaceChildren(icon('tick'));
-    setTimeout(() => button.replaceChildren(icon('copy')), 1500);
+  if (failure) box.firstElementChild!.append(h('p', { class: 'uncopied', role: 'alert' }, icon('alert'), together(...failureText(failure))));
+  else {
+    ticked = box.querySelector<HTMLElement>(`[data-copies=${part}]`);
+    ticked?.replaceChildren(icon('tick'));
+    ticking = window.setTimeout(untick, 1500);
   }
   fit();
 }
@@ -166,8 +176,8 @@ const corner = () =>
     tool(t('bubble.settings'), icon('gear'), openSettings),
     tool(t('bubble.close'), icon('close'), () => invoke('bubble_close')));
 const title = (mark: Content, text: string) => h('div', { class: 'title' }, mark, h('b', {}, text));
-const action = (text: string, command: string) =>
-  h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command) }, text));
+const action = (text: string, command: string, input = {}) =>
+  h('div', { class: 'action' }, h('button', { class: 'main', onclick: () => invoke(command, input) }, text));
 
 /** Which language to pick, and what for. For the language of the user they have their own names, so that
  * they can be read when the wrong one was picked. */
@@ -209,18 +219,20 @@ function picker(language: string | null, label: WhisperKey, other: string | null
       if (open) box.querySelector<HTMLElement>('.pick[aria-expanded="true"]')?.click(); // the other one
       pick.setAttribute('aria-expanded', String(open));
       if (!known.length) known = await invoke<string[]>('languages');
+      const line = pick.closest('.status')!;
+      let over = list?.nextElementSibling === line;
       list?.remove();
       list = languages(known.filter((l) => l !== language && l !== other), 999, command);
       // This one also changes what WordTaxi itself speaks.
       if (command === 'bubble_pick_to') list.prepend(h('p', { class: 'soft' }, t('settings.languageHint')));
       if (open) {
-        const line = pick.closest('.status')!;
         line.parentElement!.append(list);
         // The bubble of your own text grows upwards, and others too if there is no room under them.
         // Then a list under the button would push that away.
-        if (last?.kind === 'written' || list.offsetHeight > room) line.before(list);
+        over = last?.kind === 'written' || list.offsetHeight > room;
+        if (over) line.before(list);
       }
-      fit();
+      fit(over);
       if (open) list.scrollIntoView({ block: 'nearest' });
     },
   }, name, icon('down'));
@@ -251,15 +263,16 @@ function about(canSelect: boolean) {
 function replied(reply: Reply): Content[] {
   switch (reply.state) {
     case 'busy':
-      return [status('busy', t('bubble.writingReply'))];
+      return [h('div', { class: 'status busy' }, road(), t('bubble.writingReply'))]; // the taxi is in the line above
     case 'failed':
       return [h('div', { class: 'status says' }, together(...failureText(reply)))];
-    case 'copied':
+    case 'written':
       return [
         h('div', { class: 'reply' },
           h('p', { class: 'text' }, reply.text),
-          reply.meaning && h('p', { class: 'soft meaning' }, reply.meaning)),
-        h('div', { class: 'status says' }, h('b', {}, t('bubble.replyCopied')), ...fill('bubble.paste', { keys: keys('Ctrl+V') })),
+          reply.meaning && h('p', { class: 'soft meaning' }, reply.meaning),
+          copier(t('bubble.copyReply'), 'reply')),
+        reply.copied && h('div', { class: 'status says' }, h('b', {}, t('bubble.replyCopied')), ...fill('bubble.paste', { keys: keys('Ctrl+V') })),
       ];
   }
 }
@@ -271,6 +284,8 @@ function show(bubble: Bubble) {
     box.classList.remove('wide');
     box.style.removeProperty('--least');
   }
+  // A longer reply gets more lines, not more width, because that would move what is there.
+  box.classList.toggle('settled', bubble.kind === 'read' && bubble.reply !== null);
   switch (bubble.kind) {
     case 'working':
       return draw(
@@ -284,7 +299,7 @@ function show(bubble: Bubble) {
           picker(to, 'bubble.changeTo', from, 'bubble_pick_to'),
           h('span', { class: 'tools' },
             source === 'screen' && about(canSelect),
-            copier(t('bubble.copyTranslation'), 'bubble_copy'),
+            copier(t('bubble.copyTranslation'), 'text'),
             canReply && tool('', icon('reply'), (button) => {
               button.disabled = true;
               void invoke('bubble_reply');
@@ -292,7 +307,7 @@ function show(bubble: Bubble) {
       ]);
       const button = line.querySelector('.icon-reply')?.closest('button');
       if (button) {
-        button.title = t(reply?.state === 'copied' ? 'bubble.writeAnother' : 'bubble.writeReply');
+        button.title = t(reply?.state === 'written' ? 'bubble.writeAnother' : 'bubble.writeReply');
         button.setAttribute('aria-label', button.title);
         button.disabled = reply?.state === 'busy';
       }
@@ -322,7 +337,7 @@ function show(bubble: Bubble) {
         title(icon('alert'), what),
         h('p', { class: 'under' }, why),
         h('p', { class: 'text main-text copy' }, bubble.text),
-        action(t(bubble.mine ? 'bubble.copyMine' : 'bubble.copyTranslation'), 'bubble_copy'));
+        action(t(bubble.mine ? 'bubble.copyMine' : 'bubble.copyTranslation'), 'bubble_copy', { part: 'text' }));
     }
     case 'note': {
       const [what, todo] = failureText(bubble);
@@ -342,7 +357,7 @@ void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
   last = payload;
   show(payload);
 });
-void listen<Failure | null>('copied', ({ payload }) => copied(payload));
+void listen<Parameters<typeof copied>[0]>('copied', ({ payload }) => copied(payload));
 void listen<number>('room', ({ payload }) => { room = payload; });
 // This window is always there, so it also tells the menu of the icon beside the clock what to say.
 subscribe(() => {

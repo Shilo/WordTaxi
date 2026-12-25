@@ -22,7 +22,7 @@ use crate::{
     },
     windows_list::{exe_of, is_discord, is_full_screen, is_terminal, process_of},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -58,9 +58,7 @@ pub enum Event {
     /// The user picked a language in the bubble.
     Pick(String),
     PickTo(String),
-    Copy,
-    /// What was translated, instead of the translation.
-    CopyOriginal,
+    Copy(Part),
     /// The user wants a reply to the message in the bubble.
     Reply,
     Close,
@@ -73,10 +71,30 @@ pub enum Event {
         least: f64,
         /// They opened the original.
         open: bool,
+        /// They opened or closed a list above the button for it.
+        over: bool,
     },
     SettingsChanged,
     /// Whether the settings window wants to know when the user does a shortcut in it.
     Try(bool),
+}
+
+/// A text in the bubble that can be copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Part {
+    /// The translation, or what the bubble offers.
+    Text,
+    /// What was translated.
+    Original,
+    Reply,
+}
+
+/// How copying went, for the bubble.
+#[derive(Debug, Clone, Serialize)]
+struct Copied {
+    part: Part,
+    failure: Option<Failure>,
 }
 
 /// What the user is waiting for.
@@ -92,9 +110,17 @@ enum Doing {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 enum Answer {
-    Busy,
-    /// It is on the clipboard.
-    Copied(Reply),
+    Busy {
+        /// They copied something else in the meantime, which has to stay on the clipboard.
+        #[serde(skip)]
+        keep: bool,
+    },
+    Written {
+        #[serde(flatten)]
+        reply: Reply,
+        /// It is on the clipboard.
+        copied: bool,
+    },
     Failed(Failure),
 }
 
@@ -809,24 +835,7 @@ impl Worker {
             Event::Translated(..) | Event::Seen(..) | Event::Replied(..) => {}
             Event::Pick(language) => self.pick(&language),
             Event::PickTo(language) => self.pick_to(&language),
-            Event::Copy => {
-                let (text, done) = match &self.shown {
-                    Some(Shown::Offer { text, .. }) => (text.clone(), true),
-                    Some(Shown::Read(r)) => (copied(&r.found, &r.text), false),
-                    _ => return,
-                };
-                let failure = copy(&text).err();
-                if done && failure.is_none() {
-                    self.hide();
-                } else {
-                    self.say_copied(failure);
-                }
-            }
-            Event::CopyOriginal => {
-                if let Some(text) = self.original() {
-                    self.say_copied(copy(&text).err());
-                }
-            }
+            Event::Copy(part) => self.copy(part),
             Event::Reply => self.reply(),
             Event::Close => {
                 self.waiting = None;
@@ -839,12 +848,13 @@ impl Worker {
                 height,
                 least,
                 open,
+                over,
             } => {
                 self.look_at_front(); // they may have left just now
                 if number == self.number && self.shown.is_some() {
                     self.drawing = None;
                     self.size = (width, height, least);
-                    self.place(open);
+                    self.place(open, over);
                 }
             }
             Event::SettingsChanged => {
@@ -906,7 +916,7 @@ impl Worker {
             if let Some(Shown::Offer { draft, .. }) = &self.shown
                 && draft.window == window
             {
-                self.place(false);
+                self.place(false, false);
             }
         }
     }
@@ -1192,10 +1202,10 @@ impl Worker {
         let Some(Shown::Read(reading)) = &mut self.shown else {
             return;
         };
-        if matches!(reading.reply, Some(Answer::Busy)) {
+        if matches!(reading.reply, Some(Answer::Busy { .. })) {
             return;
         }
-        reading.reply = Some(Answer::Busy);
+        reading.reply = Some(Answer::Busy { keep: false });
         let (text, from) = (reading.found.text.plain(), reading.from);
         self.job += 1;
         self.draw_reading();
@@ -1209,12 +1219,22 @@ impl Worker {
     fn show_reply(&mut self, result: Result<Reply, Failure>) {
         // Closed in the meantime: then the clipboard isn't for this anymore.
         if let Some(Shown::Read(reading)) = &mut self.shown {
-            let copied = result.and_then(|reply| copy(&reply.text).map(|()| reply));
-            reading.reply = Some(match copied {
-                Ok(reply) => Answer::Copied(reply),
+            let keep = matches!(reading.reply, Some(Answer::Busy { keep: true }));
+            let mut uncopied = None;
+            reading.reply = Some(match result {
+                Ok(reply) => {
+                    if !keep {
+                        uncopied = copy(&reply.text).err();
+                    }
+                    let copied = !keep && uncopied.is_none();
+                    Answer::Written { reply, copied }
+                }
                 Err(failure) => Answer::Failed(failure),
             });
             self.draw_reading();
+            if uncopied.is_some() {
+                self.say_copied(Part::Reply, uncopied);
+            }
         }
     }
 
@@ -1581,9 +1601,44 @@ impl Worker {
         self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
     }
 
+    fn copy(&mut self, part: Part) {
+        let text = match (part, &self.shown) {
+            (Part::Original, _) => self.original(),
+            (Part::Text, Some(Shown::Offer { text, .. })) => Some(text.clone()),
+            (Part::Text, Some(Shown::Read(r))) => Some(copied(&r.found, &r.text)),
+            (Part::Reply, Some(Shown::Read(r))) => match &r.reply {
+                Some(Answer::Written { reply, .. }) => Some(reply.text.clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(text) = text else {
+            return;
+        };
+        let failure = copy(&text).err();
+        if failure.is_none() {
+            match &mut self.shown {
+                Some(Shown::Offer { .. }) => return self.hide(),
+                Some(Shown::Read(reading)) => match &mut reading.reply {
+                    Some(Answer::Busy { keep }) => *keep = true,
+                    // It only says how to paste the reply while that is on the clipboard.
+                    Some(Answer::Written { copied, .. }) if *copied != (part == Part::Reply) => {
+                        *copied = part == Part::Reply;
+                        self.draw_reading();
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        self.say_copied(part, failure);
+    }
+
     /// The bubble stays as it is if that failed: it may have the only copy of the text.
-    fn say_copied(&self, failure: Option<Failure>) {
-        let _ = self.handle.emit_to("bubble", "copied", failure);
+    fn say_copied(&self, part: Part, failure: Option<Failure>) {
+        let _ = self
+            .handle
+            .emit_to("bubble", "copied", Copied { part, failure });
     }
 
     fn show(&mut self, shown: Shown, bubble: Bubble) {
@@ -1686,8 +1741,8 @@ impl Worker {
 
     /// Below the message or above the text box, inside the screen it is on. After that, it stays
     /// there as well as it can. Only beside a text box it follows that. `reading` says whether they
-    /// opened the original.
-    fn place(&mut self, reading: bool) {
+    /// opened the original, `over` whether what changed is above the button they pressed.
+    fn place(&mut self, reading: bool, over: bool) {
         let text_box = self.shown_draft().map(|d| self.uia.place_of(d));
         // The window may have moved to another screen in the meantime.
         self.anchor = text_box.unwrap_or(self.anchor);
@@ -1722,6 +1777,8 @@ impl Worker {
                 let answered = self.waited && !waits;
                 let step = if answered {
                     Step::Answer { reading }
+                } else if over {
+                    Step::Over
                 } else {
                     Step::More
                 };
@@ -1800,7 +1857,7 @@ impl Worker {
         } else if over {
             self.hide();
         } else if visible && self.shown_draft().is_some_and(moved) {
-            self.place(false);
+            self.place(false, false);
         }
     }
 
