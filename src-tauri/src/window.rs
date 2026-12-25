@@ -33,8 +33,8 @@ use windows::{
     Win32::{
         Foundation::{LPARAM, WPARAM},
         UI::WindowsAndMessaging::{
-            DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR, MessageBoxW,
-            SM_CXSMICON, SendMessageW, WM_SETICON,
+            DestroyIcon, GetSystemMetrics, HICON, ICON_BIG, ICON_SMALL, MB_ICONERROR,
+            MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW, SM_CXSMICON, SendMessageW, WM_SETICON,
         },
     },
     core::{HSTRING, w},
@@ -487,7 +487,9 @@ fn give_icons(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> 
 /// Without any page of its own. It waits until they have read it.
 pub fn complain(why: &str) {
     let why = HSTRING::from(why);
-    unsafe { MessageBoxW(None, &why, w!("WordTaxi"), MB_ICONERROR) };
+    // Or it would open behind the window that they are in.
+    let how = MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND;
+    unsafe { MessageBoxW(None, &why, w!("WordTaxi"), how) };
 }
 
 /// Tests use a folder of their own, so they never touch the user's settings.
@@ -525,7 +527,8 @@ fn keep_startup(app: &App) -> Result<(), Failure> {
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     if tauri::webview_version().is_err() {
-        page::make(&handle)?; // this says where to get it, and without it the app can show nothing
+        let _ = page::make(&handle); // this says where to get it
+        std::process::exit(1); // without it the app can show nothing
     }
     let folder = match own_folder() {
         Some(folder) => folder.into(),

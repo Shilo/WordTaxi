@@ -43,9 +43,35 @@ pub struct Page {
     needed: Instant,
     keep: Duration,
     used: Instant,
-    /// How often in a row it couldn't be made, and why, until they were told.
-    failed: u32,
-    problem: Option<String>,
+    failures: Failures,
+}
+
+/// What went wrong since it last worked.
+#[derive(Default)]
+struct Failures {
+    count: u32,
+    /// To say it, if there is a need to.
+    why: Option<String>,
+    told: bool,
+}
+
+impl Failures {
+    /// Once can happen, while Windows updates its browser for example.
+    fn add(&mut self, why: String) {
+        self.count += 1;
+        self.why = (self.count > 1 && !self.told).then_some(why);
+    }
+
+    fn tell(&mut self) -> Option<String> {
+        let why = self.why.take();
+        self.told |= why.is_some();
+        why
+    }
+
+    /// How long to leave it before the next try, if nobody waits for it.
+    fn pause(&self) -> Duration {
+        PAUSE * (1 << self.count.min(9))
+    }
 }
 
 impl Page {
@@ -58,8 +84,7 @@ impl Page {
             needed: Instant::now(),
             keep: keep.unwrap_or(KEEP),
             used: Instant::now(),
-            failed: 0,
-            problem: None,
+            failures: Failures::default(),
         }
     }
 
@@ -80,7 +105,7 @@ impl Page {
     /// Gets it ready, if it isn't yet, because someone may need it soon. It says so with `Event::Page`.
     /// If that keeps failing, it takes up to eight minutes until it tries again.
     pub fn fetch(&mut self) {
-        self.fetch_after(PAUSE * (1 << self.failed.min(9)));
+        self.fetch_after(self.failures.pause());
     }
 
     /// The same, but someone is waiting for it.
@@ -96,6 +121,7 @@ impl Page {
             return;
         }
         self.state = State::Coming(Instant::now());
+        self.failures.why = None;
         let (handle, desktop) = (self.handle.clone(), self.desktop.clone());
         // On its own thread, because making it waits for the main one.
         std::thread::spawn(move || {
@@ -115,15 +141,11 @@ impl Page {
                 self.used = Instant::now();
                 self.window = window;
                 self.state = State::Ready;
-                self.failed = 0;
-                self.problem = None;
+                self.failures = Failures::default();
             }
             Err(why) if matches!(self.state, State::Coming(_)) => {
                 self.state = State::Failed(Instant::now());
-                self.failed += 1;
-                if self.failed == 2 {
-                    self.problem = Some(why); // once can happen, while Windows updates its browser for example
-                }
+                self.failures.add(why);
             }
             _ => {}
         }
@@ -139,7 +161,7 @@ impl Page {
 
     /// Why nothing can be shown, to say it in another way. Once, until it worked again.
     pub fn problem(&mut self) -> Option<String> {
-        self.problem.take()
+        self.failures.tell()
     }
 
     fn free(&mut self) {
@@ -234,4 +256,30 @@ pub fn make(handle: &AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .build()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn they_are_told_once_that_it_keeps_failing() {
+        let mut failures = Failures::default();
+        failures.add("first".into());
+        assert_eq!(failures.tell(), None);
+        failures.add("second".into());
+        assert_eq!(failures.tell().as_deref(), Some("second"));
+        failures.add("third".into());
+        assert_eq!(failures.tell(), None);
+    }
+
+    #[test]
+    fn it_is_tried_less_and_less_often() {
+        let mut failures = Failures::default();
+        let pauses = [2, 4, 8, 16, 32, 64, 128, 256, 512, 512].map(Duration::from_secs);
+        for pause in pauses {
+            failures.add(String::new());
+            assert_eq!(failures.pause(), pause);
+        }
+    }
 }
