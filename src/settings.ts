@@ -352,7 +352,7 @@ function local() {
   const loading = view.downloading !== null;
   const starting = installing && !loading;
   return choice('local', t('local.name'), t('local.free'),
-    t('local.note', { memory: measure(2, 'gigabyte') }),
+    t('local.note', { memory: measure(2.3, 'gigabyte') }),
     !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service ? 'plain' : 'main'),
     loading && h('div', { class: 'loading' },
       h('progress', { max: 100, value: view.downloading, 'aria-label': t('local.progress') }),
