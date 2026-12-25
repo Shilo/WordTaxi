@@ -259,11 +259,14 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
         if made || !memory || tied.contains(format) {
             continue;
         }
-        size += size_of_format(*format);
+        let Some(memory) = memory_of(*format) else {
+            continue;
+        };
+        size += unsafe { GlobalSize(memory) };
         if size > LARGEST {
-            return None;
+            return None; // before there is a copy of it
         }
-        if let Some(bytes) = bytes_of(*format) {
+        if let Some(bytes) = bytes_of(memory) {
             kept.push((*format, bytes));
         }
     }
@@ -291,7 +294,11 @@ impl There {
 
 /// On the open clipboard.
 fn text_there() -> Option<String> {
-    let bytes = bytes_of(TEXT)?;
+    let memory = memory_of(TEXT)?;
+    if unsafe { GlobalSize(memory) } > LARGEST {
+        return None;
+    }
+    let bytes = bytes_of(memory)?;
     let (pairs, _) = bytes.as_chunks();
     let units = pairs.iter().map(|pair| u16::from_le_bytes(*pair));
     let units: Vec<u16> = units.take_while(|u| *u != 0).collect();
@@ -303,16 +310,14 @@ fn is_of(owner: u32, window: HWND) -> bool {
     owner == 0 || owner == process_of(window)
 }
 
-/// How much memory a copy of it would take, to know that before there is one.
-fn size_of_format(format: u32) -> usize {
-    let memory = unsafe { GetClipboardData(format) };
-    memory.map_or(0, |m| unsafe { GlobalSize(HGLOBAL(m.0)) })
+/// One kind of content of the open clipboard. The program that copied may only make it now.
+fn memory_of(format: u32) -> Option<HGLOBAL> {
+    let data = unsafe { GetClipboardData(format) };
+    Some(HGLOBAL(data.ok()?.0))
 }
 
-/// One kind of content of the open clipboard. The program that copied may only make it now.
-fn bytes_of(format: u32) -> Option<Vec<u8>> {
+fn bytes_of(memory: HGLOBAL) -> Option<Vec<u8>> {
     unsafe {
-        let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
         let start = GlobalLock(memory);
         if start.is_null() {
             return None;

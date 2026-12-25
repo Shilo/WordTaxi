@@ -1178,6 +1178,9 @@ impl Uia {
             let pattern: IUIAutomationTextPattern =
                 element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
             let raw = pattern.DocumentRange().ok()?.GetText(MOST).ok()?;
+            if raw.len() >= MOST as usize {
+                return Some(raw.to_string()); // too long, whatever there is in it
+            }
             Some(draft::visible(&raw.to_string()))
         }
     }
