@@ -103,10 +103,8 @@ impl Page {
     /// The page shows a control a moment before it can be used.
     fn usable<T: Interface>(&self, name: &str, pattern: UIA_PATTERN_ID) -> T {
         until(name, || {
-            unsafe { self.named(name).GetCurrentPattern(pattern) }
-                .ok()?
-                .cast()
-                .ok()
+            let with = |e: IUIAutomationElement| unsafe { e.GetCurrentPattern(pattern) }.ok();
+            self.0.named(name).into_iter().find_map(with)?.cast().ok()
         })
     }
 

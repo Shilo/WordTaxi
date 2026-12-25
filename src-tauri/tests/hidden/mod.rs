@@ -191,6 +191,23 @@ impl Reader {
             self.root.FindFirst(TreeScope_Subtree, &condition).ok()
         }
     }
+
+    /// Everything with this name: a control, and maybe the text beside it that names it.
+    pub fn named(&self, name: &str) -> Vec<IUIAutomationElement> {
+        unsafe {
+            let wanted = BSTR::from(name).into();
+            let found = self
+                .automation
+                .CreatePropertyCondition(UIA_NamePropertyId, &wanted)
+                .and_then(|named| self.root.FindAll(TreeScope_Subtree, &named));
+            let Ok(all) = found else {
+                return Vec::new();
+            };
+            (0..all.Length().unwrap_or(0))
+                .filter_map(|i| all.GetElement(i).ok())
+                .collect()
+        }
+    }
 }
 
 /// Types in a browser there. The keys go straight to the page, because `keys` needs the visible
