@@ -26,7 +26,6 @@
       "mine": "Překládám váš text…",
       "undo": "Vracím váš text…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "Tohle už je {language}",
     "nowIn": "Teď je to {language}",
     "unknown": "Neznámý jazyk",
@@ -341,10 +340,8 @@
     "appsHint": "Nejlépe funguje v aplikaci Discord. V aplikacích, které svůj text před Windows skrývají, jako je Gajim, použije WordTaxi na chvíli schránku.",
     "everywhere": "I ve všech ostatních aplikacích, ale jen zkratky",
     "everywhereHint": "WordTaxi pak čeká na vaše zkratky v každé aplikaci, která není na celou obrazovku. Taxík se tam neukazuje. Pokud chcete překládat svůj text v aplikaci, která ho skrývá, přidejte ji výše.",
-    "taxi": "Taxík",
     "showTaxi": "Zobrazovat taxík vedle toho, co se přeloží",
     "taxiHint": "Když zapomenete klávesy, klikněte na taxík a text se přeloží. Vedle zpráv se ukazuje jen v aplikaci Discord. V aplikacích, které svůj text skrývají, jako je Gajim, se neukazuje nikdy.",
-    "startup": "Spouštění",
     "startWithWindows": "Spouštět s Windows",
     "startupHint": "WordTaxi pak čeká na pozadí a jeho ikona je vedle hodin.",
     "terms": "Podmínky a soukromí"

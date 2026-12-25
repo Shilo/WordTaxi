@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { apart, h, icon, keyNames, keys, type Gesture, type Way } from './dom';
+import { apart, h, icon, keyNames, keys, road, type Gesture, type Way } from './dom';
 import { inOrder, languageName, listed, measure, speak, subscribe, t, together } from './i18n';
 import type en from './locales/en.json';
 import { plainText, type Failure } from './text';
@@ -60,11 +60,15 @@ let choosing = false;
 let service: Service | null = null;
 /** A new key for the service, not saved yet. Null while there is no box for it. */
 let typed: string | null = null;
+/** They pressed Remove key, and are asked once more. */
+let removing = false;
 /** The ChatGPT account to sign in with. Empty means one that hasn't been used here. */
 let chosen: string | null = null;
 /** The job that is getting new keys, and how they will be used. Nothing changes until they fit.
  * `picked` means that the user came here by picking that way, not by pressing the keys. */
 let listening: { job: Job; way: Way; picked: boolean } | null = null;
+/** The user is changing the shortcuts. Null until they decide, and then it is open if one doesn't work. */
+let editing: boolean | null = null;
 /** The user opened the sample chat, to try the shortcuts in this window. */
 let trying = false;
 let installing = false;
@@ -167,6 +171,25 @@ const link = (id: string, text: string, onclick: () => void) =>
 const web = (name: string, text: string, first?: Content) =>
   h('button', { id: `open-${name}`, class: 'link', onclick: () => invoke('open_page', { page: name }) }, first, text, icon('out'));
 
+/** The blue top of every view, with the road along its edge. */
+const header = (mark: Content, title: Content, under: Content) =>
+  h('header', {}, mark, h('div', {}, h('h1', { tabindex: -1 }, title), under), road());
+const standing = () => h('img', { src: taxi, alt: '' });
+
+/** A setting: what it is, and what to change it with beside that. More goes under both. */
+const row = (name: string, hint: Content, control: Content, ...more: Content[]) =>
+  h('div', { class: 'row' }, h('div', { class: 'about' }, h('h2', {}, name), hint && h('p', { class: 'soft' }, hint)), control, ...more);
+
+/** A setting that is on or off. All of it can be clicked. */
+function toggle(id: string, name: string, hint: Content, on: boolean, change: (on: boolean) => void, ...more: Content[]) {
+  const box = h('input', { id, type: 'checkbox', role: 'switch', checked: on, disabled: busy !== null,
+    'aria-labelledby': `${id}-name`, 'aria-describedby': !!hint && `${id}-hint`, onchange: () => change(box.checked) });
+  return h('div', { class: 'row' },
+    h('label', { class: 'toggle' },
+      h('span', { class: 'about' }, h('b', { id: `${id}-name` }, name), hint && h('span', { id: `${id}-hint`, class: 'soft' }, hint)), box),
+    ...more);
+}
+
 const terms = () => h('footer', {}, web('terms', t('settings.terms'), icon('file')));
 
 type Option = [value: string, name: string];
@@ -232,6 +255,7 @@ function goHome() {
   choosing = false;
   service = null;
   typed = null;
+  removing = false;
   message = null;
   trying = false;
 }
@@ -295,9 +319,9 @@ async function watchDownload() {
     await new Promise((resolve) => setTimeout(resolve, 500));
     const now = await invoke<number | null>('local_progress');
     view.downloading = now;
-    const bar = page.querySelector('progress');
     if (now === null) break;
-    if (bar) bar.value = now;
+    const old = page.querySelector('.trip');
+    if (old) old.replaceWith(trip(now));
   }
   draw();
 }
@@ -346,6 +370,13 @@ function chatgpt() {
       link('sign-out', t('chatgpt.signOut'), () => change('chatgpt', 'sign_out', {}, t('chatgpt.signingOut')))));
 }
 
+/** How far the download is, with the taxi on its way. */
+function trip(done: number) {
+  const all = h('div', { class: 'trip' }, h('progress', { max: 100, value: done, 'aria-label': t('local.progress') }), standing());
+  all.style.setProperty('--done', String(done / 100)); // the app's rules for its pages don't allow a style attribute
+  return all;
+}
+
 const download = () => t('local.download', { size: measure(1.4, 'gigabyte') });
 
 function local() {
@@ -355,7 +386,7 @@ function local() {
     t('local.note', { memory: measure(2, 'gigabyte') }),
     !view.installed && !loading && !starting && button('download', download(), install, view.settings.engine || service ? 'plain' : 'main'),
     loading && h('div', { class: 'loading' },
-      h('progress', { max: 100, value: view.downloading, 'aria-label': t('local.progress') }),
+      trip(view.downloading!),
       h('div', { class: 'line' }, h('p', { class: 'soft' }, t('local.downloading')),
         h('button', { id: 'stop-download', class: 'plain', onclick: () => invoke('stop_install') }, t('translators.cancel')))),
     starting && h('p', { class: 'soft' }, t('local.starting')),
@@ -377,7 +408,16 @@ function apiKey() {
   const now = service ?? used!;
   const name = services[now];
   const saved = view.keys.includes(now);
-  const pick = (id: Service) => { service = id; typed = null; message = null; draw(); };
+  const pick = (id: Service) => { service = id; typed = null; removing = false; message = null; draw(); };
+  const ask = (on: boolean) => {
+    removing = on;
+    draw();
+    document.getElementById(on ? 'keep-key' : 'remove-key')?.focus();
+  };
+  const remove = () => {
+    removing = false;
+    void change('key', 'remove_key', { engine: now });
+  };
   const box = () => {
     const input = h('input', {
       id: 'key', type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': t('key.field', { name }),
@@ -401,29 +441,28 @@ function apiKey() {
         h('span', {}, services[id], id === used && icon('tick'))))),
     h('p', { class: 'soft' }, t(`key.${now}`)),
     saved && typed === null
-      ? ready('key', now, link('new-key', t('key.replace'), () => { typed = ''; draw(); document.getElementById('key')?.focus(); }),
-        link('remove-key', t('key.remove'), () => change('key', 'remove_key', { engine: now })))
+      ? removing
+        ? h('div', { class: 'line' }, button('keep-key', t('translators.cancel'), () => ask(false)), button('remove-now', t('key.remove'), remove, 'plain danger'))
+        : ready('key', now, link('new-key', t('key.replace'), () => { typed = ''; draw(); document.getElementById('key')?.focus(); }),
+          link('remove-key', t('key.remove'), () => ask(true)))
       : box());
 }
 
 function translators() {
   const { engine } = view.settings;
-  const list = h('div', { class: 'choices' }, local(), chatgpt(), apiKey());
+  const list = h('div', { class: 'group' }, local(), chatgpt(), apiKey());
   if (engine) {
     return [
-      h('header', {},
-        button('back', icon('back'), () => { goHome(); draw(); }, 'plain back', t('translators.back')),
-        h('div', {}, h('h1', { tabindex: -1 }, t('translators.title')),
-          h('p', { class: 'soft' }, view.problem ? t('translators.chooseOrFix') : t('translators.staysInUse', { name: nameOf(engine) })))),
+      header(button('back', icon('back'), () => { goHome(); draw(); }, 'back', t('translators.back')), t('translators.title'),
+        h('p', {}, view.problem ? t('translators.chooseOrFix') : t('translators.staysInUse', { name: nameOf(engine) }))),
       list,
     ];
   }
   return [
-    h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, t('setup.title')), h('p', { class: 'soft' }, summary()))),
-    h('section', {}, h('h2', {}, t('setup.whichLanguage')), languagePicker(), ...news('language')),
+    header(standing(), t('setup.title'), h('p', {}, summary())),
+    h('p', { class: 'promise' }, t('setup.promise')),
+    h('div', { class: 'group' }, row(t('setup.whichLanguage'), false, languagePicker(), ...news('language'))),
     h('section', {}, h('h2', {}, t('setup.chooseTranslator')), list),
-    h('p', { class: 'soft' }, t('setup.promise')),
     terms(),
   ];
 }
@@ -460,6 +499,26 @@ function trouble({ code, detail }: Failure) {
       details(detail), ...(tried ? [] : news('problem'))));
 }
 
+/** What to press and what it does. The same keys for both are there once, and the road splits. */
+function how(works: boolean) {
+  const { read, write } = view.settings;
+  const press = ({ way, keys: value }: Gesture) => h('div', { class: view.taken.includes(value) ? 'press off' : 'press' },
+    h('span', {}, t(`shortcuts.way.${way}`)), keys(value));
+  const does = (job: Job) => h('div', { class: 'does' }, icon('to'),
+    h('div', {}, h('h2', {}, t(`shortcuts.${job}.title`)), h('p', {}, t(`shortcuts.${job}.hint`))));
+  const same = isSame(read, write);
+  const open = editing || listening !== null;
+  return h('section', { class: works ? 'how' : 'how off', 'aria-label': t('shortcuts.title') }, h('div', {},
+    h('div', { class: 'fork' }, ...(same
+      ? [press(read), h('span', { class: 'split' }, road()), does('read'), does('write')]
+      : [press(read), road(), does('read'), press(write), road(), does('write')])),
+    same && h('p', {}, t('shortcuts.same')),
+    h('div', { class: 'line apart' },
+      button('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }, 'quiet'),
+      h('button', { id: 'edit', class: 'quiet', disabled: busy !== null, 'aria-expanded': String(open), onclick: () => { stop(false); editing = !open; draw(); } },
+        icon('pen'), t('shortcuts.title')))));
+}
+
 const allWays: Way[] = ['twice', 'hold', 'once'];
 const usual: Gesture = { way: 'twice', keys: 'Ctrl' };
 const isSame = (a: Gesture, b: Gesture) => a.way === b.way && a.keys === b.keys;
@@ -474,15 +533,14 @@ function shortcut(job: Job) {
     'aria-label': now ? t('shortcuts.cancel') : t('shortcuts.change', { keys: keyNames(value), job: title }), 'aria-describedby': !!now && `${job}-news`,
     onclick: () => (now ? stop() : listenFor(job, way)) },
   ...(now ? [t('shortcuts.cancel')] : [keys(value), icon('pen')]));
-  return h('div', { class: taken ? 'shortcut off' : 'shortcut' },
-    h('div', { class: 'head' },
-      h('div', {}, h('b', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : t(`shortcuts.${job}.hint`))),
-      change),
-    h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
+  // Read as a sentence: "Double-tap", then "Ctrl"
+  return h('div', { class: taken ? 'row shortcut off' : 'row shortcut' },
+    h('div', { class: 'about' }, h('h2', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : t(`shortcuts.${job}.hint`))),
+    h('div', { class: 'line' }, h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
       ...allWays.map((id) => h('label', {},
         h('input', { id: `${job}-${id}`, type: 'radio', name: job, checked: id === (now?.way ?? way), disabled: busy !== null,
           onchange: () => setShortcut(job, { way: id, keys: value }, true) }),
-        h('span', {}, t(`shortcuts.way.${id}`))))),
+        h('span', {}, t(`shortcuts.way.${id}`))))), change),
     taken && !now && message?.at !== job && h('div', { class: 'news' }, icon('alert'), h('p', {}, t('shortcuts.taken'))),
     ...news(job));
 }
@@ -535,15 +593,12 @@ function clash(job: Job, wanted: Gesture) {
 function underShortcuts() {
   const { read, write } = view.settings;
   const reset = () => {
-    focusLater('reset', 'try');
+    focusLater('reset', 'edit');
     void saveShortcuts('shortcuts', { read: usual, write: usual });
   };
-  return h('div', { class: 'under' },
-    isSame(read, write) && h('p', { class: 'soft' }, t('shortcuts.same')),
-    h('div', { class: 'line' },
-      link('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }),
-      !(isSame(read, usual) && isSame(write, usual)) && link('reset', t('shortcuts.reset'), reset)),
-    ...news('shortcuts'));
+  const usualNow = isSame(read, usual) && isSame(write, usual);
+  if (usualNow && message?.at !== 'shortcuts') return false;
+  return h('div', { class: 'row' }, !usualNow && h('div', { class: 'line' }, link('reset', t('shortcuts.reset'), reset)), ...news('shortcuts'));
 }
 
 // ---- The sample chat ----
@@ -560,7 +615,7 @@ const saying = () => t(`sample.${said}`, { text: t('sample.theirs') });
 
 function tryIt() {
   const box = h('input', { id: 'reply', type: 'text', value: written ?? t('sample.mine'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('sample.yourReply'), oninput: () => { written = box.value; } });
-  return h('section', { class: 'sample', 'aria-label': t('sample.title') },
+  return h('section', { class: 'group sample', 'aria-label': t('sample.title') },
     h('div', { id: 'sample' }, h('b', {}, 'Mateo'), h('p', { lang: mateo().lang }, mateo().says)),
     box,
     h('p', { id: 'said', class: 'soft', role: 'status' }, saying()));
@@ -682,6 +737,10 @@ let toAdd: { group: string; options: Option[] }[] | null = null;
 function apps() {
   const { apps, everywhere } = view.settings;
   const set = (new_: string[]) => { toAdd = null; void save('apps', { apps: new_ }); };
+  const remove = (app: string) => {
+    focusLater(`remove-${app}`, 'add-app');
+    set(apps.filter((a) => a !== app));
+  };
   const add = async () => {
     // Windows may be slow to say what is installed. The open ones are enough then.
     const slow = new Promise<never[]>((resolve) => setTimeout(resolve, 3000, []));
@@ -697,25 +756,24 @@ function apps() {
     draw();
     document.getElementById('app')?.focus();
   };
-  const all = h('input', { id: 'everywhere', type: 'checkbox', checked: everywhere, disabled: busy !== null,
-    onchange: () => save('apps', { everywhere: all.checked }) });
-  return h('div', {},
+  return h('div', { class: 'group' }, h('div', { class: 'row' }, h('h2', {}, t('settings.worksIn')),
     h('div', { class: 'line' },
       ...apps.map((a) => h('span', { class: 'app' }, appName(a),
-        button(`remove-${a}`, icon('close'), () => set(apps.filter((x) => x !== a)), 'bare', t('settings.removeApp', { app: appName(a) })))),
+        button(`remove-${a}`, icon('close'), () => remove(a), 'bare', t('settings.removeApp', { app: appName(a) })))),
       toAdd
         ? select('app', [['', t('settings.pickApp')], ...toAdd], '',
           (exe) => exe && set([...apps, exe]), t('settings.apps'), () => { toAdd = null; later(); })
         : button('add-app', t('settings.addApp'), add)),
-    h('p', { class: 'soft' }, t('settings.appsHint')),
-    h('div', { class: 'modes' }, h('label', {}, all, t('settings.everywhere'))),
-    everywhere && h('p', { class: 'soft' }, t('settings.everywhereHint')),
-    ...news('apps'));
+    h('p', { class: 'soft' }, t('settings.appsHint'))),
+  toggle('everywhere', t('settings.everywhere'), t('settings.everywhereHint'), everywhere,
+    (on) => save('apps', { everywhere: on }), ...news('apps')));
 }
 
 function home() {
   const { engine, apps: works, everywhere, keepBoth } = view.settings;
   const problem = view.problem;
+  const anywhere = works.length > 0 || everywhere;
+  editing ??= view.taken.length > 0;
   const model = modelOf(engine!)?.name;
   const where = everywhere ? t('status.readyEverywhere')
     : works.length > 2 ? t('status.readyMany', { count: works.length }) : t('status.ready', { apps: listed(works.map(appName)) });
@@ -723,43 +781,32 @@ function home() {
     : listed([engine === 'chatgpt' ? view.account : t('key.name'), model].filter((part) => !!part) as string[], 'unit');
   const mode = (both: boolean, text: string) => h('label', {},
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
-  const showTaxi = h('input', { id: 'taxi', type: 'checkbox', checked: view.settings.taxi, disabled: busy !== null,
-    onchange: () => save('taxi', { taxi: showTaxi.checked }) });
-  const startup = h('input', { id: 'startup', type: 'checkbox', checked: view.startup, disabled: busy !== null,
-    onchange: () => startWithWindows(startup.checked) });
-  const row = (name: string, ...content: Content[]) => h('div', { class: 'row' }, h('h2', {}, name), h('div', {}, ...content));
   const status = problem ? t('status.cannot')
-    : !works.length && !everywhere ? t('status.noApps')
+    : !anywhere ? t('status.noApps')
       : view.taken.length ? t('status.badShortcut') : '';
   return [
-    h('header', {}, h('img', { src: taxi, alt: '' }),
-      h('div', {}, h('h1', { tabindex: -1 }, 'WordTaxi'), h('p', { class: status ? 'state bad' : 'state' }, status || where))),
+    header(false, h('img', { src: '/brand/horizontal.svg', alt: 'WordTaxi' }), h('p', { class: 'state' }, icon(status ? 'alert' : 'tick'), status || where)),
     problem && trouble(problem),
-    h('section', { class: problem || !(works.length || everywhere) ? 'shortcuts off' : 'shortcuts', 'aria-label': t('shortcuts.title') },
-      shortcut('read'), shortcut('write')),
-    underShortcuts(),
+    !anywhere && apps(),
+    how(!problem && anywhere),
     trying && tryIt(),
-    h('div', { class: 'rows' },
-      row(t('settings.language'), languagePicker(), h('p', { class: 'soft' }, t('settings.languageHint')), ...news('language')),
-      row(t('settings.translator'),
-        h('div', { class: 'line apart' },
-          h('div', {}, h('p', {}, engine === 'chatgpt' ? t('chatgpt.usingPlan') : nameOf(engine!)), about && h('p', { class: 'soft' }, about)),
-          button('change', t('settings.change'), () => choose(), 'plain', t('settings.changeTranslator'))),
-        engine === 'chatgpt' && web('usage', t('chatgpt.manageUsage')),
+    (editing || listening) && h('div', { class: 'group' }, shortcut('read'), shortcut('write'), underShortcuts()),
+    h('div', { class: 'group' },
+      row(t('settings.language'), t('settings.languageHint'), languagePicker(), ...news('language')),
+      h('div', { class: 'row' },
+        h('div', { class: 'about' }, h('h2', {}, t('settings.translator')),
+          h('p', {}, engine === 'chatgpt' ? t('chatgpt.usingPlan') : nameOf(engine!)), about && h('p', { class: 'soft' }, about)),
+        button('change', t('settings.change'), () => choose(), 'plain', t('settings.changeTranslator')),
+        engine === 'chatgpt' && h('div', { class: 'line' }, web('usage', t('chatgpt.manageUsage'))),
         ...news('translator')),
-      row(t('settings.text'),
+      row(t('settings.text'), false, false,
         h('div', { class: 'modes', role: 'radiogroup', 'aria-label': t('settings.text') },
           mode(false, t('settings.replace')), mode(true, t('settings.keepBoth'))),
-        ...news('mode')),
-      row(t('settings.worksIn'), apps()),
-      row(t('settings.taxi'),
-        h('div', { class: 'modes' }, h('label', {}, showTaxi, t('settings.showTaxi'))),
-        h('p', { class: 'soft' }, t('settings.taxiHint')),
-        ...news('taxi')),
-      row(t('settings.startup'),
-        h('div', { class: 'modes' }, h('label', {}, startup, t('settings.startWithWindows'))),
-        h('p', { class: 'soft' }, t('settings.startupHint')),
-        ...news('startup'))),
+        ...news('mode'))),
+    anywhere && apps(),
+    h('div', { class: 'group' },
+      toggle('taxi', t('settings.showTaxi'), t('settings.taxiHint'), view.settings.taxi, (on) => save('taxi', { taxi: on }), ...news('taxi')),
+      toggle('startup', t('settings.startWithWindows'), t('settings.startupHint'), view.startup, startWithWindows, ...news('startup'))),
     terms(),
   ];
 }

@@ -26,7 +26,6 @@
       "mine": "Tłumaczenie twojego tekstu…",
       "undo": "Przywracanie twojego tekstu…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "To już {language}",
     "nowIn": "Przetłumaczono na {language}",
     "unknown": "Nieznany język",
@@ -341,10 +340,8 @@
     "appsHint": "Najlepiej działa w aplikacji Discord. W aplikacjach, które ukrywają swój tekst przed systemem Windows, takich jak Gajim, WordTaxi na chwilę używa schowka.",
     "everywhere": "Także we wszystkich innych aplikacjach, ale tylko skróty",
     "everywhereHint": "WordTaxi czeka wtedy na twoje skróty w każdej aplikacji, która nie działa na pełnym ekranie. Taksówka się tam nie pojawia. Aby tłumaczyć swój tekst w aplikacji, która go ukrywa, dodaj ją powyżej.",
-    "taxi": "Taksówka",
     "showTaxi": "Pokazuj taksówkę obok tego, co zostanie przetłumaczone",
     "taxiHint": "Gdy zapomnisz klawiszy, kliknij ją, aby przetłumaczyć. Obok wiadomości pojawia się tylko w aplikacji Discord. W aplikacjach, które ukrywają swój tekst, takich jak Gajim, nie pojawia się nigdy.",
-    "startup": "Autostart",
     "startWithWindows": "Uruchamiaj razem z Windows",
     "startupHint": "WordTaxi czeka wtedy w tle, a jego ikona jest obok zegara.",
     "terms": "Warunki i prywatność"

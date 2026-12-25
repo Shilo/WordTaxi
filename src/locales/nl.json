@@ -26,7 +26,6 @@
       "mine": "Je tekst wordt vertaald…",
       "undo": "Je tekst wordt teruggezet…"
     },
-    "fromTo": "Van {from} naar {to}",
     "alreadyIn": "Dit is al in het {language}",
     "nowIn": "Nu in het {language}",
     "unknown": "Onbekend",
@@ -339,10 +338,8 @@
     "appsHint": "Werkt het best in Discord. In apps die hun tekst verbergen voor Windows, zoals Gajim, gebruikt WordTaxi even je klembord.",
     "everywhere": "Ook in alle andere apps, maar alleen de sneltoetsen",
     "everywhereHint": "WordTaxi let dan op je sneltoetsen in elke app die niet op volledig scherm staat. Een taxi zie je daar niet. Wil je vertalen wat je typt in een app die zijn tekst verbergt? Voeg die app dan hierboven toe.",
-    "taxi": "Taxi",
     "showTaxi": "Een taxi tonen naast de tekst die vertaald zou worden",
     "taxiHint": "Klik erop om te vertalen als je de toetsen vergeet. Naast berichten verschijnt de taxi alleen in Discord. In apps die hun tekst verbergen, zoals Gajim, verschijnt hij nooit.",
-    "startup": "Opstarten",
     "startWithWindows": "Starten met Windows",
     "startupHint": "WordTaxi wacht dan op de achtergrond, met het pictogram naast de klok.",
     "terms": "Voorwaarden en privacy"

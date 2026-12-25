@@ -26,7 +26,6 @@
       "mine": "正在翻譯你的文字…",
       "undo": "正在還原你的文字…"
     },
-    "fromTo": "從{from}翻成{to}",
     "alreadyIn": "本來就是{language}",
     "nowIn": "已翻成{language}",
     "unknown": "未知的語言",
@@ -338,10 +337,8 @@
     "appsHint": "在 Discord 中效果最好。有些應用程式（如 Gajim）不讓 Windows 讀取文字，這時 WordTaxi 會短暫使用你的剪貼簿。",
     "everywhere": "在其他所有應用程式中也能用，但僅限快速鍵",
     "everywhereHint": "WordTaxi 會在所有非全螢幕的應用程式中留意你的快速鍵，那裡不會顯示計程車。如果某個應用程式隱藏了文字，要翻譯你在裡面輸入的內容，就把它加到上面。",
-    "taxi": "計程車",
     "showTaxi": "在要翻譯的內容旁顯示計程車",
     "taxiHint": "忘了快速鍵時，點它就能翻譯。只有在 Discord 中，它才會出現在訊息旁。在隱藏文字的應用程式（如 Gajim）中，它不會出現。",
-    "startup": "開機啟動",
     "startWithWindows": "隨 Windows 啟動",
     "startupHint": "WordTaxi 會在背景待命，圖示顯示在時鐘旁。",
     "terms": "條款與隱私權"

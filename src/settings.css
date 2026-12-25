@@ -1,35 +1,134 @@
 @import './base.css';
 
 body { background: var(--page) }
-main { max-width: 620px; margin: 0 auto; padding: 20px 24px 24px; display: grid; gap: 20px }
+main {
+  display: grid;
+  grid-template-columns: minmax(16px, 1fr) minmax(0, 580px) minmax(16px, 1fr);
+  row-gap: 12px;
+  padding-bottom: 16px;
+}
+main > * { grid-column: 2 }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 
-header { display: flex; align-items: center; gap: 14px }
-header img { width: 56px; height: 56px }
-h1 { font: 600 22px/28px 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; outline: 0 }
-h2, h3 { font-size: 15px; line-height: 22px; font-weight: 600 }
-.back { width: 36px; height: 36px; padding: 0; display: grid; place-items: center }
-.state { display: flex; align-items: center; gap: 8px }
-.state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--good) }
-.state.bad::before { background: var(--bad) }
+/* The taxi stands on the road at the edge of the blue. */
+header {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  margin-bottom: 4px;
+  background: var(--band);
+  color: var(--on-band);
+}
+header > div { grid-column: 2; grid-row: 1; padding-block: 16px 18px; padding-inline-start: 74px }
+header > img { grid-column: 2; grid-row: 1; align-self: end; width: 58px; height: 58px; margin-bottom: 3px }
+header > .road { --road: var(--soft-on-band); position: absolute; inset: auto 0 2px }
+.home header > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 14px 0 4px }
+.home .state { padding-block: 2px 8px }
+.home h1 img { display: block; width: 184px; height: 40px }
+header p { color: var(--soft-on-band); font-size: 13px; line-height: 18px }
+header :focus-visible { outline-color: var(--on-band) }
+h1 { font: 600 20px/26px 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif }
+h1:focus { outline: 0 !important } /* it only has the focus to be read out */
+h2, h3 { font-size: 14px; line-height: 20px; font-weight: 600 }
+.back { grid-column: 2; grid-row: 1; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--soft-on-band); border-radius: 6px; background: none }
+.back:hover { background: #ffffff24 }
+.back + div { padding-inline-start: 52px }
+.state { display: flex; align-items: flex-start; gap: 6px; color: var(--on-band) }
+.state .icon { width: 16px; height: 16px; margin-top: 1px }
+.state .icon-alert { fill: #ffb9b2 }
 
+/* What to press, and what it does. It is as blue as the header for as long as that works. */
+.how { --quiet: var(--soft-on-band); grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin-top: -16px; background: var(--band); color: var(--on-band) }
+.how > div { grid-column: 2; display: grid; gap: 12px; padding: 18px 0 16px }
+.how.off { --quiet: var(--soft); grid-column: 2; display: block; margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink) }
+.how.off > div { padding-inline: 16px }
+.how p { color: var(--quiet); font-size: 13px; line-height: 18px }
+.how .road, .how .road + .does { --road: var(--quiet) }
+.fork { --reach: 24px; display: grid; grid-template-columns: auto calc(28px + var(--reach)) minmax(0, 1fr); row-gap: 12px }
+.press { display: grid; justify-items: center; align-content: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 600; text-align: center }
+.press kbd { min-width: 56px; padding: 5px 14px; border-bottom-width: 3px; border-radius: 7px; font-size: 18px; line-height: 26px }
+.press .keys:has(kbd + kbd) kbd { min-width: 32px; padding-inline: 9px; font-size: 15px }
+.how:not(.off) .press:not(.off) kbd { border-color: light-dark(var(--on-taxi), #a87c00); background: var(--taxi); color: var(--on-taxi) }
+/* Taken by another program */
+.how:not(.off) .press.off kbd { border-style: dashed; border-color: var(--quiet); background: none; color: inherit }
+.press:has(~ .split), .split { grid-row: 1 / 3 }
+.fork > .road { align-self: center; margin-inline: 12px 0 }
+.does { display: flex; align-items: center; gap: 6px }
+.does .icon { margin-inline-start: -6px; color: var(--quiet) }
+.does h2 { font-size: 15px }
+.split { position: relative; margin-inline-start: 12px }
+/* Each job has its own half of the bend, so that both ends point at the middle of their text. */
+.split ~ .does { position: relative }
+.split ~ .does::before { content: ''; position: absolute; inset-inline-start: calc(-1 * var(--reach)); width: var(--reach); border: 2px dashed var(--quiet); border-inline-end: 0 }
+.split + .does::before { inset-block: calc(50% - 1px) -6px; border-block-end: 0; border-start-start-radius: 10px }
+.split + .does + .does::before { inset-block: -6px calc(50% - 1px); border-block-start: 0; border-end-start-radius: 10px }
+.split .road { position: absolute; top: calc(50% - 1px); width: 16px }
+.quiet { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 32px; padding: 5px 12px; border: 1px solid var(--quiet); border-radius: 6px; background: none; text-align: start }
+.quiet:hover, .quiet[aria-expanded=true] { background: light-dark(#ffffff24, #ffffff1f) }
+.off .quiet:is(:hover, [aria-expanded=true]) { background: var(--hover) }
+.how:not(.off) :focus-visible { outline-color: var(--on-band) }
+
+/* Settings that belong together */
+.group { border: 1px solid var(--line); border-radius: 8px; background: var(--panel) }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 12px 16px }
+.row > * { grid-column: 1 / -1 }
+.row > .about { grid-column: 1 }
+.row > .about + :is(select, button) { grid-column: 2 }
+:is(.row, .choice) + :is(.row, .choice, .sample) { border-top: 1px solid var(--line) }
+.about { display: grid; gap: 1px }
+:is(.about, .row, .how, header) :is(p, .soft) { text-wrap: pretty }
+.about b { font-weight: 600 }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
 .apart { justify-content: space-between }
+
 select {
   appearance: none;
+  max-width: 230px;
   padding-inline-end: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a8473' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23728199' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 16px;
+  text-overflow: ellipsis;
 }
 [dir=rtl] select { background-position-x: left 9px }
 option { background: var(--panel) }
 [id$='-model'] { max-width: 170px }
-input[type=password], #reply { flex: 1 1 180px; background: var(--page) }
-input[type=radio], input[type=checkbox] { width: 17px; height: 17px; margin: 0; flex: none }
-.black { border-color: transparent; background: light-dark(#000, #fff); color: light-dark(#fff, #000); font-weight: 600 }
-.black:hover { background: light-dark(#2b2b2b, #dcdcdc) }
+input[type=password], #reply { flex: 1 1 180px; background-color: var(--page) }
+input[type=radio] { width: 17px; height: 17px; margin: 0; flex: none }
+
+.toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; cursor: pointer }
+[role=switch] {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+[role=switch]::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--edge);
+  transition: inset-inline-start var(--quick);
+}
+.toggle:hover [role=switch]:not(:checked, :disabled) { background: var(--hover) }
+[role=switch]:checked { border-color: var(--chosen); background: var(--chosen) }
+[role=switch]:checked::before { inset-inline-start: 22px; background: var(--on-chosen) }
+
+.danger { border-color: var(--bad); color: var(--bad) }
+.black { border-color: transparent; background-color: light-dark(#000, #fff); color: light-dark(#fff, #000); font-weight: 600 }
+.black:hover { background-color: light-dark(#2b2b2b, #dcdcdc) }
 .link {
   display: inline-flex;
   align-items: center;
@@ -37,100 +136,91 @@ input[type=radio], input[type=checkbox] { width: 17px; height: 17px; margin: 0; 
   padding: 2px 0;
   border: 0;
   background: none;
+  color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--edge);
+  text-decoration-color: transparent;
   text-underline-offset: 3px;
-  white-space: nowrap;
+  text-align: start;
 }
 .link:hover { text-decoration-color: currentColor }
-footer { color: var(--soft); font-size: 13px; line-height: 18px }
+footer { font-size: 13px; line-height: 18px }
 
-.news { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; margin-top: 8px }
+.news { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px }
 .news > div { flex: 1 }
 .news > p { flex: 1; align-self: center }
-.news .icon-tick { margin-top: 4px; color: var(--good) }
+.news .icon-tick { margin-top: 2px; color: var(--good) }
 details { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--soft) }
 summary { width: max-content; cursor: pointer }
 details p { overflow-wrap: anywhere; user-select: text }
 
 /* The two shortcuts */
-.shortcuts, .choices, .trouble { border: 1px solid var(--line); border-radius: 10px; background: var(--panel) }
-.shortcut { display: grid; gap: 10px; padding: 13px 16px }
-.shortcut + .shortcut { border-top: 1px solid var(--line) }
-.shortcut b { font-weight: 600 }
-.shortcut .head { align-items: center }
-.shortcut .news { margin-top: 0 }
-.shortcut .services { justify-self: start }
-.shortcut .services label { flex: 0 1 auto }
-.shortcut .services span { height: 100%; padding-inline: 14px; text-align: center }
-.change { display: flex; align-items: center; gap: 8px; min-height: 36px }
-.change .icon { width: 14px; height: 14px; color: var(--soft) }
+.shortcut { gap: 8px }
 .asks { font-size: 13px; line-height: 18px; font-weight: 600 }
-.under { display: grid; gap: 4px; margin: -12px 2px 0 }
+.change { display: flex; align-items: center; gap: 8px }
+.change .icon { width: 14px; height: 14px; color: var(--soft) }
 
 /* The sample chat */
-.sample { display: grid; gap: 10px; padding: 14px 16px; border: 1px dashed var(--edge); border-radius: 10px }
+.sample { display: grid; gap: 8px; padding: 12px 16px 14px }
 #sample { margin: 0 -8px; padding: 4px 8px; border-radius: 6px }
 #sample:hover { background: var(--hover) }
 #sample b { font-weight: 600 }
 #said { min-height: 18px }
-.shortcuts:not(.off) .shortcut:not(.off) kbd { border-color: light-dark(var(--on-taxi), #a87c00); background: var(--taxi); color: var(--on-taxi) }
 
-.trouble { display: flex; gap: 10px; padding: 14px 16px; border-color: var(--bad) }
+.trouble { display: flex; gap: 10px; padding: 14px 16px; border: 1px solid var(--bad); border-radius: 8px; background: var(--panel) }
 .trouble > div { flex: 1 }
 .trouble .line { margin-top: 10px }
 
-.row { display: grid; grid-template-columns: 124px 1fr; gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line) }
-.row:first-child { border-top: 0; padding-top: 0 }
-.row > h2 { padding-top: 6px; overflow-wrap: anywhere; hyphens: auto }
-.row .link { margin-top: 4px }
-.row .apart { flex-wrap: nowrap; align-items: flex-start }
-.row .apart > div { padding-top: 6px }
-.modes { display: grid; gap: 6px; padding-top: 6px }
+.modes { display: grid; gap: 6px }
 .modes label { display: flex; align-items: center; gap: 10px; cursor: pointer }
-.app { display: inline-flex; align-items: center; min-height: 34px; padding-inline-start: 12px; border-radius: 6px; background: var(--hover) }
+.app { display: inline-flex; align-items: center; min-height: 32px; padding-inline-start: 12px; border-radius: 6px; background: var(--hover) }
 .bare { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none }
 .bare:hover { background: var(--line) }
-.row :is(.line, select) + .soft { margin-top: 6px }
 
 /* The translators */
-section > h2 { margin-bottom: 8px }
+.promise { padding-inline: 2px }
+section > h2 { margin: 8px 0 }
 .trouble h2 { margin: 0 }
 .choice { display: grid; gap: 10px; padding: 14px 16px }
-.choice + .choice { border-top: 1px solid var(--line) }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px }
-.head h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 24px }
-.head .soft { margin-top: 2px }
-.used { display: inline-flex; align-items: center; gap: 3px; padding-inline: 4px 7px; border: 1px solid currentColor; border-radius: 4px; font-size: 13px; line-height: 18px }
-.choice .news { margin-top: 0 }
+.head h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; line-height: 22px }
+.used { display: inline-flex; align-items: center; gap: 3px; padding-inline: 5px 8px; border-radius: 4px; background: var(--chosen); color: var(--on-chosen); font-size: 12px; line-height: 20px }
 .services { display: flex; border: 1px solid var(--edge); border-radius: 6px }
 .services label { flex: 1; cursor: pointer }
+.shortcut .services label { flex: 0 1 auto }
 .services label + label { border-inline-start: 1px solid var(--edge) }
 .services input { position: absolute; opacity: 0 }
-.services span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 8px; border-radius: 5px }
-.services input:checked + span { background: var(--ink); color: var(--panel); font-weight: 600 }
+.services span { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; min-height: 30px; padding: 4px 12px; border-radius: 5px; text-align: center }
+.services label:hover input:not(:checked, :disabled) + span { background: var(--hover) }
+.services input:checked + span { background: var(--chosen); color: var(--on-chosen); font-weight: 600 }
 .services input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 3px }
 form { display: grid; gap: 4px }
-.loading { display: grid; gap: 8px }
-progress { appearance: none; width: 100%; height: 10px; border: 0 }
-progress::-webkit-progress-bar { border: 1px solid var(--edge); border-radius: 5px; background: var(--page) }
-progress::-webkit-progress-value { border-radius: 5px; background: var(--ink) }
 
-/* Windows replaces the colours, so the ones that say something have to be its own. */
-@media (forced-colors: active) {
-  .services input:checked + span, progress::-webkit-progress-value { forced-color-adjust: none; background: Highlight; color: HighlightText }
-}
+/* The download, with the taxi as far on the road as it is */
+.loading { display: grid; gap: 8px }
+.trip { position: relative; padding-top: 30px }
+.trip img { position: absolute; bottom: 7px; inset-inline-start: calc(var(--done) * (100% - 28px)); width: 28px; height: 28px }
+progress { appearance: none; display: block; width: 100%; height: 6px; border: 0 }
+progress::-webkit-progress-bar { border-radius: 3px; background: var(--line) }
+progress::-webkit-progress-value { border-radius: 3px; background: var(--chosen) }
 
 dialog { max-width: 400px; padding: 20px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: inherit }
-dialog::backdrop { background: #0008 }
+dialog::backdrop { background: #0d1626a6 }
 dialog h2 { font-size: 18px; line-height: 24px; margin-bottom: 6px }
 dialog .line { margin-top: 16px }
 
+/* Windows replaces the colours, so the ones that say something have to be its own. */
+@media (forced-colors: active) {
+  header { border-bottom: 1px solid }
+  .services input:checked + span, .used, progress::-webkit-progress-value, [role=switch]:checked { forced-color-adjust: none; background: Highlight; color: HighlightText }
+  [role=switch]::before { forced-color-adjust: none; background: ButtonText }
+  [role=switch]:checked::before { background: HighlightText }
+}
+
 @media (max-width: 480px) {
-  main { padding: 16px }
-  header img { width: 44px; height: 44px }
-  .row { grid-template-columns: 1fr }
-  .row > h2, .row .apart > div, .modes { padding-top: 0 }
+  header > div { padding-inline-start: 60px }
+  header > img { width: 46px; height: 46px }
+  .fork { --reach: 14px }
   .choice .head { flex-wrap: wrap }
-  .shortcut .services span { padding-inline: 8px; overflow-wrap: anywhere; hyphens: auto }
+  .services span { padding-inline: 8px; overflow-wrap: anywhere; hyphens: auto }
+  .row > .about + select { grid-column: 1 / -1; max-width: none }
 }

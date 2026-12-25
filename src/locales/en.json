@@ -26,7 +26,6 @@
       "mine": "Translating your text…",
       "undo": "Putting your text back…"
     },
-    "fromTo": "From {from} to {to}",
     "alreadyIn": "This is already in {language}",
     "nowIn": "Now in {language}",
     "unknown": "Unknown",
@@ -198,10 +197,8 @@
     "appsHint": "Works best in Discord. In apps that hide their text from Windows, like Gajim, WordTaxi uses your clipboard for a moment.",
     "everywhere": "In all other apps too, but only the shortcuts",
     "everywhereHint": "WordTaxi then watches for your shortcuts in every app that isn't full screen. There is no taxi there. To translate what you type in an app that hides its text, add it above.",
-    "taxi": "Taxi",
     "showTaxi": "Show a taxi beside what would be translated",
     "taxiHint": "Click it to translate, if you forget the keys. Beside messages, it shows only in Discord. In apps that hide their text, like Gajim, it never shows.",
-    "startup": "Startup",
     "startWithWindows": "Start with Windows",
     "startupHint": "WordTaxi then waits in the background, with its icon beside the clock.",
     "terms": "Terms & privacy"

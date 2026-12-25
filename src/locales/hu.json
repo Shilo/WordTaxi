@@ -26,7 +26,6 @@
       "mine": "A szöveged fordítása…",
       "undo": "A szöveged visszaállítása…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "Ez már {language} nyelvű",
     "nowIn": "Most {language} nyelvű",
     "unknown": "Ismeretlen",
@@ -339,10 +338,8 @@
     "appsHint": "A Discordban működik a legjobban. Az olyan alkalmazásokban, amelyek elrejtik a szövegüket a Windows elől (ilyen a Gajim), a WordTaxi egy pillanatra a vágólapodat használja.",
     "everywhere": "Minden más alkalmazásban is, de csak a gyorsbillentyűk",
     "everywhereHint": "Ilyenkor a WordTaxi minden olyan alkalmazásban figyeli a gyorsbillentyűidet, amely nem teljes képernyős. Ott nincs taxi. Ha egy alkalmazás elrejti a szövegét, add hozzá fent, hogy ott is lefordíthasd, amit írsz.",
-    "taxi": "Taxi",
     "showTaxi": "Taxi megjelenítése a lefordítható szöveg mellett",
     "taxiHint": "Ha elfelejted a billentyűket, kattints rá a fordításhoz. Üzenetek mellett csak a Discordban látszik. Az olyan alkalmazásokban, amelyek elrejtik a szövegüket (ilyen a Gajim), soha nem jelenik meg.",
-    "startup": "Indítás",
     "startWithWindows": "Indítás a Windowszal együtt",
     "startupHint": "Ilyenkor a WordTaxi a háttérben vár, az ikonja pedig az óra mellett van.",
     "terms": "Feltételek és adatvédelem"

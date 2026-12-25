@@ -26,7 +26,6 @@
       "mine": "Översätter din text…",
       "undo": "Lägger tillbaka din text…"
     },
-    "fromTo": "Från {from} till {to}",
     "alreadyIn": "Det här är redan på {language}",
     "nowIn": "Nu på {language}",
     "unknown": "Okänt",
@@ -339,10 +338,8 @@
     "appsHint": "Fungerar bäst i Discord. I appar som döljer sin text för Windows, som Gajim, använder WordTaxi ditt urklipp en kort stund.",
     "everywhere": "Även i alla andra appar, men bara kortkommandona",
     "everywhereHint": "WordTaxi håller då koll på dina kortkommandon i alla appar som inte är i helskärm. Där visas ingen taxi. Vill du översätta det du skriver i en app som döljer sin text lägger du till appen ovanför.",
-    "taxi": "Taxi",
     "showTaxi": "Visa en taxi bredvid det som skulle översättas",
     "taxiHint": "Klicka på den för att översätta om du glömmer tangenterna. Bredvid meddelanden visas den bara i Discord. I appar som döljer sin text, som Gajim, visas den aldrig.",
-    "startup": "Autostart",
     "startWithWindows": "Starta med Windows",
     "startupHint": "WordTaxi väntar då i bakgrunden, med sin ikon bredvid klockan.",
     "terms": "Villkor och integritet"

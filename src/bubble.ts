@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
 import smallTaxi from '../src-tauri/icons/icon-small.svg';
 import type { WhisperKey } from 'whisper-i18n';
-import { apart, h, icon, keys, type Gesture } from './dom';
+import { apart, h, icon, keys, road, type Gesture } from './dom';
 import { formatted, outlined, plain, type Marked } from './marked';
 import { fill, inOrder, languageName, speak, subscribe, t, together } from './i18n';
 import { failureText, isHint, offerText, type Failure } from './text';
@@ -28,7 +28,7 @@ let number = 0;
 /** Room around the bubble for its shadow. */
 const EDGE = 10;
 /** The height of a line of the translation. */
-const LINE = 23;
+const LINE = 24;
 
 /** The lines after which the text gets more room to the side. */
 const MANY = 6;
@@ -126,12 +126,14 @@ const translated = (text: Marked) =>
 const expected = (text: Marked) => h('div', { class: 'text main-text expected', 'aria-hidden': 'true' }, ...outlined(text));
 
 const openSettings = () => invoke('show_settings');
-/** The line with the taxi, which also opens the settings. The small drawing is pixel for pixel, so it
- * is only for screens at 100%. */
+/** The line with the taxi, which also opens the settings. While it is busy, the road moves past it: the
+ * taxi itself stays, because it is a button. The small drawing is pixel for pixel, so it is only for
+ * screens at 100%. */
 const status = (look: string, ...content: Content[]) =>
   h('div', { class: `status ${look}` },
     h('button', { class: 'taxi', title: t('bubble.settings'), 'aria-label': t('bubble.settings'), onclick: openSettings },
       h('img', { src: taxi, srcset: `${smallTaxi} 1x, ${taxi} 1.25x`, alt: '' })),
+    look === 'busy' && road(),
     ...content);
 /** The line under the text, with what they open in it. It stays the same while more comes under it. */
 const foot = (about: unknown[], content: () => Content[]) =>
@@ -141,10 +143,23 @@ const tool = (name: string, picture: Node, act: (button: HTMLButtonElement) => u
   return button;
 };
 const copier = (name: string, command: string) => tool(name, icon('copy'), (button) => {
+  copying = button;
   void invoke(command);
-  button.replaceChildren(icon('tick'));
-  setTimeout(() => button.replaceChildren(icon('copy')), 1500);
 });
+/** The button they pressed to copy something. */
+let copying: HTMLElement | null = null;
+/** The app says how it went. If it failed, the text has to stay, because it may be the only one left. */
+function copied(why: Failure | null) {
+  const button = copying;
+  copying = null;
+  box.querySelector('.uncopied')?.remove();
+  if (why) box.firstElementChild!.append(h('p', { class: 'uncopied', role: 'alert' }, icon('alert'), together(...failureText(why))));
+  else if (button) {
+    button.replaceChildren(icon('tick'));
+    setTimeout(() => button.replaceChildren(icon('copy')), 1500);
+  }
+  fit();
+}
 /** In every bubble, always in the same place. */
 const corner = () =>
   h('div', { class: 'corner' },
@@ -196,6 +211,8 @@ function picker(language: string | null, label: WhisperKey, other: string | null
       if (!known.length) known = await invoke<string[]>('languages');
       list?.remove();
       list = languages(known.filter((l) => l !== language && l !== other), 999, command);
+      // This one also changes what WordTaxi itself speaks.
+      if (command === 'bubble_pick_to') list.prepend(h('p', { class: 'soft' }, t('settings.languageHint')));
       if (open) {
         const line = pick.closest('.status')!;
         line.parentElement!.append(list);
@@ -263,10 +280,8 @@ function show(bubble: Bubble) {
     case 'read': {
       const { reply, from, to, source, canSelect, canReply } = bubble;
       const line = foot([from, to, source, canSelect, canReply], () => [
-          ...fill('bubble.fromTo', {
-            from: picker(from, 'bubble.changeFrom', to),
-            to: picker(to, 'bubble.changeTo', from, 'bubble_pick_to'),
-          }),
+          picker(from, 'bubble.changeFrom', to), road(), icon('to'),
+          picker(to, 'bubble.changeTo', from, 'bubble_pick_to'),
           h('span', { class: 'tools' },
             source === 'screen' && about(canSelect),
             copier(t('bubble.copyTranslation'), 'bubble_copy'),
@@ -327,6 +342,7 @@ void listen<Bubble & { number: number }>('bubble', ({ payload }) => {
   last = payload;
   show(payload);
 });
+void listen<Failure | null>('copied', ({ payload }) => copied(payload));
 void listen<number>('room', ({ payload }) => { room = payload; });
 // This window is always there, so it also tells the menu of the icon beside the clock what to say.
 subscribe(() => {

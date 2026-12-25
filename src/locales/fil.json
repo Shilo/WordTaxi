@@ -26,7 +26,6 @@
       "mine": "Tina-translate ang text mo…",
       "undo": "Ibinabalik ang text mo…"
     },
-    "fromTo": "Mula {from} patungong {to}",
     "alreadyIn": "Nasa {language} na ito",
     "nowIn": "Nasa {language} na ngayon",
     "unknown": "Di matukoy",
@@ -339,10 +338,8 @@
     "appsHint": "Pinakamaganda ang takbo sa Discord. Sa mga app na itinatago ang text nila sa Windows, gaya ng Gajim, saglit na ginagamit ng WordTaxi ang clipboard mo.",
     "everywhere": "Sa lahat ng iba pang app din, pero mga shortcut lang",
     "everywhereHint": "Hihintayin ng WordTaxi ang mga shortcut mo sa bawat app na hindi naka-full screen. Walang taxi roon. Para ma-translate ang tina-type mo sa app na itinatago ang text nito, idagdag ang app sa itaas.",
-    "taxi": "Taxi",
     "showTaxi": "Magpakita ng taxi sa tabi ng ita-translate",
     "taxiHint": "I-click ito para mag-translate kung nakalimutan mo ang mga key. Sa tabi ng mga mensahe, sa Discord lang ito lumalabas. Sa mga app na itinatago ang text nila, gaya ng Gajim, hindi ito lumalabas kailanman.",
-    "startup": "Pagsisimula",
     "startWithWindows": "Magsimula kasabay ng Windows",
     "startupHint": "Maghihintay ang WordTaxi sa background, at nasa tabi ng orasan ang icon nito.",
     "terms": "Mga tuntunin at privacy"

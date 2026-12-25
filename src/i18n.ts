@@ -47,9 +47,9 @@ export function languageName(language: string, own = false) {
 }
 export const inOrder = (names: string[]) => names.sort(intl('Collator', undefined, here()).compare);
 export const listed = (names: string[], type: 'conjunction' | 'unit' = 'conjunction') => intl('ListFormat', { type }, here()).format(names);
-/** Kept together, because "1.4 GB" would turn around in a sentence from right to left. */
+/** Kept together, because "1.4 GB" would turn around in a sentence from right to left, or end up on two lines. */
 export const measure = (value: number, unit: 'second' | 'gigabyte') =>
-  `\u2068${formatNumber(value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }, here())}\u2069`;
+  `\u2068${formatNumber(value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }, here()).replace(' ', '\u00a0')}\u2069`;
 /** One sentence after the other. Chinese and Japanese have no space between them. */
 export const together = (...sentences: string[]) =>
   sentences.filter(Boolean).reduce((all, next) => all + (all.endsWith('。') ? '' : ' ') + next, '').trim();

@@ -1,23 +1,30 @@
-/* WordTaxi's look. Taxi yellow means "press this": the keys, and the one button to press next.
-   It is always a filled area with dark text, because on white it is too pale for text and lines. */
+/* WordTaxi's look: airmail. Pale blue paper by day, night blue in the dark, and deep blue for what is
+   chosen. Taxi yellow means "press this": the keys, and the one button to press next. It is always a
+   filled area with dark text, because on paper it is too pale for text and lines. See DESIGN.md. */
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f4f3f0, #171611);
-  --panel: light-dark(#fff, #23211b);
-  --hover: light-dark(#eceae4, #312e26);
-  --line: light-dark(#dcd9d1, #3a372e);
-  --edge: #8a8473;
-  --ink: light-dark(#1f1b12, #f4f2ec);
-  --soft: light-dark(#625d52, #b5b0a3);
+  --page: light-dark(#dfe9f4, #0d1626);
+  --panel: light-dark(#fbfdff, #17233a);
+  --hover: light-dark(#dfe9f5, #24344f);
+  --line: light-dark(#c5d3e3, #2e405e);
+  --edge: light-dark(#677b95, #7a8eac);
+  --ink: light-dark(#13233b, #eef4fc);
+  --soft: light-dark(#4a5c75, #abbbd2);
+  --band: light-dark(#123a72, #17427f);
+  --on-band: #fff;
+  --soft-on-band: #c9dbf3;
+  --chosen: light-dark(#123a72, #bcd4f7);
+  --on-chosen: light-dark(#fff, #0d1626);
   --taxi: #ffc21a;
   --taxi-hover: #ffd45c;
   --on-taxi: #1f1b12;
-  --bad: light-dark(#b3261e, #ff9d94);
-  --link: light-dark(#0b57a4, #8ab8f0);
-  --good: light-dark(#25753a, #7fd18b);
-  font: 15px/22px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --bad: light-dark(#b3261e, #ffa69e);
+  --good: light-dark(#1c6b45, #7fd6a4);
+  --link: light-dark(#1a52a3, #9cc3fa);
+  --quick: .16s cubic-bezier(.2, .8, .2, 1);
+  font: 14px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);
-  accent-color: var(--ink);
+  accent-color: var(--chosen);
   scrollbar-color: var(--edge) transparent;
 }
 * { box-sizing: border-box; min-width: 0 }
@@ -28,35 +35,57 @@ body, h1, h2, h3, p { margin: 0 }
 button, select, input { font: inherit; color: inherit }
 button, select { cursor: pointer }
 .plain, .main, .black, select, input[type=password], input[type=text] {
-  min-height: 34px;
+  min-height: 32px;
   padding: 5px 12px;
   border: 1px solid var(--edge);
   border-radius: 6px;
-  background: var(--panel);
+  background-color: var(--panel);
+  transition: background-color var(--quick);
 }
-.plain, .main, .black { flex: none; white-space: nowrap }
+/* On one line if there is room. Some languages need far more of it. */
+.plain, .main, .black { flex: none; max-width: 100% }
 .plain:hover, select:hover { background-color: var(--hover) }
-.main { border-color: light-dark(var(--on-taxi), var(--taxi)); background: var(--taxi); color: var(--on-taxi); font-weight: 600 }
-.main:hover { background: var(--taxi-hover) }
+.main { border-color: light-dark(var(--on-taxi), var(--taxi)); background-color: var(--taxi); color: var(--on-taxi); font-weight: 600 }
+.main:hover { background-color: var(--taxi-hover) }
 button:active { transform: translateY(1px) }
-button:disabled { opacity: .55; cursor: default; transform: none }
+button:disabled, select:disabled, input:disabled { opacity: .55; cursor: default; transform: none }
 
 .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
 /* Arrows that point along the text */
-[dir=rtl] :is(.icon-back, .icon-reply, .icon-out) { transform: scaleX(-1) }
-.icon-alert { width: 18px; height: 18px; margin-top: 2px; fill: var(--bad); fill-rule: evenodd; stroke: none }
+[dir=rtl] :is(.icon-back, .icon-reply, .icon-out, .icon-to) { transform: scaleX(-1) }
+.icon-alert { width: 18px; height: 18px; margin-top: 1px; fill: var(--bad); fill-rule: evenodd; stroke: none }
 .soft { color: var(--soft); font-size: 13px; line-height: 18px }
+
+/* The road between two languages. Its lines move past the taxi while it is busy. */
+.road { --dash: 12px; flex: none; position: relative; overflow: hidden; height: 2px }
+.road::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(-1 * var(--dash)); /* it moves to either side */
+  background: repeating-linear-gradient(90deg, var(--road, var(--edge)) 0 7px, transparent 7px var(--dash));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .busy .road::before { animation: drive .45s linear infinite }
+  [dir=rtl] .busy .road::before { animation-direction: reverse }
+  @keyframes drive { to { transform: translateX(calc(-1 * var(--dash))) } }
+}
 
 .keys { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13px }
 kbd {
   flex: none;
   min-width: 24px;
-  padding: 0 6px;
+  padding: 0 7px;
   border: 1px solid var(--edge);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--panel);
   color: var(--ink);
   font: 600 13px/20px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   text-align: center;
+}
+
+/* Windows replaces the colours, so what is only a coloured area has to use its own. */
+@media (forced-colors: active) {
+  .road::before { forced-color-adjust: none; --road: CanvasText }
 }

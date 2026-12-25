@@ -26,7 +26,6 @@
       "mine": "Menerjemahkan teksmu…",
       "undo": "Mengembalikan teksmu…"
     },
-    "fromTo": "Dari {from} ke {to}",
     "alreadyIn": "Ini sudah dalam bahasa {language}",
     "nowIn": "Sekarang dalam bahasa {language}",
     "unknown": "Tidak diketahui",
@@ -338,10 +337,8 @@
     "appsHint": "Paling lancar di Discord. Di aplikasi yang menyembunyikan teksnya dari Windows, seperti Gajim, WordTaxi memakai papan klipmu sebentar.",
     "everywhere": "Di semua aplikasi lain juga, tapi hanya pintasannya",
     "everywhereHint": "WordTaxi akan menunggu pintasanmu di setiap aplikasi yang tidak dalam mode layar penuh. Di sana tidak ada taksi. Untuk menerjemahkan ketikanmu di aplikasi yang menyembunyikan teksnya, tambahkan aplikasi itu di atas.",
-    "taxi": "Taksi",
     "showTaxi": "Tampilkan taksi di samping teks yang akan diterjemahkan",
     "taxiHint": "Klik taksinya untuk menerjemahkan jika kamu lupa tombolnya. Di samping pesan, taksi hanya muncul di Discord. Di aplikasi yang menyembunyikan teksnya, seperti Gajim, taksi tidak pernah muncul.",
-    "startup": "Mulai otomatis",
     "startWithWindows": "Jalankan saat Windows dimulai",
     "startupHint": "WordTaxi akan menunggu di latar belakang, dengan ikonnya di samping jam.",
     "terms": "Ketentuan & privasi"

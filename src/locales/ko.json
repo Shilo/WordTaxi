@@ -26,7 +26,6 @@
       "mine": "입력한 글 번역 중…",
       "undo": "원래 글로 되돌리는 중…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "이미 {language} 글이에요",
     "nowIn": "{language} 번역 완료",
     "unknown": "알 수 없음",
@@ -338,10 +337,8 @@
     "appsHint": "Discord에서 가장 잘 작동해요. Gajim처럼 Windows에서 텍스트를 읽을 수 없는 앱에서는 클립보드를 잠깐 사용해요.",
     "everywhere": "다른 모든 앱에서도 사용(단축키만)",
     "everywhereHint": "전체 화면이 아닌 모든 앱에서 WordTaxi가 단축키에 반응해요. 이런 앱에는 택시가 나타나지 않아요. 텍스트를 읽을 수 없는 앱에서 입력한 글을 번역하려면 그 앱을 위에 추가하세요.",
-    "taxi": "택시",
     "showTaxi": "번역할 텍스트 옆에 택시 표시",
     "taxiHint": "단축키가 기억나지 않을 때 택시를 클릭하면 번역돼요. 메시지 옆에는 Discord에서만 나타나요. Gajim처럼 텍스트를 읽을 수 없는 앱에는 나타나지 않아요.",
-    "startup": "자동 실행",
     "startWithWindows": "Windows 시작 시 실행",
     "startupHint": "WordTaxi가 백그라운드에서 기다려요. 아이콘은 시계 옆에 있어요.",
     "terms": "약관 및 개인정보"

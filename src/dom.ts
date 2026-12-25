@@ -25,6 +25,7 @@ const icons = {
   back: 'M13 8H3M7 4L3 8l4 4',
   pen: 'M3 13l.6-2.8L10.8 3l2.2 2.2-7.2 7.2ZM9.2 4.6l2.2 2.2',
   out: 'M6 4h6v6M12 4L4 12',
+  to: 'M6 4l4 4-4 4',
   file: 'M9.25 1.75H4.5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5ZM9.25 1.75V5h3.25M6 8.25h4M6 11h4',
   tick: 'M3.5 8.5l3 3 6-7',
   copy: 'M6 5.5h7.5V14H6ZM10 5.5V2H2.5v8.5H6',
@@ -45,6 +46,9 @@ export function icon(name: keyof typeof icons) {
   svg.append(path);
   return svg;
 }
+
+/** The dashed line that the words travel along. */
+export const road = () => h('span', { class: 'road', 'aria-hidden': 'true' });
 
 /** Keeps someone's words in their own direction, such as Hebrew inside a sentence in English. */
 export const apart = (text: string) => `\u2068${text}\u2069`;

@@ -46,6 +46,7 @@ async function open(now: object, more: Commands = {}) {
   asked.length = 0;
   document.body.innerHTML = '<main id="settings"></main><p id="spoken" role="status"></p>';
   await import('./settings');
+  if (at('edit')?.getAttribute('aria-expanded') === 'false') at('edit').click(); // most tests need the shortcuts
   return (next: object) => { current = next; };
 }
 const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -335,7 +336,7 @@ test('says what decides while both are the same, and resets', async () => {
   at('reset').focus();
   button('Reset')!.click();
   await settle();
-  expect(focused()).toBe('try');
+  expect(focused()).toBe('edit');
   expect(text()).toContain('Same for both');
   expect(button('Reset')).toBeUndefined();
 });

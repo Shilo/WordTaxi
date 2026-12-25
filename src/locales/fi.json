@@ -26,7 +26,6 @@
       "mine": "Käännetään tekstiäsi…",
       "undo": "Palautetaan tekstiäsi…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "Kieli on jo {language}",
     "nowIn": "Kieli on nyt {language}",
     "unknown": "Tuntematon",
@@ -339,10 +338,8 @@
     "appsHint": "Toimii parhaiten Discordissa. Sovelluksissa, jotka piilottavat tekstinsä Windowsilta, kuten Gajimissa, WordTaxi käyttää leikepöytääsi pienen hetken.",
     "everywhere": "Myös kaikissa muissa sovelluksissa, mutta vain pikanäppäimet",
     "everywhereHint": "Silloin WordTaxi seuraa pikanäppäimiäsi kaikissa sovelluksissa, jotka eivät ole koko näytön tilassa. Taksia ei siellä ole. Jos haluat kääntää kirjoittamasi tekstin sovelluksessa, joka piilottaa tekstinsä, lisää sovellus yllä olevaan luetteloon.",
-    "taxi": "Taksi",
     "showTaxi": "Näytä taksi käännettävän tekstin vieressä",
     "taxiHint": "Jos unohdat näppäimet, käännä napsauttamalla sitä. Viestien vieressä se näkyy vain Discordissa. Sovelluksissa, jotka piilottavat tekstinsä, kuten Gajimissa, se ei näy koskaan.",
-    "startup": "Käynnistys",
     "startWithWindows": "Käynnistä Windowsin mukana",
     "startupHint": "Silloin WordTaxi odottaa taustalla, ja sen kuvake on kellon vieressä.",
     "terms": "Ehdot ja tietosuoja"

@@ -26,7 +26,6 @@
       "mine": "Prevođenje tvog teksta…",
       "undo": "Vraćanje tvog teksta…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "Ovo je već {language}",
     "nowIn": "Sada je {language}",
     "unknown": "Nepoznato",
@@ -340,10 +339,8 @@
     "appsHint": "Najbolje radi u Discordu. U aplikacijama koje skrivaju svoj tekst od Windowsa, kao što je Gajim, WordTaxi nakratko koristi međuspremnik.",
     "everywhere": "I u svim ostalim aplikacijama, ali samo prečaci",
     "everywhereHint": "WordTaxi tada prati tvoje prečace u svakoj aplikaciji koja nije preko cijelog zaslona. Ondje nema taksija. Ako želiš prevoditi ono što pišeš u aplikaciji koja skriva svoj tekst, dodaj je gore.",
-    "taxi": "Taksi",
     "showTaxi": "Prikaži taksi uz tekst koji bi se preveo",
     "taxiHint": "Ako zaboraviš tipke, klikni ga za prijevod. Uz poruke se prikazuje samo u Discordu. U aplikacijama koje skrivaju svoj tekst, kao što je Gajim, nikad se ne prikazuje.",
-    "startup": "Pokretanje",
     "startWithWindows": "Pokreni zajedno s Windowsima",
     "startupHint": "WordTaxi tada čeka u pozadini, a ikona mu je pokraj sata.",
     "terms": "Uvjeti i privatnost"

@@ -26,7 +26,6 @@
       "mine": "Đang dịch nội dung của bạn…",
       "undo": "Đang trả lại nội dung của bạn…"
     },
-    "fromTo": "Từ {from} sang {to}",
     "alreadyIn": "Đây đã là {language} rồi",
     "nowIn": "Đã dịch sang {language}",
     "unknown": "Không rõ",
@@ -338,10 +337,8 @@
     "appsHint": "Hoạt động tốt nhất trong Discord. Trong các ứng dụng ẩn nội dung với Windows, như Gajim, WordTaxi sẽ dùng bảng nhớ tạm của bạn trong chốc lát.",
     "everywhere": "Cả trong mọi ứng dụng khác, nhưng chỉ có phím tắt",
     "everywhereHint": "Khi đó WordTaxi sẽ chờ phím tắt của bạn trong mọi ứng dụng không mở toàn màn hình. Ở đó không có taxi. Để dịch nội dung bạn gõ trong ứng dụng ẩn nội dung, hãy thêm ứng dụng đó ở trên.",
-    "taxi": "Taxi",
     "showTaxi": "Hiện taxi bên cạnh nội dung sẽ được dịch",
     "taxiHint": "Nhấp vào taxi để dịch nếu bạn quên phím tắt. Bên cạnh tin nhắn, taxi chỉ hiện trong Discord. Trong các ứng dụng ẩn nội dung, như Gajim, taxi không bao giờ hiện.",
-    "startup": "Khởi động",
     "startWithWindows": "Khởi động cùng Windows",
     "startupHint": "Khi đó WordTaxi sẽ chờ sẵn trong nền, với biểu tượng bên cạnh đồng hồ.",
     "terms": "Điều khoản và quyền riêng tư"

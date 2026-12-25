@@ -26,7 +26,6 @@
       "mine": "Traduction de votre texte…",
       "undo": "Remise en place de votre texte…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "C’est déjà en {language}",
     "nowIn": "Maintenant en {language}",
     "unknown": "langue inconnue",
@@ -339,10 +338,8 @@
     "appsHint": "Fonctionne au mieux dans Discord. Dans les applis qui cachent leur texte à Windows, comme Gajim, WordTaxi utilise votre presse-papiers un court instant.",
     "everywhere": "Dans toutes les autres applis aussi, mais seulement les raccourcis",
     "everywhereHint": "WordTaxi guette alors vos raccourcis dans toutes les applis qui ne sont pas en plein écran. Le taxi n’y apparaît pas. Pour traduire ce que vous écrivez dans une appli qui cache son texte, ajoutez-la ci-dessus.",
-    "taxi": "Taxi",
     "showTaxi": "Afficher un taxi à côté de ce qui serait traduit",
     "taxiHint": "Cliquez dessus pour traduire, si vous oubliez les touches. À côté des messages, il n’apparaît que dans Discord. Dans les applis qui cachent leur texte, comme Gajim, il n’apparaît jamais.",
-    "startup": "Démarrage",
     "startWithWindows": "Démarrer avec Windows",
     "startupHint": "WordTaxi attend alors en arrière-plan, avec son icône à côté de l’horloge.",
     "terms": "Conditions et confidentialité"

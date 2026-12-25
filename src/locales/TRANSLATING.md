@@ -29,7 +29,7 @@ Use one word for each, everywhere.
 | press once | One press of a key. |
 | point at | Move the mouse pointer over it. No click. |
 | shortcut | Keys that do something. |
-| taxi | The small picture of a taxi that appears beside a text. Also the name of its setting. |
+| taxi | The small picture of a taxi that appears beside a text. |
 | bubble | Never said to the user. |
 | sign in / sign out | With an account. |
 | model | An AI model. |
@@ -42,7 +42,7 @@ Use one word for each, everywhere.
 
 ## Placeholders
 
-`{from}`, `{to}` and `{language}` in `bubble` are buttons with a language's name as it stands alone in a list ("Spanish"), so the sentence must work without changing its form. If the grammar doesn't allow that, use a form with a colon or an arrow, such as "{from} → {to}". `{keys}` are drawings of keys.
+`{language}` in `bubble` is a button with a language's name as it stands alone in a list ("Spanish"), so the sentence must work without changing its form. If the grammar doesn't allow that, use a form with a colon. `{keys}` are drawings of keys.
 
 ## Languages
 

@@ -46,9 +46,24 @@ test('a reading can be copied and closed', () => {
   show(reading);
   expect(box().textContent).toContain('lol no way');
   button('Copy translation')!.click();
+  expect(box().querySelector('.icon-tick'), 'not before the app has done it').toBeNull();
+  events.copied({ payload: null });
   expect(box().querySelector('.icon-tick')).not.toBeNull();
   button('Close')!.click();
   expect(commands()).toEqual(['bubble_copy', 'bubble_close']);
+});
+
+test('a copy that fails says so, and the text stays to try again', () => {
+  show({ kind: 'offer', why: 'changed', mine: true, text: 'my own words' });
+  const copy = () => button('Copy your text')!.click();
+  copy();
+  events.copied({ payload: { code: 'copy', detail: 'busy' } });
+  expect(box().querySelector('[role=alert]')!.textContent).toBe("Couldn't copy. (busy)");
+  expect(box().textContent).toContain('my own words');
+  copy();
+  expect(commands()).toEqual(['bubble_copy', 'bubble_copy']);
+  events.copied({ payload: { code: 'copy', detail: 'busy' } });
+  expect(box().querySelectorAll('[role=alert]'), 'once').toHaveLength(1);
 });
 
 test('the language of a message can be corrected, also when it seems to be your own', async () => {
@@ -171,6 +186,7 @@ test('it shows what it translates, and after a click all of it with a copy butto
   expect(line().getAttribute('aria-expanded'), 'the bubble only changed').toBe('true');
   button('Copy original')!.click();
   expect(commands()).toEqual(['bubble_copy_original']);
+  events.copied({ payload: null });
   expect(box().querySelector('.icon-tick')).not.toBeNull();
   line().click();
   expect(button('Copy original')).toBeUndefined();
@@ -243,19 +259,19 @@ test('it keeps room for the translation of a message, but not for that of your o
 });
 
 test('a long text makes it wider, and it does not get narrower before another message', () => {
-  let height = 7 * 23;
+  let height = 7 * 24;
   const measured = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height);
   show(reading);
   expect(box().className).toBe('wide');
-  expect(asked.at(-1)![1].least).toBe(20 - 2 * 23); // all but five lines can scroll away
-  height = 23;
+  expect(asked.at(-1)![1].least).toBe(20 - 2 * 24); // all but five lines can scroll away
+  height = 24;
   show({ ...reading, text: 'nope' });
   expect(box().className).toBe('wide');
   show({ ...reading, original: 'hola' });
   expect(box().className).toBe('');
   // Its lines would break in other places while they read them.
   box().querySelector<HTMLButtonElement>('.words')!.click();
-  height = 7 * 23;
+  height = 7 * 24;
   show({ ...reading, original: 'hola', text: 'something long' });
   expect(box().className).toBe('');
   measured.mockRestore();

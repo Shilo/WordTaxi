@@ -26,7 +26,6 @@
       "mine": "Dein Text wird übersetzt…",
       "undo": "Dein Text wird zurückgeholt…"
     },
-    "fromTo": "Von {from} nach {to}",
     "alreadyIn": "Das ist schon auf {language}",
     "nowIn": "Jetzt auf {language}",
     "unknown": "Unbekannt",
@@ -339,10 +338,8 @@
     "appsHint": "Funktioniert am besten in Discord. In Apps, die ihren Text vor Windows verbergen, wie Gajim, nutzt WordTaxi kurz deine Zwischenablage.",
     "everywhere": "Auch in allen anderen Apps, aber nur die Tastenkürzel",
     "everywhereHint": "WordTaxi achtet dann in jeder App, die nicht im Vollbild ist, auf deine Tastenkürzel. Ein Taxi gibt es dort nicht. Willst du übersetzen, was du in einer App schreibst, die ihren Text verbirgt, dann füg sie oben hinzu.",
-    "taxi": "Taxi",
     "showTaxi": "Ein Taxi neben dem Text zeigen, der übersetzt würde",
     "taxiHint": "Klick es zum Übersetzen an, falls du die Tasten vergisst. Neben Nachrichten erscheint es nur in Discord. In Apps, die ihren Text verbergen, wie Gajim, erscheint es nie.",
-    "startup": "Autostart",
     "startWithWindows": "Mit Windows starten",
     "startupHint": "WordTaxi wartet dann im Hintergrund, mit seinem Symbol neben der Uhr.",
     "terms": "Bedingungen & Datenschutz"

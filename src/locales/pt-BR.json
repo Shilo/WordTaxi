@@ -26,7 +26,6 @@
       "mine": "Traduzindo seu texto…",
       "undo": "Trazendo seu texto de volta…"
     },
-    "fromTo": "De {from} para {to}",
     "alreadyIn": "Já está em {language}",
     "nowIn": "Agora em {language}",
     "unknown": "idioma desconhecido",
@@ -339,10 +338,8 @@
     "appsHint": "Funciona melhor no Discord. Nos apps que não mostram o texto ao Windows, como o Gajim, o WordTaxi usa sua área de transferência por um momento.",
     "everywhere": "Também em todos os outros apps, mas só os atalhos",
     "everywhereHint": "Assim, o WordTaxi fica atento aos seus atalhos em todos os apps que não estão em tela cheia. Neles o táxi não aparece. Para traduzir o que você escreve em um app que esconde o texto, adicione esse app acima.",
-    "taxi": "Táxi",
     "showTaxi": "Mostrar um táxi ao lado do que seria traduzido",
     "taxiHint": "Clique nele para traduzir, se esquecer as teclas. Ao lado das mensagens, ele só aparece no Discord. Nos apps que escondem o texto, como o Gajim, ele nunca aparece.",
-    "startup": "Inicialização",
     "startWithWindows": "Iniciar com o Windows",
     "startupHint": "Assim, o WordTaxi espera em segundo plano, com o ícone ao lado do relógio.",
     "terms": "Termos e privacidade"

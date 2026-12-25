@@ -26,7 +26,6 @@
       "mine": "Metniniz çevriliyor…",
       "undo": "Metniniz geri getiriliyor…"
     },
-    "fromTo": "{from} → {to}",
     "alreadyIn": "Bu zaten {language}",
     "nowIn": "Artık {language}",
     "unknown": "Bilinmeyen dil",
@@ -339,10 +338,8 @@
     "appsHint": "En iyi Discord’da çalışır. Gajim gibi metnini Windows’tan gizleyen uygulamalarda WordTaxi kısa bir süre panonuzu kullanır.",
     "everywhere": "Diğer tüm uygulamalarda da, ama yalnızca kısayollar",
     "everywhereHint": "O zaman WordTaxi, tam ekran olmayan her uygulamada kısayollarınızı bekler. Oralarda taksi görünmez. Metnini gizleyen bir uygulamada yazdıklarınızı çevirmek için o uygulamayı yukarıdan ekleyin.",
-    "taxi": "Taksi",
     "showTaxi": "Çevrilecek metnin yanında bir taksi göster",
     "taxiHint": "Tuşları unutursanız çevirmek için ona tıklayın. Mesajların yanında yalnızca Discord’da görünür. Gajim gibi metnini gizleyen uygulamalarda hiç görünmez.",
-    "startup": "Başlangıç",
     "startWithWindows": "Windows ile birlikte başlat",
     "startupHint": "O zaman WordTaxi arka planda bekler, simgesi de saatin yanında durur.",
     "terms": "Koşullar ve gizlilik"

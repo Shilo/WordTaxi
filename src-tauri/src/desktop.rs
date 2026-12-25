@@ -815,17 +815,16 @@ impl Worker {
                     Some(Shown::Read(r)) => (copied(&r.found, &r.text), false),
                     _ => return,
                 };
-                match copy(&text) {
-                    Ok(()) if done => self.hide(),
-                    Ok(()) => {}
-                    Err(failure) => self.note(failure.code, failure.detail),
+                let failure = copy(&text).err();
+                if done && failure.is_none() {
+                    self.hide();
+                } else {
+                    self.say_copied(failure);
                 }
             }
             Event::CopyOriginal => {
-                if let Some(text) = self.original()
-                    && let Err(failure) = copy(&text)
-                {
-                    self.note(failure.code, failure.detail);
+                if let Some(text) = self.original() {
+                    self.say_copied(copy(&text).err());
                 }
             }
             Event::Reply => self.reply(),
@@ -1580,6 +1579,11 @@ impl Worker {
         let detail = failure.detail;
         self.settle(); // a click from before it was there isn't about it
         self.show(Shown::Note(end), Bubble::Note { code, detail, fix });
+    }
+
+    /// The bubble stays as it is if that failed: it may have the only copy of the text.
+    fn say_copied(&self, failure: Option<Failure>) {
+        let _ = self.handle.emit_to("bubble", "copied", failure);
     }
 
     fn show(&mut self, shown: Shown, bubble: Bubble) {

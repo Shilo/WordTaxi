@@ -26,7 +26,6 @@
       "mine": "翻譯緊你嘅文字…",
       "undo": "還原緊你嘅文字…"
     },
-    "fromTo": "由{from}譯做{to}",
     "alreadyIn": "本身已經係{language}",
     "nowIn": "已經譯做{language}",
     "unknown": "未知語言",
@@ -338,10 +337,8 @@
     "appsHint": "喺 Discord 效果最好。有啲 app（例如 Gajim）唔畀 Windows 讀取文字，WordTaxi 就會短暫用一用你嘅剪貼簿。",
     "everywhere": "其他所有 app 都用得，但淨係得快捷鍵",
     "everywhereHint": "WordTaxi 會喺所有唔係全螢幕嘅 app 度留意你嘅快捷鍵，嗰度唔會有的士。如果有 app 收埋咗文字，想翻譯你喺入面打嘅嘢，就將佢加喺上面。",
-    "taxi": "的士",
     "showTaxi": "喺要翻譯嘅內容旁邊顯示的士",
     "taxiHint": "唔記得快捷鍵嗰陣，撳佢就可以翻譯。淨係喺 Discord，佢先會喺訊息旁邊出現。喺收埋文字嘅 app（例如 Gajim）度，佢唔會出現。",
-    "startup": "開機啟動",
     "startWithWindows": "同 Windows 一齊啟動",
     "startupHint": "WordTaxi 會喺背景待命，圖示喺時鐘旁邊。",
     "terms": "條款同私隱"

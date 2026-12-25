@@ -26,7 +26,6 @@
       "mine": "Se traduce textul tău…",
       "undo": "Se pune la loc textul tău…"
     },
-    "fromTo": "Din {from} în {to}",
     "alreadyIn": "Este deja în {language}",
     "nowIn": "Acum în {language}",
     "unknown": "limbă necunoscută",
@@ -340,10 +339,8 @@
     "appsHint": "Funcționează cel mai bine în Discord. În aplicațiile care își ascund textul de Windows, cum e Gajim, WordTaxi folosește clipboardul pentru o clipă.",
     "everywhere": "Și în toate celelalte aplicații, dar numai comenzile rapide",
     "everywhereHint": "WordTaxi urmărește atunci comenzile tale rapide în toate aplicațiile care nu sunt pe tot ecranul. Acolo nu apare taxiul. Ca să traduci ce scrii într-o aplicație care își ascunde textul, adaug-o mai sus.",
-    "taxi": "Taxi",
     "showTaxi": "Arată un taxi lângă ce ar fi tradus",
     "taxiHint": "Dă clic pe el ca să traduci, dacă uiți tastele. Lângă mesaje apare numai în Discord. În aplicațiile care își ascund textul, cum e Gajim, nu apare niciodată.",
-    "startup": "Pornire",
     "startWithWindows": "Pornește odată cu Windows",
     "startupHint": "WordTaxi așteaptă atunci în fundal, cu pictograma lângă ceas.",
     "terms": "Termeni și confidențialitate"

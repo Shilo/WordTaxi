@@ -26,7 +26,6 @@
       "mine": "正在翻译你的文字…",
       "undo": "正在恢复你的文字…"
     },
-    "fromTo": "从{from}译为{to}",
     "alreadyIn": "本来就是{language}",
     "nowIn": "已译为{language}",
     "unknown": "未知语言",
@@ -338,10 +337,8 @@
     "appsHint": "在 Discord 中效果最好。有些应用（如 Gajim）不让 Windows 读取文字，这时 WordTaxi 会短暂使用你的剪贴板。",
     "everywhere": "在其他所有应用中也能用，但仅限快捷键",
     "everywhereHint": "WordTaxi 会在所有非全屏的应用中留意你的快捷键，那里不会显示出租车。如果某个应用隐藏了文字，要翻译你在里面输入的内容，就把它添加到上面。",
-    "taxi": "出租车",
     "showTaxi": "在要翻译的内容旁显示出租车",
     "taxiHint": "忘了快捷键时，点它就能翻译。只有在 Discord 中，它才会出现在消息旁。在隐藏文字的应用（如 Gajim）中，它不会出现。",
-    "startup": "开机启动",
     "startWithWindows": "随 Windows 启动",
     "startupHint": "WordTaxi 会在后台待命，图标显示在时钟旁。",
     "terms": "条款与隐私"
