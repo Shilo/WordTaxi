@@ -506,7 +506,11 @@ fn start_app(exe: &str, chat: &str, change: impl FnOnce(&mut Settings)) -> (Job,
 fn open_browser() -> (Screen, Job) {
     let here = env!("CARGO_MANIFEST_DIR");
     let profile = format!("{here}/target/edge-live");
-    let _ = std::fs::remove_dir_all(&profile);
+    // The browser of the test before may still be closing, and holds on to its files until then.
+    until("the old profile gone", 15, || {
+        let _ = std::fs::remove_dir_all(&profile);
+        (!std::path::Path::new(&profile).exists()).then_some(())
+    });
     let url = format!("file:///{here}/../test/chat/index.html").replace('\\', "/");
     let edge = Command::new("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
         .args([format!("--app={url}"), format!("--user-data-dir={profile}")])
@@ -535,11 +539,14 @@ fn open_browser() -> (Screen, Job) {
     };
     go_to(chat);
     s.in_front();
-    until("the messages", 15, || {
+    // The first browser after a while starts slowly, while the model loads too.
+    let start = Instant::now();
+    until("the messages", 40, || {
         // One from before the page was there stays empty.
         s.root = unsafe { s.automation.ElementFromHandle(chat) }.ok()?;
         s.find(UIA_AutomationIdPropertyId, "chat-messages-1-0")
     });
+    println!("messages after {} ms", start.elapsed().as_millis());
     pause(2500); // the model loads
     (s, edge)
 }
@@ -911,6 +918,13 @@ fn both_shortcuts_work_where_the_text_is_hidden() {
     });
     println!("two lines: {theirs}");
     s.bubble_says("the bubble", 3, "to undo");
+    // As long as that is there, the shortcut undoes, wherever the pointer is.
+    s.double_tap();
+    holds("both of my lines back", 5, &|t| {
+        t == "hello my friend\\nsee you tomorrow"
+    });
+    s.bubble_goes();
+    pause(500);
 
     // Read a message off the screen.
     let place = last("message ").expect("where the message is");
