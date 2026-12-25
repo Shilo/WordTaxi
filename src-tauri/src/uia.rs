@@ -198,6 +198,9 @@ pub fn same_rect(a: RECT, b: RECT) -> bool {
 /// How long Discord or a browser may take to know what is at a spot. On a busy computer this can be
 /// long. Most of the time it is some hundredths of a second.
 const SLOW: Duration = Duration::from_millis(1000);
+/// How much of a text box is read. That is far more than what can be translated, and a listed app may
+/// have a whole book open.
+const MOST: i32 = 100_000;
 
 /// Whether this is Discord, a browser or another app that is a web page inside.
 fn is_page(window: HWND) -> bool {
@@ -1106,7 +1109,9 @@ impl Uia {
             .contains(&kind)
                 && writable
         };
-        if !usable || self.text_of(&element).is_none() {
+        // Before the text, because that changes with every key of a word that is being composed.
+        let composes = usable && composing(&element);
+        let Some(text) = usable.then(|| self.text_of(&element)).flatten() else {
             let text_box = usable || self.is_hidden(&element, kind);
             let hidden = !password && !is_discord(&exe) && !is_terminal(&exe) && text_box;
             return Err(if hidden {
@@ -1114,11 +1119,10 @@ impl Uia {
             } else {
                 DraftError::NoTextBox
             });
-        }
-        if composing(&element) {
+        };
+        if composes {
             return Err(DraftError::Composing);
         }
-        let text = self.text_of(&element).ok_or(DraftError::NoTextBox)?;
         // Some web pages report a thing without text in an empty box.
         let empty = |c: char| c.is_whitespace() || c == '\u{fffc}';
         if text.chars().all(empty) || is_only_label(&element, &text) {
@@ -1173,7 +1177,7 @@ impl Uia {
         unsafe {
             let pattern: IUIAutomationTextPattern =
                 element.GetCurrentPatternAs(UIA_TextPatternId).ok()?;
-            let raw = pattern.DocumentRange().ok()?.GetText(-1).ok()?;
+            let raw = pattern.DocumentRange().ok()?.GetText(MOST).ok()?;
             Some(draft::visible(&raw.to_string()))
         }
     }
