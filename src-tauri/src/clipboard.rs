@@ -245,13 +245,13 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
     }
     // These only mean something while the program that copied is still the owner.
     let tied = [named(w!("DataObject")), named(w!("Ole Private Data"))];
-    let mut kept: Vec<(u32, Vec<u8>)> = Vec::new();
+    let mut found: Vec<(u32, HGLOBAL)> = Vec::new();
     let mut size = 0;
     for format in &formats {
         // Windows makes the other kinds of text and picture from the one that is there.
         let made = match format {
             1 | 7 => formats.contains(&TEXT),
-            8 | 17 => kept.iter().any(|(f, _)| matches!(f, 8 | 17)),
+            8 | 17 => found.iter().any(|(f, _)| matches!(f, 8 | 17)),
             _ => false,
         };
         // Drawings, and what a program keeps for itself, aren't plain memory.
@@ -259,17 +259,16 @@ fn everything() -> Option<Vec<(u32, Vec<u8>)>> {
         if made || !memory || tied.contains(format) {
             continue;
         }
-        let Some(memory) = memory_of(*format) else {
-            continue;
-        };
-        size += unsafe { GlobalSize(memory) };
-        if size > LARGEST {
-            return None; // before there is a copy of it
-        }
-        if let Some(bytes) = bytes_of(memory) {
-            kept.push((*format, bytes));
+        if let Some(memory) = memory_of(*format) {
+            size += unsafe { GlobalSize(memory) };
+            if size > LARGEST {
+                return None; // before there is a copy of any of it
+            }
+            found.push((*format, memory));
         }
     }
+    let copy = |(format, memory)| Some((format, bytes_of(memory)?));
+    let kept: Vec<_> = found.into_iter().filter_map(copy).collect();
     (formats.is_empty() || !kept.is_empty()).then_some(kept)
 }
 
