@@ -143,6 +143,8 @@ Two more, for apps that hide their text:
 - `cargo test --test screen -- --ignored` reads messages from two pictures. Needs text recognition for English and Japanese.
 - `cargo test --test gtk -- --ignored` swaps a draft in the kind of text box Gajim has. Needs `GTK_PYTHON`, a Python with GTK 4 and GtkSourceView.
 
+`pwsh scripts/measure.ps1 -Name wordtaxi -Seconds 30` says what the running app costs: processor, memory, graphics and how often it wakes up, together with the web pages and the model that it started.
+
 ## Languages of the app
 
 Every text is in `src/locales/en.json`. After changing one, update the other languages as [src/locales/TRANSLATING.md](src/locales/TRANSLATING.md) says. `npm run check` fails if one is missing or out of date. The translations were written by an AI model and not yet checked by people who speak the languages, so corrections are welcome.
