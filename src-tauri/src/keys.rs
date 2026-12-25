@@ -5,9 +5,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetLastInputInfo, HOT_KEY_MODIFIERS, INPUT, INPUT_0, INPUT_KEYBOARD,
     KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     LASTINPUTINFO, MAPVK_VK_TO_VSC, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_DELETE, VK_F1, VK_F4, VK_F12, VK_LCONTROL,
-    VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT,
-    VK_RWIN, VK_SHIFT, VK_V, VK_X, VK_Z,
+    SendInput, VIRTUAL_KEY, VK_A, VK_C, VK_CONTROL, VK_DELETE, VK_F1, VK_F4, VK_F12, VK_LBUTTON,
+    VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MBUTTON, VK_MENU, VK_RBUTTON, VK_RCONTROL,
+    VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_V, VK_X, VK_XBUTTON1,
+    VK_XBUTTON2, VK_Z,
 };
 
 /// Marks what this app types, so that it doesn't take that for the user's keys.
@@ -222,6 +223,12 @@ pub const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN,
 pub fn is_down(key: VIRTUAL_KEY) -> bool {
     let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
     state < 0
+}
+
+/// Whether any button of the mouse is down.
+pub fn is_clicking() -> bool {
+    let buttons = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2];
+    buttons.into_iter().any(is_down)
 }
 
 /// All keys and mouse buttons that are down now.

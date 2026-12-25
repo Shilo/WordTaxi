@@ -366,7 +366,7 @@ fn bubble_fit(
 #[tauri::command]
 fn bubble_ready(window: WebviewWindow, desktop: State<Desktop>) {
     if let Ok(window) = window.hwnd() {
-        desktop.send(Event::Page(Some(window.0 as isize)));
+        desktop.send(Event::Page(Ok(window.0 as isize)));
     }
 }
 
@@ -392,7 +392,7 @@ fn bubble_reply(desktop: State<Desktop>) {
 }
 
 /// Tells the settings window when the user does a shortcut in it, until it is turned off again. The
-/// page also turns it off when it opens, because it may have been closed in the middle of that.
+/// page also turns it off when it opens, because it may have been loaded again in the middle of that.
 #[tauri::command]
 fn try_shortcuts(on: bool, desktop: State<Desktop>) {
     desktop.send(Event::Try(on));
@@ -455,6 +455,12 @@ fn open_settings(handle: &AppHandle) -> tauri::Result<()> {
             .min_inner_size(400.0, 420.0)
             .build()?;
     let _ = give_icons(&window); // a blurry icon is no reason to go without the window
+    let desktop = handle.state::<Desktop>().inner().clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            desktop.send(Event::Try(false));
+        }
+    });
     // Windows opens it behind the chat app, because the bubble that they clicked never has the focus.
     window.set_focus()
 }
@@ -475,6 +481,12 @@ fn give_icons(window: &WebviewWindow) -> Result<(), Box<dyn std::error::Error>> 
         });
     }
     Ok(())
+}
+
+/// Without any page of its own. It waits until they have read it.
+pub fn complain(why: &str) {
+    let why = HSTRING::from(why);
+    unsafe { MessageBoxW(None, &why, w!("WordTaxi"), MB_ICONERROR) };
 }
 
 /// Tests use a folder of their own, so they never touch the user's settings.
@@ -617,14 +629,7 @@ pub fn run() {
         ])
         .setup(|app| {
             // Without this the app would just not appear, with no reason given.
-            setup(app).inspect_err(|e| unsafe {
-                MessageBoxW(
-                    None,
-                    &HSTRING::from(e.to_string()),
-                    w!("WordTaxi"),
-                    MB_ICONERROR,
-                );
-            })
+            setup(app).inspect_err(|e| complain(&e.to_string()))
         })
         .build(tauri::generate_context!());
     match result {

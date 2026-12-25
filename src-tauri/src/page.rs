@@ -7,17 +7,18 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2Controller};
 use webview2_com::TrySuspendCompletedHandler;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::IsWindow};
 use windows::core::Interface;
 
-/// How long it stays after it was last needed, for the next message or the next look at the chat.
-const KEEP: Duration = Duration::from_secs(5 * 60);
+/// How long it stays after it was last needed, for the next message or the next look at the chat. Asleep
+/// it costs next to nothing, but every new one takes two seconds of a processor.
+const KEEP: Duration = Duration::from_secs(30 * 60);
 /// How long it stays awake after a bubble. By then it has drawn that there is nothing in it any more.
 const AWAKE: Duration = Duration::from_secs(10);
 /// It takes about half a second. Much longer than this, and it won't come any more.
 const LONGEST: Duration = Duration::from_secs(20);
-/// How long to leave it after it couldn't be made.
-const PAUSE: Duration = Duration::from_secs(5);
+/// How long to leave it after it couldn't be made, for the first time. Then it is twice as long each time.
+const PAUSE: Duration = Duration::from_secs(1);
 
 const LABEL: &str = "bubble";
 
@@ -42,6 +43,9 @@ pub struct Page {
     needed: Instant,
     keep: Duration,
     used: Instant,
+    /// How often in a row it couldn't be made, and why.
+    failed: u32,
+    problem: Option<String>,
 }
 
 impl Page {
@@ -54,6 +58,8 @@ impl Page {
             needed: Instant::now(),
             keep: keep.unwrap_or(KEEP),
             used: Instant::now(),
+            failed: 0,
+            problem: None,
         }
     }
 
@@ -74,29 +80,45 @@ impl Page {
     /// Gets it ready, if it isn't yet, because someone may need it soon. It says so with `Event::Page`.
     pub fn fetch(&mut self) {
         self.needed = Instant::now();
-        let failed = matches!(self.state, State::Failed(at) if at.elapsed() < PAUSE);
+        let pause = PAUSE * (1 << self.failed.min(5));
+        let failed = matches!(self.state, State::Failed(at) if at.elapsed() < pause);
         if self.is_ready() || self.is_coming() || failed {
             return;
         }
-        let late = matches!(self.state, State::Coming(_));
         self.state = State::Coming(Instant::now());
         let (handle, desktop) = (self.handle.clone(), self.desktop.clone());
         // On its own thread, because making it waits for the main one.
         std::thread::spawn(move || {
-            if late {
-                free(&handle);
-            }
-            if make(&handle).is_err() {
-                desktop.send(Event::Page(None));
+            free(&handle); // the last one may never have come far enough
+            if let Err(e) = make(&handle) {
+                desktop.send(Event::Page(Err(e.to_string())));
             }
         });
     }
 
     /// It is there, or could not be made.
-    pub fn arrived(&mut self, window: Option<HWND>) {
-        self.used = Instant::now();
-        self.window = window.unwrap_or_default();
-        self.state = window.map_or(State::Failed(Instant::now()), |_| State::Ready);
+    pub fn arrived(&mut self, window: Result<HWND, String>) {
+        match window {
+            // One that was given up can still say this after its end.
+            Ok(window) if unsafe { IsWindow(Some(window)) }.as_bool() => {
+                self.used = Instant::now();
+                self.window = window;
+                self.state = State::Ready;
+                self.failed = 0;
+            }
+            Err(why) if matches!(self.state, State::Coming(_)) => {
+                self.state = State::Failed(Instant::now());
+                self.failed += 1;
+                self.problem = Some(why);
+            }
+            _ => {}
+        }
+    }
+
+    /// Why nothing can be shown, to say it once in another way. It can fail once, while Windows updates
+    /// its browser for example.
+    pub fn problem(&mut self) -> Option<String> {
+        self.problem.take_if(|_| self.failed > 1)
     }
 
     fn free(&mut self) {
@@ -151,7 +173,8 @@ impl Page {
 
     /// Frees its memory if nobody needed it for a while.
     pub fn rest(&mut self) {
-        if self.is_ready() && self.needed.elapsed() > self.keep {
+        let stuck = matches!(self.state, State::Coming(since) if since.elapsed() > LONGEST);
+        if stuck || self.is_ready() && self.needed.elapsed() > self.keep {
             self.free();
         }
     }

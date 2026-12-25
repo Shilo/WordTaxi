@@ -307,10 +307,9 @@ impl Presses {
         self.alone.tapped.is_some_and(twice) || self.together.tapped.is_some_and(twice)
     }
 
-    /// Whether a click could still show that what they pressed is for something else, like Ctrl+click.
+    /// Whether a click could still show that Ctrl or Shift is for something else, like Ctrl+click.
     pub fn is_open(&self) -> bool {
-        let open = |p: &Progress| p.down.is_some() || p.tapped.is_some();
-        open(&self.alone) || open(&self.together) || self.used.is_some()
+        self.alone.down.is_some() || self.alone.tapped.is_some() || self.used.is_some()
     }
 
     /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
@@ -367,8 +366,12 @@ impl Presses {
             self.together.down = None; // Windows doesn't say when a shortcut is let go
         }
         let long = |d: &mut Down| now.wrapping_sub(d.since) >= HOLD;
+        // The second press can still be on its way to us.
+        let last = self.gap + KNOWN;
         let progress = [&mut self.alone, &mut self.together];
         let held = progress.into_iter().find_map(|p| {
+            p.tapped
+                .take_if(|(_, began)| now.wrapping_sub(*began) > last);
             let held = p.down.take_if(long)?;
             p.tapped = None;
             Some(held.keys)
@@ -458,6 +461,10 @@ impl Watcher {
             let done = self.register(MOUSE, on);
             self.mouse = on.then_some(done);
         }
+    }
+
+    pub fn has_mouse(&self) -> bool {
+        self.mouse == Some(true)
     }
 
     /// Whether the keys are asked for, also if Windows refused.
@@ -695,6 +702,30 @@ mod tests {
         hold.key(VK_CONTROL, true, 1000);
         assert_eq!(hold.look(1000 + HOLD, |_| true), BOTH);
         assert!(hold.is_open(), "a zoom with the wheel takes it back");
+    }
+
+    #[test]
+    fn a_tap_that_nothing_came_after_is_forgotten() {
+        let up = |_| false;
+        let mut p = twice_ctrl();
+        p.tap(VK_CONTROL, 1000, 80);
+        assert_eq!(p.look(1500, up), None);
+        assert!(p.is_open() && p.is_half_done());
+        assert_eq!(
+            p.tap(VK_CONTROL, 1500, 80),
+            BOTH,
+            "in time, but late to hear"
+        );
+        p.tap(VK_CONTROL, 3000, 80);
+        p.look(3000 + p.gap + KNOWN + 1, up);
+        assert!(!p.is_open() && !p.is_half_done());
+        let (_, keys) = together("Ctrl+E");
+        let mut p = presses((Way::Twice, keys), (Way::Twice, CTRL));
+        p.shortcut(true, 1000);
+        p.tap(VK_C, 1300, 50);
+        assert!(p.is_half_done(), "other keys don't change that");
+        p.look(2000, up);
+        assert!(!p.is_half_done());
     }
 
     #[test]

@@ -51,6 +51,9 @@ use windows::Win32::{
 const AWAY: u32 = 5 * 60 * 1000;
 /// For this long after the last input, in milliseconds, what they did can still change something.
 const AFTER: u32 = 2000;
+/// If this thread hears of a key later than this, a whole click may have come and gone since. In
+/// milliseconds.
+const LATE: u32 = 100;
 const READ: i32 = 1;
 const WRITE: i32 = 2;
 const WAKE: u32 = WM_APP;
@@ -81,8 +84,8 @@ pub enum Event {
         over: bool,
     },
     SettingsChanged,
-    /// The bubble's page is ready to draw, in this window. None if it could not be made.
-    Page(Option<isize>),
+    /// The bubble's page is ready to draw, in this window. Or why it could not be made.
+    Page(Result<isize, String>),
     /// Gets the page ready. Only for tests, which can't use a shortcut on a desktop without a keyboard.
     FetchPage,
     /// Whether the settings window wants to know when the user does a shortcut in it.
@@ -581,14 +584,16 @@ impl Worker {
         if self.later.is_some() {
             return 15;
         }
-        let busy = self.waiting.is_some() || self.shown.is_some();
+        let ends = matches!(self.shown, Some(Shown::Note(Some(_)))); // without them
+        let busy = self.waiting.is_some() || self.drawing.is_some() || ends;
         // Without the keys, the time of the last input is all there is to go by.
         let guesses = self.presses.is_some() && !self.watcher.has_keyboard();
-        let guides = self.is_listed() && self.app.settings().taxi && since_input() < AFTER;
+        let guides = self.is_listed() && self.app.settings().taxi;
+        let used = (guides || self.is_visible()) && since_input() < AFTER;
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
         // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
         // front, and Windows may have told too early, or couldn't say which app it is.
-        let usual = if busy || guesses || guides { 100 } else { 500 };
+        let usual = if busy || guesses || used { 100 } else { 500 };
         held.map_or(usual, |wait| wait.min(usual))
     }
 
@@ -597,15 +602,29 @@ impl Worker {
     fn watch_mouse(&mut self) {
         let needed = self.presses.as_ref().is_some_and(|presses| {
             !self.watcher.has_keyboard()
-                || self.trying
+                || (self.trying && self.front.is_none())
                 || (self.is_listed() && self.app.settings().taxi)
                 || self.hands.typed()
                 || presses.is_open()
-                || self.shown.is_some()
+                || self.is_visible()
+                || self.drawing.is_some()
                 || self.waiting.is_some()
                 || self.later.is_some()
         });
         self.watcher.mouse(needed);
+    }
+
+    /// Ctrl or Shift went down at this time. A click now would say that it is for something else, but one
+    /// from before Windows was asked for the clicks is lost.
+    fn hear_clicks(&mut self, time: u32) {
+        if self.watcher.has_mouse() {
+            return;
+        }
+        self.watch_mouse();
+        let missed = keys::is_clicking() || since(time, now()) > LATE;
+        if missed && let Some(presses) = &mut self.presses {
+            presses.clicked();
+        }
     }
 
     // ---- The shortcuts ----
@@ -654,6 +673,7 @@ impl Worker {
             Input::Key { key, down } => {
                 let new = down && !presses.is_held(key);
                 asked = presses.key(key, down, time);
+                let opens = new && presses.is_open();
                 if new && !ours && !keys::MODIFIERS.contains(&key) {
                     self.hands.key(presses.writes(key), pointer);
                 }
@@ -662,9 +682,13 @@ impl Worker {
                 if !down && self.front.is_some() && presses.is_half_done() {
                     self.page.fetch();
                 }
+                if opens {
+                    self.hear_clicks(time);
+                }
             }
         }
-        if presses.was_mistaken() && !ours {
+        let mistaken = self.presses.as_mut().is_some_and(Presses::was_mistaken);
+        if mistaken && !ours {
             self.take_back();
         }
         let escape = Input::Key {
@@ -728,6 +752,7 @@ impl Worker {
             }
             return;
         }
+        self.page.fetch(); // before asking the app for anything, which can take a while
         if asked.read && asked.write {
             // They have typed since they asked about a message, so now it is about that.
             let typed = self.hands.typed();
@@ -791,9 +816,8 @@ impl Worker {
             return;
         }
         // Copying keeps this thread busy, and then it couldn't show the bubble.
-        let visible = || unsafe { IsWindowVisible(self.page.window()) }.as_bool();
         let soon = later.since.elapsed() < Duration::from_millis(150);
-        if matches!(later.what, What::Copy(..)) && soon && !visible() {
+        if matches!(later.what, What::Copy(..)) && soon && !self.is_visible() {
             return;
         }
         match self.later.take().map(|l| l.what) {
@@ -908,7 +932,8 @@ impl Worker {
                 over,
             } => {
                 self.look_at_front(); // they may have left just now
-                if number == self.number && self.shown.is_some() {
+                // Another page may be on its way instead of the one that said this.
+                if number == self.number && self.shown.is_some() && self.page.is_ready() {
                     self.drawing = None;
                     self.size = (width, height, least);
                     self.place(open, over);
@@ -923,9 +948,7 @@ impl Worker {
             // A window handle can go to another thread, its Rust type can't.
             Event::Page(window) => {
                 self.page.arrived(window.map(|w| HWND(w as _)));
-                if self.page.is_ready()
-                    && let Some(drawing) = &mut self.drawing
-                {
+                if let Some(drawing) = &mut self.drawing {
                     drawing.since = Instant::now();
                     let bubble = drawing.bubble.clone();
                     self.send(bubble);
@@ -1544,7 +1567,8 @@ impl Worker {
     }
 
     fn put_now(&mut self, draft: &Draft, new: &str) -> Result<(), Blocked> {
-        if unsafe { GetForegroundWindow() } == self.page.window() {
+        // Between two windows, none is in front.
+        if self.page.is_ready() && unsafe { GetForegroundWindow() } == self.page.window() {
             // They clicked in the bubble, which can take the focus. Give it back.
             let _ = unsafe { SetForegroundWindow(draft.window) };
             std::thread::sleep(Duration::from_millis(60));
@@ -1765,7 +1789,11 @@ impl Worker {
 
     fn send(&mut self, bubble: Bubble) {
         if !self.page.is_ready() {
-            return self.page.fetch(); // and once it is there, it gets the latest one
+            self.page.fetch(); // and once it is there, it gets the latest one
+            if let Some(why) = self.page.problem() {
+                std::thread::spawn(move || window::complain(&why));
+            }
+            return;
         }
         self.number += 1;
         let number = self.number;
@@ -1813,6 +1841,10 @@ impl Worker {
         }
     }
 
+    fn is_visible(&self) -> bool {
+        unsafe { IsWindowVisible(self.page.window()) }.as_bool()
+    }
+
     /// Below the message or above the text box, inside the screen it is on. After that, it stays
     /// there as well as it can. Only beside a text box it follows that. `reading` says whether they
     /// opened the original, `over` whether what changed is above the button they pressed.
@@ -1821,7 +1853,7 @@ impl Worker {
         // The window may have moved to another screen in the meantime.
         self.anchor = text_box.unwrap_or(self.anchor);
         let (old, pointer) = (self.bubble(), pointer());
-        let visible = unsafe { IsWindowVisible(self.page.window()) }.as_bool();
+        let visible = self.is_visible();
         let held = visible && inside(old, pointer, 0);
         let by_text_box = text_box.is_some() || self.above;
         let new = !visible || by_text_box || (self.aimed && !held);
@@ -1911,13 +1943,13 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
-        let idle = self.shown.is_none() && self.waiting.is_none() && self.later.is_none();
         if self.is_listed() && since_input() < AWAY {
             self.page.fetch();
-        } else if idle {
+        } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
             self.page.rest();
         }
-        if idle {
+        // Also while an offer waits for them to come back to its window.
+        if self.drawing.is_none() && !self.is_visible() {
             self.page.doze();
         }
         // Asking for the text costs the chat app some work, and it only changes when they do something
@@ -1930,9 +1962,8 @@ impl Worker {
         // Sent or edited: the user's own text no longer belongs to what is in the box. While the bubble
         // says that it does, that is seen below.
         let shows = matches!(self.shown, Some(Shown::Written(_)));
-        let gone = |u: &Write| self.is_front(u.draft.window) && self.uia.is_gone(&u.draft);
-        if used && !shows && self.undo.as_ref().is_some_and(gone) {
-            self.undo = None;
+        if used && !shows {
+            self.check_undo();
         }
         // An app that doesn't show Windows its text gives no other sign that something changed.
         let over = match &self.shown {
@@ -1953,14 +1984,25 @@ impl Worker {
             Some(Shown::Offer { draft, .. }) => !unsafe { IsWindow(Some(draft.window)) }.as_bool(),
             None => false,
         };
-        let visible = unsafe { IsWindowVisible(self.page.window()) }.as_bool();
+        // Some apps empty the box only a while after it was sent.
+        if over && shows {
+            self.check_undo();
+        }
         let moved = |d| !same_rect(self.uia.place_of(d), self.anchor);
         if over && self.is_reading() {
             self.stop_reading();
         } else if over {
             self.hide();
-        } else if visible && self.shown_draft().is_some_and(moved) {
+        } else if self.is_visible() && self.shown_draft().is_some_and(moved) {
             self.place(false, false);
+        }
+    }
+
+    /// Forgets the user's own text once what it became was sent or edited.
+    fn check_undo(&mut self) {
+        let gone = |u: &Write| self.is_front(u.draft.window) && self.uia.is_gone(&u.draft);
+        if self.undo.as_ref().is_some_and(gone) {
+            self.undo = None;
         }
     }
 
