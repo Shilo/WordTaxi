@@ -302,9 +302,19 @@ impl Presses {
     }
 
     /// Whether they did the first half of a double press just now, if this key event was the last one.
-    pub fn is_half_done(&self) -> bool {
+    fn is_half_done(&self) -> bool {
         let twice = |(keys, _)| self.asked(keys, Way::Twice).is_some();
         self.alone.tapped.is_some_and(twice) || self.together.tapped.is_some_and(twice)
+    }
+
+    /// Whether they may be in the middle of one of our shortcuts, so that something can be got ready.
+    pub fn is_starting(&self, now: u32) -> bool {
+        let holds = |p: &Progress| {
+            let long = |d: &Down| now.wrapping_sub(d.since) > TAP;
+            let down = p.down.filter(long);
+            down.is_some_and(|d| self.asked(d.keys, Way::Hold).is_some())
+        };
+        self.is_half_done() || holds(&self.alone) || holds(&self.together)
     }
 
     /// Whether a click could still show that Ctrl or Shift is for something else, like Ctrl+click.
@@ -385,7 +395,11 @@ impl Presses {
 
     /// How long until the next `look`, in milliseconds. None if nothing is held.
     pub fn wait(&self, now: u32) -> Option<u32> {
-        let left = |d: Down| HOLD.saturating_sub(now.wrapping_sub(d.since));
+        let left = |d: Down| {
+            let held = now.wrapping_sub(d.since);
+            let next = if held > TAP { HOLD } else { TAP + 1 }; // for `is_starting`
+            next.saturating_sub(held)
+        };
         let alone = self.alone.down.map(left);
         let together = self.together.down.map(|d| left(d).min(50));
         [alone, together].into_iter().flatten().min()
@@ -818,7 +832,9 @@ mod tests {
         let mut p = presses((Way::Twice, CTRL), (Way::Hold, CTRL));
         let down = |_| true;
         p.key(VK_CONTROL, true, 1000);
-        assert_eq!(p.wait(1100), Some(400));
+        assert_eq!(p.wait(1100), Some(TAP + 1 - 100), "to get something ready");
+        assert!(!p.is_starting(1000 + TAP) && p.is_starting(1001 + TAP));
+        assert_eq!(p.wait(1400), Some(100));
         p.key(VK_CONTROL, true, 1300); // repeats
         assert_eq!(p.look(1499, down), None);
         assert_eq!(p.look(1500, down), WRITE);

@@ -380,5 +380,5 @@ await Promise.all([
   listen<string>('language', ({ payload }) => speak(payload)),
 ]);
 // Even if it can't have the words of that language, it has the English ones.
-await speak(await invoke<string>('my_language')).catch(() => {});
+await invoke<string>('my_language').then(speak).catch(() => {});
 void invoke('bubble_ready');

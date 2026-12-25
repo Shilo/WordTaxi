@@ -51,8 +51,7 @@ use windows::Win32::{
 const AWAY: u32 = 5 * 60 * 1000;
 /// For this long after the last input, in milliseconds, what they did can still change something.
 const AFTER: u32 = 2000;
-/// If this thread hears of a key later than this, a whole click may have come and gone since. In
-/// milliseconds.
+/// If this thread hears of a key later than this, in milliseconds, a whole click may have come and gone.
 const LATE: u32 = 100;
 const READ: i32 = 1;
 const WRITE: i32 = 2;
@@ -439,6 +438,8 @@ struct Worker {
     hands: Hands,
     /// The window in which they did what `hands` knows.
     hands_in: HWND,
+    /// They clicked in the last round of the loop, while Windows wasn't asked for clicks.
+    clicked: bool,
     /// Input until this time was the user doing a shortcut.
     own: u32,
     trying: bool,
@@ -501,6 +502,7 @@ impl Worker {
             watcher: Watcher::new().map_err(|e| e.to_string())?,
             hands: Hands::default(),
             hands_in: HWND::default(),
+            clicked: false,
             own: 0,
             trying: false,
             later: None,
@@ -559,6 +561,11 @@ impl Worker {
             }
             if let Some(presses) = &mut self.presses {
                 let asked = presses.look(now(), keys::is_down);
+                // In a chat app the page is there already. In others, this is the first sign that they
+                // need it, and it may just come in time.
+                if self.front.is_some() && presses.is_starting(now()) {
+                    self.page.fetch_now();
+                }
                 self.look_at_hands(input, pointer);
                 if let Some(asked) = asked {
                     self.start(asked);
@@ -588,22 +595,33 @@ impl Worker {
         let busy = self.waiting.is_some() || self.drawing.is_some() || ends;
         // Without the keys, the time of the last input is all there is to go by.
         let guesses = self.presses.is_some() && !self.watcher.has_keyboard();
-        let guides = self.is_listed() && self.app.settings().taxi;
-        let used = (guides || self.is_visible()) && since_input() < AFTER;
+        let used = since_input() < AFTER;
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
         // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
         // front, and Windows may have told too early, or couldn't say which app it is.
-        let usual = if busy || guesses || used { 100 } else { 500 };
+        let usual = if used && self.guides() {
+            50
+        } else if busy || guesses || used && self.is_visible() {
+            100
+        } else {
+            500
+        };
         held.map_or(usual, |wait| wait.min(usual))
     }
 
+    /// Whether the taxi goes along with the mouse now.
+    fn guides(&self) -> bool {
+        self.is_listed() && self.app.settings().taxi
+    }
+
     /// Asks for the clicks only while they mean something. Windows gives a message for every move too,
-    /// and a mouse can make thousands of those in a second.
+    /// and a mouse can make thousands of those in a second. After a pause, the first one starts the taxi,
+    /// and from there on it is enough to look where the mouse is.
     fn watch_mouse(&mut self) {
         let needed = self.presses.as_ref().is_some_and(|presses| {
             !self.watcher.has_keyboard()
                 || (self.trying && self.front.is_none())
-                || (self.is_listed() && self.app.settings().taxi)
+                || (self.guides() && since_input() >= AFTER)
                 || self.hands.typed()
                 || presses.is_open()
                 || self.is_visible()
@@ -612,16 +630,19 @@ impl Worker {
                 || self.later.is_some()
         });
         self.watcher.mouse(needed);
+        self.clicked = !needed && keys::has_clicked();
     }
 
-    /// Ctrl or Shift went down at this time. A click now would say that it is for something else, but one
-    /// from before Windows was asked for the clicks is lost.
+    /// Ctrl or Shift went down at this time. A click from here on says that it is for something else. One
+    /// from before Windows was asked for the clicks is still going on, unless this thread was busy.
     fn hear_clicks(&mut self, time: u32) {
         if self.watcher.has_mouse() {
             return;
         }
+        let was_busy = since(time, now()) > LATE;
+        let before = self.clicked;
         self.watch_mouse();
-        let missed = keys::is_clicking() || since(time, now()) > LATE;
+        let missed = keys::is_clicking() || was_busy && (before || keys::has_clicked());
         if missed && let Some(presses) = &mut self.presses {
             presses.clicked();
         }
@@ -637,9 +658,6 @@ impl Worker {
         keys::keep_menu_closed();
         self.own = time.wrapping_add(400); // until the keys are let go
         let asked = presses.shortcut(reads, time);
-        if presses.is_half_done() {
-            self.page.fetch();
-        }
         self.settle();
         if let Some(asked) = asked {
             self.start(asked);
@@ -676,11 +694,6 @@ impl Worker {
                 let opens = new && presses.is_open();
                 if new && !ours && !keys::MODIFIERS.contains(&key) {
                     self.hands.key(presses.writes(key), pointer);
-                }
-                // In a chat app the page is there already. In others, this is the first sign that they
-                // need it, and it may just come in time.
-                if !down && self.front.is_some() && presses.is_half_done() {
-                    self.page.fetch();
                 }
                 if opens {
                     self.hear_clicks(time);
@@ -752,7 +765,7 @@ impl Worker {
             }
             return;
         }
-        self.page.fetch(); // before asking the app for anything, which can take a while
+        self.page.fetch_now(); // before asking the app for anything, which can take a while
         if asked.read && asked.write {
             // They have typed since they asked about a message, so now it is about that.
             let typed = self.hands.typed();
@@ -1789,7 +1802,7 @@ impl Worker {
 
     fn send(&mut self, bubble: Bubble) {
         if !self.page.is_ready() {
-            self.page.fetch(); // and once it is there, it gets the latest one
+            self.page.fetch_now(); // and once it is there, it gets the latest one
             if let Some(why) = self.page.problem() {
                 std::thread::spawn(move || window::complain(&why));
             }

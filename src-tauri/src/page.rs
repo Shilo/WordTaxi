@@ -78,9 +78,19 @@ impl Page {
     }
 
     /// Gets it ready, if it isn't yet, because someone may need it soon. It says so with `Event::Page`.
+    /// If that keeps failing, it takes up to eight minutes until it tries again.
     pub fn fetch(&mut self) {
+        self.fetch_after(PAUSE * (1 << self.failed.min(9)));
+    }
+
+    /// The same, but someone is waiting for it.
+    pub fn fetch_now(&mut self) {
+        self.fetch_after(PAUSE);
+    }
+
+    fn fetch_after(&mut self, pause: Duration) {
         self.needed = Instant::now();
-        let pause = PAUSE * (1 << self.failed.min(5));
+        self.give_up();
         let failed = matches!(self.state, State::Failed(at) if at.elapsed() < pause);
         if self.is_ready() || self.is_coming() || failed {
             return;
@@ -112,6 +122,14 @@ impl Page {
                 self.problem = Some(why);
             }
             _ => {}
+        }
+    }
+
+    /// If it should have been there long ago.
+    fn give_up(&mut self) {
+        if matches!(self.state, State::Coming(_)) && !self.is_coming() {
+            self.arrived(Err("The page of the bubble did not load.".into()));
+            free(&self.handle);
         }
     }
 
@@ -173,8 +191,8 @@ impl Page {
 
     /// Frees its memory if nobody needed it for a while.
     pub fn rest(&mut self) {
-        let stuck = matches!(self.state, State::Coming(since) if since.elapsed() > LONGEST);
-        if stuck || self.is_ready() && self.needed.elapsed() > self.keep {
+        self.give_up();
+        if self.is_ready() && self.needed.elapsed() > self.keep {
             self.free();
         }
     }
@@ -182,7 +200,7 @@ impl Page {
     /// It is there, but does nothing any more, so it needs another one.
     pub fn renew(&mut self) {
         self.free();
-        self.fetch();
+        self.fetch_now();
     }
 }
 
@@ -193,7 +211,7 @@ fn free(handle: &AppHandle) {
 }
 
 /// Never takes the focus: the user stays in the chat app's text box.
-fn make(handle: &AppHandle) -> tauri::Result<()> {
+pub fn make(handle: &AppHandle) -> tauri::Result<()> {
     // The last one can still be on its way out.
     let start = Instant::now();
     while handle.get_webview_window(LABEL).is_some() && start.elapsed() < LONGEST {

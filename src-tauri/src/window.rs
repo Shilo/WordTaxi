@@ -5,6 +5,7 @@ use crate::{
     desktop::{self, Desktop, Event, Part},
     icon,
     languages::{self, LANGUAGES},
+    page,
     presses::{self, Gesture},
     startup::{self, Startup},
     store::{self, Settings},
@@ -523,6 +524,9 @@ fn keep_startup(app: &App) -> Result<(), Failure> {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    if tauri::webview_version().is_err() {
+        page::make(&handle)?; // this says where to get it, and without it the app can show nothing
+    }
     let folder = match own_folder() {
         Some(folder) => folder.into(),
         None => {

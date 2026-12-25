@@ -225,10 +225,18 @@ pub fn is_down(key: VIRTUAL_KEY) -> bool {
     state < 0
 }
 
+const BUTTONS: [VIRTUAL_KEY; 5] = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2];
+
 /// Whether any button of the mouse is down.
 pub fn is_clicking() -> bool {
-    let buttons = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2];
-    buttons.into_iter().any(is_down)
+    BUTTONS.into_iter().any(is_down)
+}
+
+/// The same, or it was since the last call. Windows can have told that to another program instead, so
+/// this is only for when there is no better way.
+pub fn has_clicked() -> bool {
+    let states = BUTTONS.map(|b| unsafe { GetAsyncKeyState(i32::from(b.0)) });
+    states.iter().any(|state| *state != 0)
 }
 
 /// All keys and mouse buttons that are down now.
