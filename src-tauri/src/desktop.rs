@@ -31,7 +31,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, mpsc},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, async_runtime::JoinHandle};
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
     Graphics::Gdi::{
@@ -49,6 +49,8 @@ use windows::Win32::{
 
 /// Without any input for this long, in milliseconds, nobody is there.
 const AWAY: u32 = 5 * 60 * 1000;
+/// For this long after the last input, in milliseconds, what they did can still change something.
+const AFTER: u32 = 2000;
 const READ: i32 = 1;
 const WRITE: i32 = 2;
 const WAKE: u32 = WM_APP;
@@ -272,6 +274,24 @@ struct Front {
 struct Waiting {
     since: Instant,
     task: Task,
+    /// None for something that only takes a moment.
+    asking: Option<Asking>,
+}
+
+/// A question to a translator. Dropping it gives it up: nobody waits for the answer any more, and the
+/// model on this PC would keep half the processor busy with it.
+struct Asking(JoinHandle<()>);
+
+impl Asking {
+    fn about(question: impl Future<Output = ()> + Send + 'static) -> Self {
+        Self(tauri::async_runtime::spawn(question))
+    }
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 enum Task {
@@ -341,6 +361,7 @@ struct Reading {
     /// It was in the user's language already.
     same: bool,
     reply: Option<Answer>,
+    asking: Option<Asking>,
 }
 
 enum Shown {
@@ -446,6 +467,8 @@ struct Worker {
     size: (f64, f64, f64),
     looked: Instant,
     checked: Instant,
+    /// When the text in the user's text box was last read, to see whether it is still the same.
+    read_box: Instant,
 }
 
 impl Worker {
@@ -497,12 +520,14 @@ impl Worker {
             size: (0.0, 0.0, 0.0),
             looked: Instant::now(),
             checked: Instant::now(),
+            read_box: Instant::now(),
         })
     }
 
     fn run(&mut self, inbox: &mpsc::Receiver<Event>) {
         self.look_at_front();
         loop {
+            self.watch_mouse();
             unsafe { MsgWaitForMultipleObjects(None, false, self.patience(), QS_ALLINPUT) };
             // Before the messages, so that by then it is known whether this was a click.
             let pointer = pointer();
@@ -556,12 +581,31 @@ impl Worker {
         if self.later.is_some() {
             return 15;
         }
-        let busy = self.waiting.is_some() || self.shown.is_some() || self.presses.is_some();
+        let busy = self.waiting.is_some() || self.shown.is_some();
+        // Without the keys, the time of the last input is all there is to go by.
+        let guesses = self.presses.is_some() && !self.watcher.has_keyboard();
+        let guides = self.is_listed() && self.app.settings().taxi && since_input() < AFTER;
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
         // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
         // front, and Windows may have told too early, or couldn't say which app it is.
-        let usual = if busy { 100 } else { 500 };
+        let usual = if busy || guesses || guides { 100 } else { 500 };
         held.map_or(usual, |wait| wait.min(usual))
+    }
+
+    /// Asks for the clicks only while they mean something. Windows gives a message for every move too,
+    /// and a mouse can make thousands of those in a second.
+    fn watch_mouse(&mut self) {
+        let needed = self.presses.as_ref().is_some_and(|presses| {
+            !self.watcher.has_keyboard()
+                || self.trying
+                || (self.is_listed() && self.app.settings().taxi)
+                || self.hands.typed()
+                || presses.is_open()
+                || self.shown.is_some()
+                || self.waiting.is_some()
+                || self.later.is_some()
+        });
+        self.watcher.mouse(needed);
     }
 
     // ---- The shortcuts ----
@@ -995,7 +1039,6 @@ impl Worker {
         }
         self.watcher
             .keyboard(read.is_watched() || write.is_watched());
-        self.watcher.mouse(true);
         self.presses = Some(Presses::new(read, write, keys::holding(), now()));
     }
 
@@ -1186,6 +1229,7 @@ impl Worker {
             text,
             same,
             reply: None,
+            asking: None,
         }));
         self.draw_reading();
     }
@@ -1235,12 +1279,12 @@ impl Worker {
         });
         let (text, from) = (reading.found.text.plain(), reading.from);
         self.job += 1;
-        self.draw_reading();
         let (app, desktop, job) = (self.app.clone(), self.desktop.clone(), self.job);
-        tauri::async_runtime::spawn(async move {
+        reading.asking = Some(Asking::about(async move {
             let result = translate::reply(&app, &text, from).await;
             desktop.send(Event::Replied(job, result));
-        });
+        }));
+        self.draw_reading();
     }
 
     fn show_reply(&mut self, result: Result<Reply, Failure>) {
@@ -1583,10 +1627,13 @@ impl Worker {
         let job = self.wait_for(task);
         self.show_working(doing);
         let (app, desktop) = (self.app.clone(), self.desktop.clone());
-        tauri::async_runtime::spawn(async move {
+        let asking = Asking::about(async move {
             let result = translate::translate(&app, &text, &to, direction).await;
             desktop.send(Event::Translated(job, result));
         });
+        if let Some(waiting) = &mut self.waiting {
+            waiting.asking = Some(asking);
+        }
     }
 
     /// From now on, only the answer to this counts.
@@ -1595,6 +1642,7 @@ impl Worker {
         self.waiting = Some(Waiting {
             since: Instant::now(),
             task,
+            asking: None,
         });
         self.job
     }
@@ -1863,17 +1911,23 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
-        if self.is_listed() && now().wrapping_sub(keys::last_input()) < AWAY {
+        if self.is_listed() && since_input() < AWAY {
             self.page.fetch();
         } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
             self.page.rest();
         }
-        // Sent or edited: the user's own text no longer belongs to what is in the box.
-        if self
-            .undo
-            .as_ref()
-            .is_some_and(|u| self.uia.is_gone(&u.draft))
-        {
+        // Asking for the text costs the chat app some work, and it only changes when they do something
+        // there. Now and then even so, because the app may be slow.
+        let used = since_input() < AFTER;
+        let due = used || self.read_box.elapsed() > Duration::from_secs(1);
+        if due {
+            self.read_box = Instant::now();
+        }
+        // Sent or edited: the user's own text no longer belongs to what is in the box. While the bubble
+        // says that it does, that is seen below.
+        let shows = matches!(self.shown, Some(Shown::Written(_)));
+        let gone = |u: &Write| self.is_front(u.draft.window) && self.uia.is_gone(&u.draft);
+        if used && !shows && self.undo.as_ref().is_some_and(gone) {
             self.undo = None;
         }
         // An app that doesn't show Windows its text gives no other sign that something changed.
@@ -1885,7 +1939,7 @@ impl Worker {
             // Sent, edited or another chat: there is nothing left to put back.
             Some(Shown::Written(write) | Shown::Ask(write)) => {
                 self.hands.went_on()
-                    || !self.uia.same_text(&write.draft)
+                    || (due && !self.uia.same_text(&write.draft))
                     || (write.draft.is_hidden() && self.hands.touched())
             }
             Some(Shown::Note(end)) => {
@@ -1928,7 +1982,8 @@ impl Worker {
         let busy = shown || self.waiting.is_some() || self.later.is_some();
         let front = self.front.as_ref().filter(|f| f.listed && !busy);
         let front = front.map(|f| f.window);
-        let Some(window) = front.filter(|_| self.app.settings().taxi) else {
+        let wanted = || self.app.settings().taxi && since_input() < AWAY;
+        let Some(window) = front.filter(|_| wanted()) else {
             return self.park();
         };
         let mut pointer = pointer();
@@ -1992,7 +2047,11 @@ impl Worker {
         let typed = self.hands.typed();
         let draft = || self.uia.draft(window).ok().map(place);
         let message = || {
-            let free = is_over(window, pointer) && !self.points_at_reading(pointer);
+            // Only Discord says where a message ends. Its pages in a browser all have its name.
+            let exe = self.front.as_ref().map_or("", |f| &f.exe);
+            let free = (is_discord(exe) || uia::title(window).contains("Discord"))
+                && is_over(window, pointer)
+                && !self.points_at_reading(pointer);
             let words = free.then(|| self.uia.words_at(pointer))?;
             Some(Target::Message {
                 words: words?,
@@ -2043,6 +2102,11 @@ fn now() -> u32 {
     unsafe { GetTickCount() }
 }
 
+/// How long nobody has touched the keyboard or the mouse, in milliseconds.
+fn since_input() -> u32 {
+    now().wrapping_sub(keys::last_input())
+}
+
 fn pointer() -> POINT {
     let mut pointer = POINT::default();
     let _ = unsafe { GetCursorPos(&mut pointer) };
@@ -2075,6 +2139,26 @@ extern "system" fn front_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_question_is_given_up_when_nobody_waits_for_the_answer() {
+        let (working, stopped) = mpsc::channel::<()>();
+        let asking = Asking::about(async move {
+            let _working = working;
+            std::future::pending::<()>().await;
+        });
+        let soon = Duration::from_millis(100);
+        assert_eq!(
+            stopped.recv_timeout(soon),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        );
+        drop(asking);
+        let limit = Duration::from_secs(20);
+        assert_eq!(
+            stopped.recv_timeout(limit),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        );
+    }
 
     #[test]
     fn its_own_shortcuts_are_not_taken_by_another_program() {

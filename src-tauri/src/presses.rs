@@ -307,6 +307,12 @@ impl Presses {
         self.alone.tapped.is_some_and(twice) || self.together.tapped.is_some_and(twice)
     }
 
+    /// Whether a click could still show that what they pressed is for something else, like Ctrl+click.
+    pub fn is_open(&self) -> bool {
+        let open = |p: &Progress| p.down.is_some() || p.tapped.is_some();
+        open(&self.alone) || open(&self.together) || self.used.is_some()
+    }
+
     /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
     pub fn others(&self) -> Vec<VIRTUAL_KEY> {
         let other = |t: Trigger| match t.keys {
@@ -462,6 +468,7 @@ impl Watcher {
     /// From here on, `is_quiet` knows what the user does, for while this thread takes no messages.
     /// What they did until now is forgotten. False if Windows tells nothing about it.
     pub fn listen(&mut self) -> bool {
+        self.mouse(true);
         self.renew();
         self.is_quiet(&[]);
         self.used.set(false);
@@ -667,6 +674,27 @@ mod tests {
         let mut p = presses((Way::Twice, keys), (Way::Once, CTRL));
         assert_eq!(p.shortcut(true, 1000), None);
         assert!(p.is_half_done());
+    }
+
+    #[test]
+    fn a_click_matters_only_after_a_key_of_a_shortcut() {
+        let mut p = twice_ctrl();
+        assert!(!p.is_open());
+        p.tap(VK_C, 900, 50);
+        assert!(!p.is_open());
+        p.key(VK_CONTROL, true, 1000);
+        assert!(p.is_open(), "it can be Ctrl+click");
+        p.key(VK_CONTROL, false, 1080);
+        assert!(p.is_open(), "or a tap before a click");
+        p.clicked();
+        assert!(!p.is_open());
+        assert_eq!(p.tap(VK_CONTROL, 1200, 80), None);
+        assert_eq!(p.tap(VK_CONTROL, 1400, 80), BOTH);
+        assert!(!p.is_open());
+        let mut hold = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
+        hold.key(VK_CONTROL, true, 1000);
+        assert_eq!(hold.look(1000 + HOLD, |_| true), BOTH);
+        assert!(hold.is_open(), "a zoom with the wheel takes it back");
     }
 
     #[test]
