@@ -97,7 +97,7 @@ One wrong guess is left: you typed last, a new message slides under a resting po
 
 ## How it was built
 
-- **Detecting:** `src-tauri/src/presses.rs`. It goes by the time in each message, because the desktop thread can wait 1 to 2 seconds for a chat app. Tauri's window library also [registers for raw input](https://docs.rs/crate/tao/0.38.0/source/src/platform_impl/windows/raw_input.rs), and Windows gives it to [the last window in a program](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerrawinputdevices) that asks, so WordTaxi asks later, each time a chat app comes to the front.
+- **Detecting:** `src-tauri/src/presses.rs`. It goes by the time in each message, because the desktop thread can wait 1 to 2 seconds for a chat app. Tauri's window library also [registers for raw input](https://docs.rs/crate/tao/0.38.0/source/src/platform_impl/windows/raw_input.rs), and Windows gives it to [the last window in a program](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerrawinputdevices) that asks, so WordTaxi asks later, each time a chat app comes to the front. It asks for the clicks only while they mean something, because Windows also sends a message for every move of the mouse.
 - **Mouse or keyboard last:** `src-tauri/src/hands.rs`. A turn of the wheel counts as the mouse. A mouse that moves less than 6 pixels doesn't.
 - **Its own key presses** carry a mark, and only those are ignored, so key remappers and remote desktops still work.
 - **A hold** starts after 0.5 s and types only after the key is up, however long that takes.

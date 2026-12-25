@@ -8,7 +8,10 @@ Processor time comes from the cycles that Windows counts, because the usual coun
 steps of 15.6 ms and shows 0 for a program that wakes up shortly and often. "Core %" is the part of
 one processor core. "Wakes" are the times per second that a thread began to run. "Private" is memory
 that nobody else uses and that is in RAM now, "Commit" is what the program asked for, "Shared" is the
-rest of its working set, such as files that it has open.
+rest of its working set, such as files that it has open. "GPU" memory is that of the graphics card.
+
+What a process did before it ended in that time is not counted, so this is for a steady state, not for
+a start. On a busy PC some wakes are only threads that go on after they had to wait for a processor.
 #>
 param(
     [int]$Id,
