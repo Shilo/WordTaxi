@@ -915,6 +915,8 @@ impl Worker {
                 }
             }
             Event::SettingsChanged => {
+                let language = self.app.settings().language().to_string();
+                self.speak(&language);
                 self.release();
                 self.look_at_front();
             }
@@ -1429,6 +1431,12 @@ impl Worker {
         self.show(Shown::Ask(write), bubble);
     }
 
+    /// Has everything outside the settings window speak this language.
+    fn speak(&mut self, language: &str) {
+        self.page.send("language", language);
+        window::name_tray_menu(&self.handle, language);
+    }
+
     /// Reads messages in this language from here on, and the one in the bubble again.
     fn pick_to(&mut self, language: &str) {
         let known = languages::LANGUAGES.contains(&language);
@@ -1440,7 +1448,7 @@ impl Worker {
             return self.note(e.code, e.detail);
         }
         let _ = self.handle.emit_to("settings", "changed", ());
-        window::speak(&self.handle, language);
+        self.speak(language);
         if let Some(Shown::Read(reading)) = self.shown.take() {
             // The bubble said what it is in, or they did.
             let from = reading.from.filter(|l| *l != language);
@@ -1708,10 +1716,8 @@ impl Worker {
     }
 
     /// The bubble stays as it is if that failed: it may have the only copy of the text.
-    fn say_copied(&self, part: Part, failure: Option<Failure>) {
-        let _ = self
-            .handle
-            .emit_to("bubble", "copied", Copied { part, failure });
+    fn say_copied(&mut self, part: Part, failure: Option<Failure>) {
+        self.page.send("copied", Copied { part, failure });
     }
 
     fn show(&mut self, shown: Shown, bubble: Bubble) {
@@ -1762,14 +1768,8 @@ impl Worker {
             return self.page.fetch(); // and once it is there, it gets the latest one
         }
         self.number += 1;
-        let _ = self.handle.emit_to(
-            "bubble",
-            "bubble",
-            Numbered {
-                number: self.number,
-                bubble,
-            },
-        );
+        let number = self.number;
+        self.page.send("bubble", Numbered { number, bubble });
     }
 
     /// The page can stop answering, for example when its process has crashed. Then nothing would show
@@ -1870,7 +1870,7 @@ impl Worker {
                 (false, _) => place::room(to, screen),
             };
             let room = f64::from(room) / scale;
-            let _ = self.handle.emit_to("bubble", "room", room);
+            self.page.send("room", room);
             let (x, y) = (to.left, to.top);
             if MonitorFromWindow(self.page.window(), MONITOR_DEFAULTTONULL) != monitor {
                 // First onto that screen, because Windows resizes a window that changes scale.
@@ -1911,10 +1911,14 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
+        let idle = self.shown.is_none() && self.waiting.is_none() && self.later.is_none();
         if self.is_listed() && since_input() < AWAY {
             self.page.fetch();
-        } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
+        } else if idle {
             self.page.rest();
+        }
+        if idle {
+            self.page.doze();
         }
         // Asking for the text costs the chat app some work, and it only changes when they do something
         // there. Now and then even so, because the app may be slow.
@@ -2104,7 +2108,14 @@ fn now() -> u32 {
 
 /// How long nobody has touched the keyboard or the mouse, in milliseconds.
 fn since_input() -> u32 {
-    now().wrapping_sub(keys::last_input())
+    since(keys::last_input(), now())
+}
+
+/// The clock starts again at 0 after 49 days. A time that is later than now happened just now: an app
+/// that types for them can give its keys any time.
+fn since(time: u32, now: u32) -> u32 {
+    let past = now.wrapping_sub(time);
+    if past > u32::MAX / 2 { 0 } else { past }
 }
 
 fn pointer() -> POINT {
@@ -2158,6 +2169,13 @@ mod tests {
             stopped.recv_timeout(limit),
             Err(mpsc::RecvTimeoutError::Disconnected)
         );
+    }
+
+    #[test]
+    fn an_input_can_seem_to_come_from_the_future() {
+        assert_eq!(since(1_000, 3_500), 2_500);
+        assert_eq!(since(3_500, 1_000), 0);
+        assert_eq!(since(u32::MAX - 99, 400), 500, "the clock started again");
     }
 
     #[test]

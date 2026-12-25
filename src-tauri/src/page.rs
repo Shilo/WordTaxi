@@ -2,12 +2,18 @@
 //! it is only there while someone may need it.
 
 use crate::desktop::{Desktop, Event};
+use serde::Serialize;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2Controller};
+use webview2_com::TrySuspendCompletedHandler;
 use windows::Win32::Foundation::HWND;
+use windows::core::Interface;
 
 /// How long it stays after it was last needed, for the next message or the next look at the chat.
 const KEEP: Duration = Duration::from_secs(5 * 60);
+/// How long it stays awake after a bubble. By then it has drawn that there is nothing in it any more.
+const AWAKE: Duration = Duration::from_secs(10);
 /// It takes about half a second. Much longer than this, and it won't come any more.
 const LONGEST: Duration = Duration::from_secs(20);
 /// How long to leave it after it couldn't be made.
@@ -24,6 +30,8 @@ enum State {
     Failed(Instant),
     /// It draws what it is sent.
     Ready,
+    /// The same, but it has to wake up first. Until then, Windows can have most of its memory back.
+    Asleep,
 }
 
 pub struct Page {
@@ -33,6 +41,7 @@ pub struct Page {
     window: HWND,
     needed: Instant,
     keep: Duration,
+    used: Instant,
 }
 
 impl Page {
@@ -44,6 +53,7 @@ impl Page {
             window: HWND::default(),
             needed: Instant::now(),
             keep: keep.unwrap_or(KEEP),
+            used: Instant::now(),
         }
     }
 
@@ -53,7 +63,7 @@ impl Page {
     }
 
     pub fn is_ready(&self) -> bool {
-        self.state == State::Ready
+        matches!(self.state, State::Ready | State::Asleep)
     }
 
     /// Whether it may still be on its way.
@@ -84,6 +94,7 @@ impl Page {
 
     /// It is there, or could not be made.
     pub fn arrived(&mut self, window: Option<HWND>) {
+        self.used = Instant::now();
         self.window = window.unwrap_or_default();
         self.state = window.map_or(State::Failed(Instant::now()), |_| State::Ready);
     }
@@ -99,11 +110,42 @@ impl Page {
         self.needed = Instant::now();
     }
 
+    /// Even while it is on its way: it listens before it is ready.
+    pub fn send<T: Serialize + Clone>(&mut self, event: &str, what: T) {
+        self.used = Instant::now();
+        if self.state == State::Asleep {
+            self.state = State::Ready;
+            self.control(|c| unsafe { c.SetIsVisible(true) });
+        }
+        let _ = self.handle.emit_to(LABEL, event, what);
+    }
+
     /// Takes everything out of it. Otherwise it would go on moving out of sight, and hold what they read.
     pub fn clear(&mut self) {
         self.keep();
-        if self.is_ready() {
-            let _ = self.handle.emit_to(LABEL, "bubble", ());
+        self.send("bubble", ());
+    }
+
+    /// Has it do nothing until it is sent something, if that was a while ago. Not while there is a bubble.
+    /// It thinks that it is visible, because it isn't told about its window.
+    pub fn doze(&mut self) {
+        if self.state == State::Ready && self.used.elapsed() > AWAKE.min(self.keep / 2) {
+            self.state = State::Asleep;
+            self.control(|c| unsafe {
+                c.SetIsVisible(false)?;
+                let done = TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())));
+                c.CoreWebView2()?
+                    .cast::<ICoreWebView2_3>()?
+                    .TrySuspend(&done)
+            });
+        }
+    }
+
+    /// In the order of what it is sent.
+    fn control(&self, change: fn(ICoreWebView2Controller) -> windows::core::Result<()>) {
+        if let Some(page) = self.handle.get_webview_window(LABEL) {
+            // An older WebView2 doesn't know how to sleep. Then it is just hidden.
+            let _ = page.with_webview(move |page| drop(change(page.controller())));
         }
     }
 

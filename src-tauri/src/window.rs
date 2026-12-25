@@ -141,7 +141,6 @@ async fn save(
     new: Map<String, Value>,
     app: Shared<'_>,
     desktop: State<'_, Desktop>,
-    handle: AppHandle,
 ) -> Result<View, Failure> {
     let with = |s: &Settings| s.with(new.clone()).map_err(|e| Failure::with("save", e));
     let old = app.settings();
@@ -158,7 +157,6 @@ async fn save(
         app.next_round(); // the model may have been the problem
     }
     desktop.send(Event::SettingsChanged);
-    speak(&handle, app.settings().language());
     Ok(describe(&app))
 }
 
@@ -416,9 +414,7 @@ struct TrayMenu {
     quit: MenuItem<Wry>,
 }
 
-/// Has everything outside the settings window speak this language.
-pub fn speak(handle: &AppHandle, language: &str) {
-    let _ = handle.emit_to("bubble", "language", language);
+pub fn name_tray_menu(handle: &AppHandle, language: &str) {
     let (settings, quit) = tray::words(language);
     let menu = handle.clone();
     // Changing it from another thread would wait for the main one.
