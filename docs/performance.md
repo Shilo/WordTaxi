@@ -32,7 +32,7 @@ Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it 
 
 ## What keeps it light
 
-- **The bubble is a web page, and that is most of the weight.** So it exists only while someone may need it (`page.rs`): it is loaded when an app from the list comes to the front, or at the first tap or a hold elsewhere. It sleeps 10 seconds after the last bubble, and is gone 30 minutes after it was last needed. With the taxi and both shortcuts off, it is never loaded.
+- **The bubble is a web page, and that is most of the weight.** So it exists only while someone may need it (`page.rs`): it is loaded when an app from the list comes to the front, or at the first tap or a hold elsewhere. It sleeps 10 seconds after the last bubble, and is gone 30 minutes after it was last needed.
 - **A closed bubble is empty.** Its animation used to go on out of sight, for 12% of a core.
 - **The settings window** is made when it opens and gone when it closes.
 - **The local model starts for a translation, not before,** and leaves after 10 minutes without one (`translate/local.rs`). It gets a small room for texts of up to 900 bytes, which fits all languages, and a large one only for longer texts. It keeps nothing about earlier messages.
@@ -40,6 +40,23 @@ Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it 
 - **Mouse moves:** Windows sends a message for each one, thousands in a second with some mice. In a chat app they are asked for only while the mouse rests, to hear clicks and the wheel. The moment Ctrl or Shift goes down, they are asked for again.
 - **Asking a chat app what it shows** costs that app something too. So it happens when the mouse rests or the text can have changed, not all the time.
 - **The clipboard** can hold huge things. Its size is checked before anything is copied.
+
+## What runs in each case
+
+"Your app" is one from the list under **Works in**.
+
+| In front | Settings | Keys | Clicks and mouse | Bubble's page | Taxi |
+| --- | --- | --- | --- | --- | --- |
+| Anything | No app on the list and not everywhere, or everything off | Not watched | Not watched | Not loaded | Off |
+| Another app | Not everywhere | Not watched | Not watched | Sleeps, then freed | Off |
+| Another app | Everywhere | Watched | From the first tap, after typing, or with a bubble | Loaded at the first tap | Off |
+| Your app | Shortcut on Ctrl or Shift | Watched | Clicks, while the mouse rests | Loaded | Follows the setting |
+| Your app | Shortcut on other keys, or both off and the taxi on | Not watched, Windows reports the shortcut | Clicks, while the mouse rests | Loaded | Follows the setting |
+| Your app | Both shortcuts on, taxi off | As above | As above | Loaded | Nothing is asked about what is under the mouse |
+
+- **With no app or everything off,** only a change in the settings matters, so it looks only every 10 seconds. That costs no processor time that can be measured, where it was 0.03% of a core and 4 wake-ups each second before.
+- **With the taxi on,** it looks where the mouse is every 45 ms while the mouse moves, which costs the chat app nothing. It asks the chat app only once the mouse has rested for 0.3 seconds, and then at most 12 times a second whether the text is still there. After 5 minutes without any input it stops.
+- **A window where nothing can be asked** is examined once, not again and again.
 
 ## Tried and left out
 
