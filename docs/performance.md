@@ -1,0 +1,64 @@
+# What WordTaxi costs while it runs
+
+WordTaxi waits in the tray all day, so it should cost nothing that anyone notices. This page says what it costs, how that was measured, what keeps it that way, and what was tried and left out.
+
+## Before and after
+
+0.4.0 against the version after it with this work, side by side on the same PC (Intel i7-13700K, Windows 11), with `scripts/measure.ps1`. Everything the app started is counted, web pages included.
+
+| | 0.4.0 | Now |
+| --- | --- | --- |
+| Memory of its own, waiting | 71 MB | 2.1 MB |
+| Memory asked for (commit), waiting | 149 MB | 2.9 MB |
+| Graphics memory, waiting | 11 to 22 MB | 0 |
+| Processor, waiting | 0.2% of one core or more | 0.01% |
+| Wake-ups, waiting | 24 or more each second | 4 |
+| Threads, waiting | about 200 | 7 |
+| Processor time to start | 2.4 s | 0.1 s |
+| Local model, memory of its own | 1134 MB | 266 MB |
+| Local model, all of its memory | 2.3 GB | 1.5 GB, of which 1.2 GB is the model's file |
+
+Other programs kept this PC 71 to 100% busy in every measurement. Memory doesn't depend on that. Processor time and wake-ups do, so compare only numbers that were taken at the same time.
+
+With the bubble's page loaded:
+
+| | Awake | Asleep |
+| --- | --- | --- |
+| Memory of its own | 76 MB | 15 MB |
+| Processor | 0.47% of one core | 0.01% |
+| Wake-ups each second | 35 | 5 |
+
+Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it takes about half a second and 2 seconds of processor time, waking it up about 0.03 seconds.
+
+## What keeps it light
+
+- **The bubble is a web page, and that is most of the weight.** So it exists only while someone may need it (`page.rs`): it is loaded when an app from the list comes to the front, or at the first tap or a hold elsewhere. It sleeps 10 seconds after the last bubble, and is gone 30 minutes after it was last needed. With the taxi and both shortcuts off, it is never loaded.
+- **A closed bubble is empty.** Its animation used to go on out of sight, for 12% of a core.
+- **The settings window** is made when it opens and gone when it closes.
+- **The local model starts for a translation, not before,** and leaves after 10 minutes without one (`translate/local.rs`). It gets a small room for texts of up to 900 bytes, which fits all languages, and a large one only for longer texts. It keeps nothing about earlier messages.
+- **The main loop waits for Windows** and only looks for itself every half second. It looks more often while something is on the screen or someone uses a chat app.
+- **Mouse moves:** Windows sends a message for each one, thousands in a second with some mice. In a chat app they are asked for only while the mouse rests, to hear clicks and the wheel. The moment Ctrl or Shift goes down, they are asked for again.
+- **Asking a chat app what it shows** costs that app something too. So it happens when the mouse rests or the text can have changed, not all the time.
+- **The clipboard** can hold huge things. Its size is checked before anything is copied.
+
+## Tried and left out
+
+| | Why |
+| --- | --- |
+| 4 threads for the model instead of 8 | 20% less processor time, but 1.5 times slower |
+| Compressing the model's notes (q8 KV cache) | Not tried, because it can make translations worse |
+| A smaller program file (LTO, no symbols) | 17.2 instead of 19.8 MB, but the same memory and speed, and a build of over 10 minutes |
+| Turning off the updates of WebView2's parts | No gain |
+| Putting a minimized settings window to sleep | It already costs next to nothing |
+| Asking Windows for clicks that were missed | It takes the answer away from other programs |
+
+## Still open
+
+- Reviewers didn't agree about the large room for long texts. It holds about 390 MB more until the model leaves. It could go back to the small room sooner, at the cost of loading the model again.
+- Each Claude translation makes a new connection. Keeping one would save an estimated 50 to 300 ms per message. Not measured.
+- If a mouse button is still down when Ctrl or Shift goes down, that first tap may not count.
+- Not measured: a moving mouse in Discord, and the first load of the model after the PC was started.
+
+## Measuring it again
+
+`pwsh scripts/measure.ps1 -Name wordtaxi -Seconds 30`, with the app waiting and nothing else running if possible. The start of the script says what each column means. To compare two versions, give each its own `WORDTAXI_FOLDER` and `WEBVIEW2_USER_DATA_FOLDER`, and measure them at the same time.

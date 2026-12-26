@@ -25,7 +25,7 @@ Get the installer from the [latest release](https://github.com/Shilo/WordTaxi/re
 
 The installer isn't signed yet, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-On the first start you pick your language and what translates for you. After that WordTaxi waits in the tray.
+On the first start you pick your language and what translates for you. After that WordTaxi waits in the tray, where it needs [next to nothing](docs/performance.md).
 
 ## Use it
 
@@ -144,7 +144,7 @@ Two more, for apps that hide their text:
 - `cargo test --test screen -- --ignored` reads messages from two pictures. Needs text recognition for English and Japanese.
 - `cargo test --test gtk -- --ignored` swaps a draft in the kind of text box Gajim has. Needs `GTK_PYTHON`, a Python with GTK 4 and GtkSourceView.
 
-`pwsh scripts/measure.ps1 -Name wordtaxi -Seconds 30` says what the running app costs: processor, memory, graphics and how often it wakes up, together with the web pages and the model that it started.
+`pwsh scripts/measure.ps1 -Name wordtaxi -Seconds 30` says what the running app costs: processor, memory, graphics and how often it wakes up, together with the web pages and the model that it started. [docs/performance.md](docs/performance.md) has the numbers and what keeps them low.
 
 ## Languages of the app
 
