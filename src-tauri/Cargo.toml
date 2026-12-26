@@ -1,6 +1,6 @@
 [package]
 name = "wordtaxi"
-version = "0.5.0"
+version = "0.6.0"
 description = "Takes your words to any language."
 edition = "2024"
 license = "MIT"
