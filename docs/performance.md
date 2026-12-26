@@ -56,6 +56,7 @@ Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it 
 
 - **With no app or everything off,** only a change in the settings matters, so it looks only every 10 seconds. That costs no processor time that can be measured, where it was 0.03% of a core and 4 wake-ups each second before.
 - **With the taxi on,** it looks where the mouse is every 45 ms while the mouse moves, which costs the chat app nothing. It asks the chat app only once the mouse has rested for 0.3 seconds, and then at most 12 times a second whether the text is still there. After 5 minutes without any input it stops.
+- **Moving the mouse over a chat** cost 1.2% of a core with the shortcuts on Ctrl, and 0.0% with only the taxi, at about 650 moves a second. `tests/live.rs` measures that in a chat page in Edge.
 - **A window where nothing can be asked** is examined once, not again and again.
 
 ## Tried and left out
@@ -74,7 +75,7 @@ Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it 
 - Reviewers didn't agree about the large room for long texts. It holds about 390 MB more until the model leaves. It could go back to the small room sooner, at the cost of loading the model again.
 - Each Claude translation makes a new connection. Keeping one would save an estimated 50 to 300 ms per message. Not measured.
 - If a mouse button is still down when Ctrl or Shift goes down, that first tap may not count.
-- Not measured: a moving mouse in Discord, and the first load of the model after the PC was started.
+- Not measured: Discord itself while the mouse moves, and the first load of the model after the PC was started.
 
 ## Measuring it again
 
