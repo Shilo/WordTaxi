@@ -438,6 +438,8 @@ struct Worker {
     hands: Hands,
     /// The window in which they did what `hands` knows.
     hands_in: HWND,
+    /// Nothing can be asked in this window, and that stays so until it goes or the settings change.
+    passed: HWND,
     /// Where the mouse is, and when it was last seen to move.
     pointer: POINT,
     moved: Instant,
@@ -472,6 +474,8 @@ struct Worker {
     size: (f64, f64, f64),
     looked: Instant,
     checked: Instant,
+    /// When the app was last asked whether what the taxi is beside is still there.
+    followed: Instant,
     /// When the text in the user's text box was last read, to see whether it is still the same.
     read_box: Instant,
 }
@@ -503,6 +507,7 @@ impl Worker {
             watcher: Watcher::new().map_err(|e| e.to_string())?,
             hands: Hands::default(),
             hands_in: HWND::default(),
+            passed: HWND::default(),
             pointer: POINT::default(),
             moved: Instant::now(),
             own: 0,
@@ -527,6 +532,7 @@ impl Worker {
             size: (0.0, 0.0, 0.0),
             looked: Instant::now(),
             checked: Instant::now(),
+            followed: Instant::now(),
             read_box: Instant::now(),
         })
     }
@@ -535,6 +541,7 @@ impl Worker {
         self.look_at_front();
         loop {
             self.watch_mouse(false);
+            let clicks = self.watcher.wants_mouse();
             unsafe { MsgWaitForMultipleObjects(None, false, self.patience(), QS_ALLINPUT) };
             // Before the messages, so that by then it is known whether this was a click.
             let pointer = pointer();
@@ -553,7 +560,10 @@ impl Worker {
                             None => moved = true,
                         }
                     }
-                    FRONT => self.look_at_front(),
+                    FRONT => {
+                        self.passed = HWND::default(); // a new window can have the number of an old one
+                        self.look_at_front();
+                    }
                     taxi::CLICKED => self.taxi_clicked(),
                     _ => drop(unsafe { DispatchMessageW(&message) }),
                 }
@@ -569,7 +579,7 @@ impl Worker {
                 if self.front.is_some() && presses.is_starting(now()) {
                     self.page.fetch_now();
                 }
-                self.look_at_hands(input, pointer);
+                self.look_at_hands(input, pointer, clicks);
                 if let Some(asked) = asked {
                     self.start(asked);
                 }
@@ -602,9 +612,13 @@ impl Worker {
         }
         let ends = matches!(self.shown, Some(Shown::Note(Some(_)))); // without them
         let busy = self.waiting.is_some() || self.drawing.is_some() || ends;
-        // Without the keys, the time of the last input is all there is to go by.
-        let guesses = self.presses.is_some() && !self.watcher.has_keyboard();
+        if !busy && self.is_out_of_use() {
+            return 10_000; // a change wakes it up, unless Windows loses that message
+        }
         let used = since_input() < AFTER;
+        // Without the keys, the time of the last input is all there is to go by. They can type and press
+        // the shortcut right after that.
+        let guesses = self.guesses() && since_input() < AWAY;
         let held = self.presses.as_ref().and_then(|p| p.wait(now()));
         // Even with nothing to do, because the shortcuts must work again as soon as a chat app is in
         // front, and Windows may have told too early, or couldn't say which app it is.
@@ -616,6 +630,18 @@ impl Worker {
             500
         };
         held.map_or(usual, |wait| wait.min(usual))
+    }
+
+    /// Whether it has to tell typing from clicking without being told about the keys.
+    fn guesses(&self) -> bool {
+        let shared = self.presses.as_ref().is_some_and(Presses::is_shared);
+        shared && !self.watcher.has_keyboard()
+    }
+
+    /// No app is on their list, for example, or everything is off. Then only the settings can change that.
+    fn is_out_of_use(&self) -> bool {
+        let idle = self.presses.is_none() && self.shown.is_none() && self.waiting.is_none();
+        idle && !self.trying && self.page.is_gone() && !self.app.settings().is_in_use()
     }
 
     /// Whether the taxi goes along with the mouse now.
@@ -634,10 +660,12 @@ impl Worker {
         if pointer != self.pointer {
             (self.pointer, self.moved) = (pointer, Instant::now());
         }
+        // In a chat app without the taxi, keys that Windows knows say all by themselves what they are for.
+        let asks = self.watcher.has_keyboard() || self.guides();
+        let matters = self.is_listed() && asks || self.guesses();
         let needed = self.presses.as_ref().is_some_and(|presses| {
-            !self.watcher.has_keyboard()
-                || (self.trying && self.front.is_none())
-                || (self.is_listed() && !self.moves())
+            (self.trying && self.front.is_none())
+                || (matters && !self.moves())
                 || self.hands.typed()
                 || presses.is_open()
                 || self.is_visible()
@@ -645,6 +673,9 @@ impl Worker {
                 || self.waiting.is_some()
                 || self.later.is_some()
         });
+        if needed && !self.watcher.wants_mouse() {
+            self.hands.skip(keys::last_input(), pointer); // it may have been a click
+        }
         if needed || may_stop {
             self.watcher.mouse(needed);
         }
@@ -758,13 +789,15 @@ impl Worker {
         self.own.wrapping_sub(input) <= 1000
     }
 
-    /// `input` is the last one, and `pointer` was there before it.
-    fn look_at_hands(&mut self, input: u32, pointer: POINT) {
+    /// `input` is the last one, and `pointer` was there before it. Without `clicks`, it can have been one
+    /// that Windows didn't tell about, so it doesn't count as a key.
+    fn look_at_hands(&mut self, input: u32, pointer: POINT, clicks: bool) {
         if self.watcher.has_keyboard() {
             return self.hands.look(pointer); // it hears the keys and the clicks
         }
         let holds = |p: &Presses| p.wait(now()).is_some();
-        let ours = self.is_own(input)
+        let ours = !clicks
+            || self.is_own(input)
             || self.presses.as_ref().is_some_and(holds)
             // Alt or Ctrl alone may be the start of our own shortcut.
             || keys::is_holding();
@@ -987,6 +1020,7 @@ impl Worker {
             Event::SettingsChanged => {
                 let language = self.app.settings().language().to_string();
                 self.speak(&language);
+                self.passed = HWND::default();
                 self.release();
                 self.look_at_front();
             }
@@ -1002,6 +1036,7 @@ impl Worker {
             Event::FetchPage => self.page.fetch(),
             Event::Try(on) => {
                 self.trying = on;
+                self.passed = HWND::default();
                 self.hands_in = HWND::default();
                 self.release();
                 self.look_at_front();
@@ -1016,8 +1051,15 @@ impl Worker {
         if window == self.page.window() || window.is_invalid() {
             return; // a click on the bubble: the user is still in the chat app
         }
+        if window == self.passed && self.shown.is_none() {
+            return;
+        }
+        self.passed = HWND::default();
         let new = !self.is_front(window);
-        if !new && self.presses.is_some() && (self.is_listed() || !is_full_screen(window)) {
+        // What was in the bubble is gone, and everything is off.
+        let done = self.is_listed() && self.shown.is_none() && !self.app.settings().can_ask();
+        if !new && !done && self.presses.is_some() && (self.is_listed() || !is_full_screen(window))
+        {
             return;
         }
         if new {
@@ -1032,13 +1074,18 @@ impl Worker {
         }
         let exe = exe_of(process);
         let settings = self.app.settings();
-        let listed = settings.covers(&exe);
+        // With everything off, only what is still in the bubble needs it.
+        let listed = settings.covers(&exe) && (settings.can_ask() || self.shown.is_some());
         // The taxi never shows there, so without a shortcut there is nothing to do.
         let everywhere = settings.everywhere && settings.has_shortcut();
         let other = everywhere && !exe.is_empty() && !is_full_screen(window);
         if process == std::process::id() || !listed && !other {
             self.release();
             self.front = None;
+            // It can still leave the full screen, and Windows can say later which app it is.
+            if process == std::process::id() || !everywhere && !exe.is_empty() {
+                self.passed = window;
+            }
             return;
         }
         self.take_shortcuts();
@@ -1993,12 +2040,14 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
-        let settings = self.app.settings();
-        let can_ask = settings.taxi || settings.has_shortcut();
-        if self.is_listed() && can_ask && since_input() < AWAY {
+        if self.is_listed() && since_input() < AWAY {
             self.page.fetch();
         } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
-            self.page.rest();
+            if self.app.settings().is_in_use() || self.trying {
+                self.page.rest();
+            } else {
+                self.page.stop();
+            }
         }
         // Also while an offer waits for them to come back to its window.
         if self.drawing.is_none() && !self.is_visible() {
@@ -2092,14 +2141,19 @@ impl Worker {
         {
             pointer = *at; // they are about to click it, so it is still about the same spot
         }
+        // While the mouse moves, it is only looked at more often than this whether it is still there.
+        let due = self.followed.elapsed() >= Duration::from_millis(80);
+        if due {
+            self.followed = Instant::now();
+        }
         // Each of these is false right after choosing, or it would go on forever.
         let lost = match &self.target {
             Some(Target::Message { words, at, typed }) => {
                 // What belongs to a message can be outside of it, like the buttons above it.
                 let on_it = inside(words.rect, pointer, 0) || bumped(*at, pointer);
-                !on_it || self.hands.typed() && !typed || self.uia.words_moved(words)
+                !on_it || self.hands.typed() && !typed || due && self.uia.words_moved(words)
             }
-            Some(Target::Draft(draft)) => !same_rect(self.uia.place_of(draft), draft.rect),
+            Some(Target::Draft(draft)) => due && !same_rect(self.uia.place_of(draft), draft.rect),
             None => false,
         };
         match self.rest.next(keys::last_input(), lost, Instant::now()) {

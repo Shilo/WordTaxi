@@ -74,6 +74,16 @@ impl Settings {
         self.read.way != Way::Off || self.write.way != Way::Off
     }
 
+    /// Whether they can ask for anything in the apps on their list.
+    pub fn can_ask(&self) -> bool {
+        self.taxi || self.has_shortcut()
+    }
+
+    /// Whether there is any app where they can. If not, it only waits for the settings to change.
+    pub fn is_in_use(&self) -> bool {
+        self.everywhere && self.has_shortcut() || !self.apps.is_empty() && self.can_ask()
+    }
+
     /// What messages are translated into, and what the windows are in.
     pub fn language(&self) -> &str {
         let picked = self.my_language.as_deref();
@@ -319,6 +329,32 @@ mod tests {
         assert!(new.has_shortcut(), "the other one is still there");
         let off = new.read.clone();
         assert!(!Settings { write: off, ..new }.has_shortcut());
+    }
+
+    #[test]
+    fn it_is_in_use_only_where_they_can_ask() {
+        let with = |apps: &[&str], everywhere, shortcut, taxi| {
+            let way = if shortcut { Way::Twice } else { Way::Off };
+            let keys = Gesture {
+                way,
+                ..Gesture::default()
+            };
+            Settings {
+                read: keys.clone(),
+                write: keys,
+                taxi,
+                apps: apps.iter().map(|a| a.to_string()).collect(),
+                everywhere,
+                ..Settings::default()
+            }
+            .is_in_use()
+        };
+        assert!(with(&["discord"], false, true, false));
+        assert!(with(&["discord"], false, false, true), "the taxi is enough");
+        assert!(!with(&["discord"], true, false, false), "everything is off");
+        assert!(!with(&[], false, true, true), "no app");
+        assert!(with(&[], true, true, false));
+        assert!(!with(&[], true, false, true), "no taxi in other apps");
     }
 
     #[test]

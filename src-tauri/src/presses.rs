@@ -333,6 +333,11 @@ impl Presses {
         self.alone.down.is_some() || self.alone.tapped.is_some() || self.used.is_some()
     }
 
+    /// Whether one shortcut does both jobs, so that what they touched last decides.
+    pub fn is_shared(&self) -> bool {
+        self.read.is_some() && self.read == self.write
+    }
+
     /// The keys to wait for before this app types anything, besides Ctrl, Shift and Alt.
     pub fn others(&self) -> Vec<VIRTUAL_KEY> {
         let other = |t: Trigger| match t.keys {
@@ -491,6 +496,11 @@ impl Watcher {
 
     pub fn has_mouse(&self) -> bool {
         self.mouse == Some(true)
+    }
+
+    /// Whether the clicks are asked for, also if Windows refused.
+    pub fn wants_mouse(&self) -> bool {
+        self.mouse.is_some()
     }
 
     /// Whether the keys are asked for, also if Windows refused.
@@ -866,7 +876,9 @@ mod tests {
     #[test]
     fn a_job_without_a_shortcut_is_never_asked_for() {
         let mut p = twice_ctrl();
+        assert!(p.is_shared());
         p.read = None;
+        assert!(!p.is_shared());
         p.tap(VK_CONTROL, 1000, 80);
         assert_eq!(p.tap(VK_CONTROL, 1200, 80), WRITE);
         p.write = None;
@@ -874,7 +886,7 @@ mod tests {
         assert_eq!(p.tap(VK_CONTROL, 2200, 80), None);
         p.key(VK_CONTROL, true, 3000);
         assert_eq!(p.look(3600, |_| true), None);
-        assert!(!p.is_mine(VK_CONTROL) && p.others().is_empty());
+        assert!(!p.is_mine(VK_CONTROL) && p.others().is_empty() && !p.is_shared());
         assert_eq!(
             (p.shortcut(true, 4000), p.shortcut(false, 4000)),
             (None, None)

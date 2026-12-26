@@ -1,7 +1,7 @@
 //! The finished app with real key presses, in a real browser window and in a GTK window like Gajim's
 //! on the visible desktop.
 //!
-//! It takes over the keyboard and mouse for about three minutes, so it only starts when nobody has
+//! It takes over the keyboard and mouse for about four minutes, so it only starts when nobody has
 //! touched the computer for a while, and stops at the first real key, click or mouse move.
 //! Needs Edge, `npm run build:chat`, `npx tauri build --no-bundle`, a folder with the local model in
 //! WORDTAXI_FOLDER, and GTK_PYTHON as in gtk.rs.
@@ -783,6 +783,10 @@ fn a_hold_and_the_taxi_work_too() {
 
     // Every move of the mouse wakes the app. That must not cost much.
     s.message("chat-messages-1-0");
+    say_load(process);
+}
+
+fn say_load(process: u32) {
     let still = load_while(process, || pause(100));
     let mut moves = 0;
     let moving = load_while(process, || {
@@ -793,6 +797,49 @@ fn a_hold_and_the_taxi_work_too() {
     });
     let each = moves / 4;
     println!("load: {still:.1}% at rest, {moving:.1}% of a core with {each} mouse moves a second");
+}
+
+/// With both shortcuts off, the keys aren't watched and the taxi does it all.
+#[test]
+#[ignore = "takes over the keyboard and mouse"]
+fn the_taxi_is_enough() {
+    take_over();
+    let mut pointer = POINT::default();
+    let _restore = unsafe {
+        let _ = GetCursorPos(&mut pointer);
+        Restore(pointer, GetForegroundWindow())
+    };
+    let (_app, process) = start_app("msedge", "@Mateo", |s| {
+        (s.read.way, s.write.way) = (Way::Off, Way::Off);
+    });
+    let (s, _edge) = open_browser();
+    s.message("chat-messages-1-0");
+    s.double_tap();
+    s.no_bubble_for(2, "the shortcut is off");
+    click(taxi());
+    println!("taxi on the message: {}", s.reading());
+
+    // And on the text box, once they type.
+    s.stop_reading();
+    let mine = "where are you now";
+    s.write(mine);
+    let text_box = s.find(UIA_NamePropertyId, "Message @Mateo").unwrap();
+    let text_box = unsafe { text_box.CurrentBoundingRectangle() }.unwrap();
+    let on_box = || {
+        until("the taxi on the text box", 5, || {
+            let place = taxi();
+            (place.right == text_box.right && place.top < text_box.top).then_some(place)
+        })
+    };
+    click(on_box());
+    let theirs = s.draft_is("the translation", 12, |d| !d.contains("where"));
+    println!("taxi on the text box: {theirs}");
+    s.click_in_bubble("Undo");
+    s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));
+    s.in_front();
+    s.message("chat-messages-1-0");
+    say_load(process);
+    until("nothing sent", 2, || s.find(UIA_NamePropertyId, "sent 0"));
 }
 
 /// Nothing can be typed while Ctrl is down, so undoing waits until the user lets go.

@@ -222,6 +222,19 @@ impl Page {
         }
     }
 
+    /// Frees its memory now, because nobody can ask for anything. One on its way is freed once it is there.
+    pub fn stop(&mut self) {
+        self.give_up();
+        if self.is_ready() {
+            self.free();
+        }
+    }
+
+    /// Whether there is none, and none on its way.
+    pub fn is_gone(&self) -> bool {
+        matches!(self.state, State::Gone | State::Failed(_))
+    }
+
     /// It is there, but does nothing any more, so it needs another one.
     pub fn renew(&mut self) {
         self.free();
