@@ -24,14 +24,14 @@
   },
   "theirs": {
     "game": "哈哈哈不是吧\n这场也太精彩了",
-    "since": "等下，你什么时候\u200b会说{language}了？",
+    "since": "等下，你什么时候​会说{language}了？",
     "apps": "我也想用\n能在哪些软件里用啊？",
-    "who": "等等\n那谁能看到\u200b咱们的聊天啊？？",
+    "who": "等等\n那谁能看到​咱们的聊天啊？？",
     "warning": "行，我下好了\nWindows 怎么又弹警告了？"
   },
   "mine": {
     "game": "明天再打一把？",
-    "since": "不会啊，我就\u200b按了两下\u00a0Ctrl",
+    "since": "不会啊，我就​按了两下 Ctrl",
     "apps": "Discord 能用，网页聊天和别的 Windows 软件也能自己加",
     "who-pc": "没人看，在我电脑上翻的",
     "who-chatgpt": "只有 OpenAI，而且只看我翻译的那段",
@@ -74,7 +74,7 @@
     "good": "特点",
     "pc": "这台电脑",
     "pcSees": "没人收到",
-    "pcCosts": "免费。需下载 1.4 GB，占用约 2.3 GB 内存。",
+    "pcCosts": "免费。需下载 1.4 GB，占用约 1.5 GB 内存。",
     "pcGood": "不太擅长翻译俚语，不能帮你写回复。",
     "chatgpt": "ChatGPT",
     "chatgptSees": "OpenAI",
