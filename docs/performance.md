@@ -20,6 +20,16 @@ WordTaxi waits in the tray all day, so it should cost nothing that anyone notice
 
 Other programs kept this PC 71 to 100% busy in every measurement. Memory doesn't depend on that. Processor time and wake-ups do, so compare only numbers that were taken at the same time.
 
+The same PC in daily use, with the local model and "everywhere" on, a few minutes after each version was started. 0.4.0 had loaded the model by itself, 0.6.0 waits for the first translation:
+
+| | 0.4.0 | 0.6.0 |
+| --- | --- | --- |
+| Memory of its own | 1078 MB | 2.1 MB |
+| Graphics memory | 34 MB | 0 |
+| Processor | 0.53% of one core | 0.01 to 0.03% |
+| Wake-ups each second | 104 | 5 to 15 |
+| Processes | 9 | 1 |
+
 With the bubble's page loaded:
 
 | | Awake | Asleep |
