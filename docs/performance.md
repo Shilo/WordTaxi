@@ -52,7 +52,7 @@ Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it 
 | Another app | Everywhere | Watched | From the first tap, after typing, or with a bubble | Loaded at the first tap | Off |
 | Your app | Shortcut on Ctrl or Shift | Watched | Clicks, while the mouse rests | Loaded | Follows the setting |
 | Your app | Shortcut on other keys, or both off and the taxi on | Not watched, Windows reports the shortcut | Clicks, while the mouse rests | Loaded | Follows the setting |
-| Your app | Both shortcuts on, taxi off | As above | As above | Loaded | Nothing is asked about what is under the mouse |
+| Your app | Both shortcuts on, taxi off | As above | As above. Not at all if two different shortcuts are on other keys | Loaded | Nothing is asked about what is under the mouse |
 
 - **With no app or everything off,** only a change in the settings matters, so it looks only every 10 seconds. That costs no processor time that can be measured, where it was 0.03% of a core and 4 wake-ups each second before.
 - **With the taxi on,** it looks where the mouse is every 45 ms while the mouse moves, which costs the chat app nothing. It asks the chat app only once the mouse has rested for 0.3 seconds, and then at most 12 times a second whether the text is still there. After 5 minutes without any input it stops.
