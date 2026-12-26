@@ -4,9 +4,9 @@ WordTaxi waits in the tray all day, so it should cost nothing that anyone notice
 
 ## Before and after
 
-0.4.0 against the version after it with this work, side by side on the same PC (Intel i7-13700K, Windows 11), with `scripts/measure.ps1`. Everything the app started is counted, web pages included.
+0.4.0 against 0.6.0, side by side on the same PC (Intel i7-13700K, Windows 11), with `scripts/measure.ps1`. Everything the app started is counted, web pages included.
 
-| | 0.4.0 | Now |
+| | 0.4.0 | 0.6.0 |
 | --- | --- | --- |
 | Memory of its own, waiting | 71 MB | 2.1 MB |
 | Memory asked for (commit), waiting | 149 MB | 2.9 MB |
@@ -29,6 +29,26 @@ With the bubble's page loaded:
 | Wake-ups each second | 35 | 5 |
 
 Asleep it still holds 27 MB of graphics memory and 156 MB of commit. Loading it takes about half a second and 2 seconds of processor time, waking it up about 0.03 seconds.
+
+## What changed for the user, and the downside
+
+Most of the old cost was one thing: the bubble's web page was always loaded.
+
+| Area | 0.4.0 | 0.6.0 | Downside |
+| --- | --- | --- | --- |
+| Waiting in the tray | The page is always there | No page | It has to load again after 30 minutes without use |
+| Bubble | Always ready | Loads when a chat app comes to the front, sleeps after 10 seconds | About 0.5 s to load, 0.03 s to wake up. In other apps, with "everywhere" on, the 0.5 s can be noticed |
+| A chat app in front | Costs the same as waiting | 15 MB, and 27 MB of graphics memory | More than in the tray, so that the bubble comes quickly |
+| Closed bubble | The animation could go on, for 12% of a core | Empty | None found |
+| Local model | 2.3 GB | 1.5 GB, at the same speed | A text of over 900 bytes makes it load again, with about 390 MB more until it leaves |
+| Start of the model | Could load before it was needed | Loads for a translation | The first translation waits for it: 3.7 s in all in the test |
+| Mouse | A message for every move | Clicks only, while the mouse rests | If a mouse button is still down when Ctrl or Shift goes down, that tap may not count |
+| Taxi on | Asked the chat app more often | Asks once the mouse rested for 0.3 s, then at most 12 times a second | None found |
+| Taxi off | | Nothing is asked about what is under the mouse | None |
+| Both shortcuts off (since 0.5.0) | | Keys are not watched, the taxi still works | After a pause, it can take the taxi 0.5 s longer to notice typing |
+| No app, or everything off | Looked twice a second | Neither keys nor mouse, no processor time that can be measured | None found |
+
+With real keys, the first sign of the bubble came after 77 and 277 ms. The test allows 300. That was in a page like Discord's in Edge and in a window like Gajim's, not in Discord itself.
 
 ## What keeps it light
 
