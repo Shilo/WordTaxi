@@ -53,6 +53,28 @@ describe('Ctrl in the sample', () => {
     expect(document.querySelectorAll('[role=status]')).toHaveLength(1);
   });
 
+  it('keeps both texts in the box, but only one of them can be read or described', () => {
+    const { sample, reply } = mount();
+    const [own, foreign] = sample.element.querySelectorAll<HTMLElement>('.words');
+    const described = () => document.getElementById(reply.getAttribute('aria-describedby')!);
+    expect([own.inert, foreign.inert]).toEqual([false, true]);
+    expect(described()).toBe(own);
+    reply.click();
+    expect([own.inert, foreign.inert]).toEqual([true, false]);
+    expect(described()).toBe(foreign);
+    expect(foreign.lang).toBe('es');
+  });
+
+  it('counts a double-click on the key or the reply as one press', () => {
+    const { sample, key, reply } = mount();
+    const click = (button: HTMLElement, detail: number) => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    for (const [button, state] of [[key, 'theirs'], [reply, 'own']] as const) {
+      click(button, 1);
+      click(button, 2);
+      expect(sample.element.dataset.state).toBe(state);
+    }
+  });
+
   it.each(['too slow', 'held', 'Ctrl+C', 'Ctrl+wheel', 'Ctrl+click', 'AltGr'])('ignores %s', (kind) => {
     const { sample, reply } = mount();
     if (kind === 'held') {
@@ -227,6 +249,13 @@ describe('Ctrl in the sample', () => {
     sample.element.querySelector<HTMLButtonElement>('.again')!.click();
     expect(sample.element.dataset.state).toBe('own');
   });
+});
+
+it('starts with the translator that was picked before', () => {
+  const options = chooser(() => {}, 'chatgpt');
+  expect(options.querySelector<HTMLInputElement>('input:checked')?.value).toBe('chatgpt');
+  expect(options.querySelectorAll('.translator-sheet:not([inert])')).toHaveLength(1);
+  expect(options.querySelector('.translator-sheet:not([inert])')?.textContent).toContain('OpenAI');
 });
 
 it('changes the facts and the translated draft when choosing another translator', () => {

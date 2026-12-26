@@ -41,6 +41,7 @@
       "hold": "Ongedaan maken: houd {keys} vast",
       "once": "Ongedaan maken: druk op {keys}"
     },
+    "undoNow": "Ongedaan maken",
     "aboutScreen": "Over tekst van je scherm",
     "screenSelect": "Deze app gaf de tekst niet door, dus heeft WordTaxi die van een afbeelding van je scherm gelezen. Er kan een letter fout zijn. Wil je de exacte tekst? Selecteer die dan eerst en vertaal daarna.",
     "screenAdd": "Deze app gaf de tekst niet door, dus heeft WordTaxi die van een afbeelding van je scherm gelezen. Er kan een letter fout zijn. Wil je de exacte tekst? Voeg deze app dan in de instellingen toe bij ‘{worksIn}’. Daarna kun je de tekst selecteren voordat je vertaalt.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Actief in alle apps",
     "cannot": "Kan nu niet vertalen",
     "noApps": "Voeg hieronder een app toe om te beginnen",
-    "badShortcut": "Een sneltoets werkt niet"
+    "badShortcut": "Een sneltoets werkt niet",
+    "allOff": "De sneltoetsen en de taxi staan uit"
   },
   "problem": {
     "title": "Probleem",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Twee keer",
       "hold": "Vasthouden",
-      "once": "Eén keer"
+      "once": "Eén keer",
+      "off": "Uit"
     },
+    "clickTaxi": "Klik op de taxi",
     "press": {
       "twice": "Druk twee keer snel op Ctrl of Shift, of druk op andere toetsen. Met Esc annuleer je.",
       "hold": "Houd Ctrl of Shift vast, of druk op andere toetsen. Met Esc annuleer je.",
@@ -302,6 +306,14 @@
     "same": "Voor beide hetzelfde. Bewoog je het laatst de muis, dan lees je het bericht. Typte je het laatst, dan wordt je tekst vertaald.",
     "reset": "Resetten",
     "button": "Knop: {name}."
+  },
+  "noTaxi": {
+    "title": "De taxi tonen?",
+    "read": "Voor het lezen van een bericht is er nu geen sneltoets. In Discord kun je in plaats daarvan op de taxi naast het bericht klikken.",
+    "write": "Voor het vertalen van je tekst is er nu geen sneltoets. Je kunt in plaats daarvan op de taxi ernaast klikken.",
+    "both": "Beide sneltoetsen staan uit, dus je kunt alleen nog vertalen met de taxi. Klik erop naast een bericht in Discord of naast je eigen tekst.",
+    "show": "De taxi tonen",
+    "leave": "Uit laten"
   },
   "sample": {
     "open": "Hier uitproberen",

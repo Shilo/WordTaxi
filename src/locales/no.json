@@ -41,6 +41,7 @@
       "hold": "Hold inne {keys} for å angre",
       "once": "Trykk på {keys} for å angre"
     },
+    "undoNow": "Angre",
     "aboutScreen": "Om tekst fra skjermen din",
     "screenSelect": "Denne appen delte ikke teksten, så WordTaxi leste den fra et bilde av skjermen din. En bokstav kan være feil. Vil du ha den nøyaktige teksten, markerer du den først og oversetter etterpå.",
     "screenAdd": "Denne appen delte ikke teksten, så WordTaxi leste den fra et bilde av skjermen din. En bokstav kan være feil. Vil du ha den nøyaktige teksten, legger du til appen under «{worksIn}» i innstillingene. Da kan du markere teksten før du oversetter.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Klar i alle apper",
     "cannot": "Kan ikke oversette akkurat nå",
     "noApps": "Legg til en app nedenfor for å komme i gang",
-    "badShortcut": "En snarvei fungerer ikke"
+    "badShortcut": "En snarvei fungerer ikke",
+    "allOff": "Snarveiene og taxien er slått av"
   },
   "problem": {
     "title": "Problem",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Dobbelttrykk",
       "hold": "Hold inne",
-      "once": "Trykk én gang"
+      "once": "Trykk én gang",
+      "off": "Av"
     },
+    "clickTaxi": "Klikk på taxien",
     "press": {
       "twice": "Dobbelttrykk på Ctrl eller Shift, eller trykk på andre taster. Esc avbryter.",
       "hold": "Hold inne Ctrl eller Shift, eller trykk på andre taster. Esc avbryter.",
@@ -302,6 +306,14 @@
     "same": "Likt for begge: Hvis du sist beveget musen, leser du meldingen. Hvis du sist skrev, blir teksten din oversatt.",
     "reset": "Tilbakestill",
     "button": "Knapp: {name}."
+  },
+  "noTaxi": {
+    "title": "Vil du vise taxien?",
+    "read": "Det er nå ingen snarvei for å lese en melding. I Discord kan du i stedet klikke på taxien ved siden av meldingen.",
+    "write": "Det er nå ingen snarvei for å oversette teksten din. Du kan i stedet klikke på taxien ved siden av den.",
+    "both": "Begge snarveiene er slått av, så du kan bare oversette med taxien. Klikk på den ved siden av en melding i Discord eller ved siden av din egen tekst.",
+    "show": "Vis taxien",
+    "leave": "La den være av"
   },
   "sample": {
     "open": "Prøv her",

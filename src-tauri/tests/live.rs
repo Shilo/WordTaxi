@@ -313,7 +313,19 @@ impl Screen {
     }
 
     fn click_in_bubble(&self, name: &str) {
-        let rect = until(name, 5, || unsafe {
+        // A list makes the bubble grow first, and another button is there for a moment.
+        let mut before = None;
+        let rect = until(name, 5, || {
+            let now = self.button_in_bubble(name)?;
+            let still = before.replace(now) == Some(now);
+            std::thread::sleep(Duration::from_millis(150));
+            still.then_some(now)
+        });
+        click(rect);
+    }
+
+    fn button_in_bubble(&self, name: &str) -> Option<RECT> {
+        unsafe {
             let root = self.automation.ElementFromHandle(self.bubble()?).ok()?;
             let all = root
                 .FindAll(
@@ -329,8 +341,7 @@ impl Screen {
                 })?
                 .CurrentBoundingRectangle()
                 .ok()
-        });
-        click(rect);
+        }
     }
 
     fn message(&self, id: &str) {
@@ -608,7 +619,7 @@ fn both_shortcuts_work_with_real_keys() {
         *d != theirs && !d.contains("tomorrow") && d.len() > 4
     });
     println!("changed: {dutch}");
-    s.bubble_says("the bubble", 5, "to undo");
+    s.bubble_says("the bubble in Dutch", 5, "Now in Dutch");
     s.in_front();
     s.double_tap();
     s.draft_is("my own text back", 5, |d| d == format!("\"{mine}\""));

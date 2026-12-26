@@ -2,7 +2,7 @@
 
 use crate::{
     languages::{self, LANGUAGES},
-    presses::Gesture,
+    presses::{Gesture, Way},
     translate::{Engine, signin::Account},
     windows_list::is_discord,
 };
@@ -69,6 +69,11 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Whether the user can ask with keys at all. If not, only the taxi is left.
+    pub fn has_shortcut(&self) -> bool {
+        self.read.way != Way::Off || self.write.way != Way::Off
+    }
+
     /// What messages are translated into, and what the windows are in.
     pub fn language(&self) -> &str {
         let picked = self.my_language.as_deref();
@@ -310,6 +315,10 @@ mod tests {
             }
         );
         assert!(change(r#"{ "taxi": "maybe" }"#).is_err());
+        let new = change(r#"{ "read": { "way": "off", "keys": "Ctrl" } }"#).unwrap();
+        assert!(new.has_shortcut(), "the other one is still there");
+        let off = new.read.clone();
+        assert!(!Settings { write: off, ..new }.has_shortcut());
     }
 
     #[test]

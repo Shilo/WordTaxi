@@ -41,6 +41,7 @@
       "hold": "Geri almak için basılı tutun: {keys}",
       "once": "Geri almak için {keys}"
     },
+    "undoNow": "Geri al",
     "aboutScreen": "Ekranınızdan okunan metin hakkında",
     "screenSelect": "Bu uygulama metni paylaşmadı, bu yüzden WordTaxi onu ekranınızın görüntüsünden okudu. Bir harf yanlış olabilir. Metnin aslı için önce onu seçin, sonra çevirin.",
     "screenAdd": "Bu uygulama metni paylaşmadı, bu yüzden WordTaxi onu ekranınızın görüntüsünden okudu. Bir harf yanlış olabilir. Metnin aslı için bu uygulamayı ayarlardaki “{worksIn}” bölümüne ekleyin. Ardından önce metni seçebilirsiniz.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Tüm uygulamalarda hazır",
     "cannot": "Şu anda çeviri yapılamıyor",
     "noApps": "Başlamak için aşağıdan bir uygulama ekleyin",
-    "badShortcut": "Bir kısayol çalışmıyor"
+    "badShortcut": "Bir kısayol çalışmıyor",
+    "allOff": "Kısayollar ve taksi kapalı"
   },
   "problem": {
     "title": "Sorun",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "İki kez bas",
       "hold": "Basılı tut",
-      "once": "Bir kez bas"
+      "once": "Bir kez bas",
+      "off": "Kapalı"
     },
+    "clickTaxi": "Taksiye tıklayın",
     "press": {
       "twice": "Ctrl veya Shift tuşuna iki kez basın ya da başka tuşlara basın. Esc iptal eder.",
       "hold": "Ctrl veya Shift tuşunu basılı tutun ya da başka tuşlara basın. Esc iptal eder.",
@@ -302,6 +306,14 @@
     "same": "İkisi için de aynı: En son fareyi oynattıysanız mesajı okur, yazı yazdıysanız metninizi çevirir.",
     "reset": "Sıfırla",
     "button": "Düğme: {name}."
+  },
+  "noTaxi": {
+    "title": "Taksi gösterilsin mi?",
+    "read": "Mesaj okumak için artık bir kısayol yok. Bunun yerine Discord’da mesajın yanındaki taksiye tıklayabilirsiniz.",
+    "write": "Metninizi çevirmek için artık bir kısayol yok. Bunun yerine metnin yanındaki taksiye tıklayabilirsiniz.",
+    "both": "İki kısayol da kapalı, bu yüzden yalnızca taksiyle çeviri yapabilirsiniz. Discord’da bir mesajın yanında ya da kendi metninizin yanında ona tıklayın.",
+    "show": "Taksiyi göster",
+    "leave": "Kapalı kalsın"
   },
   "sample": {
     "open": "Burada dene",

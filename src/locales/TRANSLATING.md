@@ -27,6 +27,7 @@ Use one word for each, everywhere.
 | double-tap | Press a key on the keyboard twice, quickly. Not a touch screen. |
 | hold | Keep a key down. |
 | press once | One press of a key. |
+| off | Turned off, like a switch. In `shortcuts.way` it stands beside "Double-tap", "Hold" and "Press once", and means that this job has no shortcut. |
 | point at | Move the mouse pointer over it. No click. |
 | shortcut | Keys that do something. |
 | taxi | The small picture of a taxi that appears beside a text. |

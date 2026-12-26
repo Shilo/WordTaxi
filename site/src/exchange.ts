@@ -32,27 +32,31 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
     ? t('theirs.since', { language: nameInText(person.language) })
     : t(`theirs.${scene}`);
   const key = () => h('kbd', {}, t('app.key'));
-  const draft = h('span', { class: 'draft', id: `reply-${scene}` });
-  const reserve = h('span', { class: 'draft-reserve', 'aria-hidden': 'true' });
+  const draftId = `reply-${scene}`;
+  // Both are always there: the taxi drives over your words and leaves theirs behind it.
+  const ownWords = h('span', { class: 'words own', lang: locale });
+  const theirWords = h('span', { class: 'words foreign', lang: person.language });
   const draftButton = h('button', {
-    class: 'target-button', 'aria-label': t('sample.translate'), 'aria-describedby': draft.id,
+    class: 'target-button', 'aria-label': t('sample.translate'), 'aria-describedby': draftId,
     onclick: sampleClick(toggleDraft),
   });
   const box = h('div', { class: 'box', role: 'group', 'aria-label': t('sample.yourReply') },
-    draft, reserve, draftButton);
+    ownWords, theirWords, draftButton);
 
   const picker = h('button', {
     id: `read-language-${scene}`, class: 'pick', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
     'aria-label': t('app.changeTo', { language: nameOf(locale) }),
     onclick: () => document.dispatchEvent(new CustomEvent('your-language', { detail: picker })),
   }, nameOf(locale), icon('down'));
-  const fromTo = fill(t('sample.fromTo', { from: '{from}', to: '{to}' }),
-    { from: h('span', { class: 'from' }, nameOf(person.language)), to: picker });
+  const close = h('button', { class: 'close', 'aria-label': t('app.close'), title: t('app.close'), onclick: sampleClick(toggleRead) }, icon('close'));
   const read = h('div', { class: 'read', id: `translation-${scene}` },
-    h('p', { class: 'source' }, h('b', {}, t('app.message')), ' ',
-      h('span', { lang: person.language }, original.replaceAll('\n', person.language === 'ja' ? '' : ' '))),
+    h('div', { class: 'top' },
+      h('p', { class: 'source' }, h('b', {}, t('app.message')), ' ',
+        h('span', { lang: person.language }, original.replaceAll('\n', person.language === 'ja' ? '' : ' '))),
+      close),
     h('h2', { class: 'meaning', id: `meaning-${scene}` }, ...lines(meaning)),
-    h('p', { class: 'foot' }, h('img', { src: taxiArt, alt: '', width: 26, height: 26 }), ...fromTo));
+    h('div', { class: 'foot' }, h('img', { src: taxiArt, alt: '', width: 26, height: 26 }),
+      h('b', {}, nameOf(person.language)), h('span', { class: 'road', 'aria-hidden': 'true' }), icon('to'), picker));
   const readButton = h('button', {
     class: 'target-button', 'aria-label': t('sample.fromTo', { from: nameOf(person.language), to: nameOf(locale) }),
     'aria-expanded': 'true', 'aria-controls': read.id, onclick: sampleClick(toggleRead),
@@ -65,17 +69,18 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
 
   const theirs = h('div', { class: 'theirs' },
     h('p', { class: 'name', lang: person.language }, person.name),
-    h('p', { class: 'big', lang: person.language }, ...lines(original)),
+    h('p', { class: 'big', lang: person.language }, h('span', { class: 'side' }), ...lines(original)),
     readButton, taxi(toggleRead, readButton.getAttribute('aria-label')!));
   const hint = h('p', { class: 'hint' },
     h('span', { class: 'for-keys' }, ...fill(t('sample.tryKeys', { key: '{key}' }), { key: key() })),
     h('span', { class: 'for-touch' }, ...fill(t('sample.tryTap', { key: '{key}' }), { key: key() })));
   const before = h('p', { class: 'source' });
-  const now = h('p');
+  const now = h('p', { class: 'now' });
   const undo = h('button', { class: 'undo', onclick: sampleClick(toggleDraft) },
     h('span', { class: 'for-keys' }, ...fill(t('app.undo', { keys: '{keys}' }), { keys: key() })),
     h('span', { class: 'for-touch' }, ...fill(t('app.undoOnce', { keys: '{keys}' }), { keys: key() })));
-  const wrote = h('div', { class: 'wrote', inert: true }, before, h('div', { class: 'wrote-foot' }, now, undo));
+  const wrote = h('div', { class: 'wrote', inert: true }, before,
+    h('div', { class: 'foot' }, h('img', { src: taxiArt, alt: '', width: 22, height: 22 }), now, undo));
   const again = h('button', { class: 'again', onclick: sampleClick(reset) }, t('sample.again'));
   const sentNote = h('div', { class: 'sent-note', inert: true }, h('p', {}, t('sample.sent')), again);
   const enter = options?.enter ? h('button', {
@@ -100,10 +105,16 @@ export function exchange(scene: Scene, options?: { enter?: boolean }): Exchange 
     const translated = state === 'theirs' || (state === 'sent' && sentInTheirLanguage);
     element.dataset.state = state;
     mine.toggleAttribute('data-sent', state === 'sent');
-    draft.lang = translated ? person.language : locale;
-    draft.textContent = translated ? foreign() : own();
-    reserve.lang = translated ? locale : person.language;
-    reserve.textContent = translated ? own() : foreign();
+    element.toggleAttribute('data-translated', translated);
+    ownWords.textContent = own();
+    theirWords.textContent = foreign();
+    for (const words of [ownWords, theirWords]) {
+      const isDraft = words === (translated ? theirWords : ownWords);
+      words.classList.toggle('draft', isDraft);
+      words.inert = !isDraft;
+      if (isDraft) words.id = draftId;
+      else words.removeAttribute('id');
+    }
     draftButton.setAttribute('aria-pressed', String(translated));
     draftButton.disabled = state === 'sent';
     before.textContent = own();

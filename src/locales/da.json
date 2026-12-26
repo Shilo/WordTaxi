@@ -41,6 +41,7 @@
       "hold": "Hold {keys} nede for at fortryde",
       "once": "Tryk på {keys} for at fortryde"
     },
+    "undoNow": "Fortryd",
     "aboutScreen": "Om tekst fra din skærm",
     "screenSelect": "Denne app delte ikke teksten, så WordTaxi læste den fra et billede af din skærm. Et bogstav kan være forkert. Vil du have den præcise tekst, så markér den først, og oversæt derefter.",
     "screenAdd": "Denne app delte ikke teksten, så WordTaxi læste den fra et billede af din skærm. Et bogstav kan være forkert. Vil du have den præcise tekst, så tilføj appen under ”{worksIn}” i indstillingerne. Derefter kan du markere teksten, før du oversætter.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Klar i alle apps",
     "cannot": "Kan ikke oversætte lige nu",
     "noApps": "Tilføj en app nedenfor for at komme i gang",
-    "badShortcut": "En genvej virker ikke"
+    "badShortcut": "En genvej virker ikke",
+    "allOff": "Genvejene og taxien er slået fra"
   },
   "problem": {
     "title": "Problem",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Tryk to gange",
       "hold": "Hold nede",
-      "once": "Tryk én gang"
+      "once": "Tryk én gang",
+      "off": "Fra"
     },
+    "clickTaxi": "Klik på taxien",
     "press": {
       "twice": "Tryk hurtigt to gange på Ctrl eller Shift, eller tryk på andre taster. Esc annullerer.",
       "hold": "Hold Ctrl eller Shift nede, eller tryk på andre taster. Esc annullerer.",
@@ -302,6 +306,14 @@
     "same": "Ens for begge: Hvis du sidst bevægede musen, læser du beskeden. Hvis du sidst skrev, bliver din tekst oversat.",
     "reset": "Nulstil",
     "button": "Knap: {name}."
+  },
+  "noTaxi": {
+    "title": "Vil du vise taxien?",
+    "read": "Der er nu ingen genvej til at læse en besked. I Discord kan du i stedet klikke på taxien ved siden af beskeden.",
+    "write": "Der er nu ingen genvej til at oversætte din tekst. Du kan i stedet klikke på taxien ved siden af den.",
+    "both": "Begge genveje er slået fra, så du kan kun oversætte med taxien. Klik på den ved siden af en besked i Discord eller ved siden af din egen tekst.",
+    "show": "Vis taxien",
+    "leave": "Lad den være slået fra"
   },
   "sample": {
     "open": "Prøv her",

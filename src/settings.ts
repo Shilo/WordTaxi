@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import taxi from '../src-tauri/icons/icon.svg';
-import { apart, h, icon, keyNames, keys, road, type Gesture, type Way } from './dom';
+import { apart, h, icon, isOn, keyNames, keys, road, type Gesture, type Way } from './dom';
 import { inOrder, languageName, listed, measure, speak, subscribe, t, together } from './i18n';
 import type en from './locales/en.json';
 import { plainText, type Failure } from './text';
@@ -145,6 +145,21 @@ function focusLater(now: string, then: string) {
 function land(id: string) {
   waiting = '';
   if (!document.activeElement?.id) document.getElementById(id)?.focus();
+}
+
+/** Something to read or answer before they go on. Esc closes it too. */
+function popUp(title: string, text: string, ...buttons: ((close: () => void) => Content)[]) {
+  const from = document.activeElement?.id;
+  const box = h('dialog', { 'aria-labelledby': 'dialog-title', 'aria-describedby': 'dialog-text' },
+    h('h2', { id: 'dialog-title' }, title),
+    h('p', { id: 'dialog-text' }, text),
+    h('div', { class: 'line' }, ...buttons.map((make) => make(() => box.close()))));
+  box.addEventListener('close', () => {
+    box.remove();
+    if (from) document.getElementById(from)?.focus(); // the page may have been drawn again under it
+  });
+  document.body.append(box);
+  box.showModal();
 }
 
 /** For commands that answer with everything there is to show. */
@@ -292,13 +307,9 @@ async function signIn() {
   // OpenAI asks for this after the first sign-in that works.
   if (localStorage.getItem('plan-notice')) return;
   localStorage.setItem('plan-notice', 'shown');
-  const notice = h('dialog', { 'aria-labelledby': 'plan-title' },
-    h('h2', { id: 'plan-title' }, t('chatgpt.noticeTitle')),
-    h('p', {}, t('chatgpt.notice')),
-    h('div', { class: 'line' }, h('button', { class: 'main', onclick: () => notice.close() }, t('chatgpt.gotIt')), web('usage', t('chatgpt.manageUsage'))));
-  notice.addEventListener('close', () => notice.remove());
-  document.body.append(notice);
-  notice.showModal();
+  popUp(t('chatgpt.noticeTitle'), t('chatgpt.notice'),
+    (close) => h('button', { class: 'main', onclick: close }, t('chatgpt.gotIt')),
+    () => web('usage', t('chatgpt.manageUsage')));
 }
 
 async function install() {
@@ -486,7 +497,7 @@ function translators() {
     ];
   }
   return [
-    header(standing(), t('setup.title'), h('p', {}, summary())),
+    header(standing(), t('setup.title'), summary() && h('p', {}, summary())),
     h('p', {}, t('setup.promise')),
     h('div', { class: 'group' }, row(t('setup.whichLanguage'), false, languagePicker(), ...news('language'))),
     h('section', {}, h('h2', {}, t('setup.chooseTranslator')), list),
@@ -494,10 +505,11 @@ function translators() {
   ];
 }
 
-/** What this app does, in one line. */
+/** What this app does, in one line. Nothing if both shortcuts are off. */
 function summary() {
-  const { read, write } = view.settings;
-  return isSame(read, write) ? t(`setup.how.${read.way}`, { keys: keyNames(read.keys) }) : t('setup.how.own');
+  const [first, second] = [view.settings.read, view.settings.write].filter(isOn);
+  if (!first) return '';
+  return !second || isSame(first, second) ? t(`setup.how.${first.way}`, { keys: keyNames(first.keys) }) : t('setup.how.own');
 }
 
 // ---- Once it is set up ----
@@ -529,40 +541,51 @@ function trouble({ code, detail }: Failure) {
 /** What to press and what it does. The same keys for both are there once, and the road splits. */
 function how(works: boolean) {
   const { read, write } = view.settings;
-  const press = ({ way, keys: value }: Gesture) => h('div', { class: view.taken.includes(value) ? 'press off' : 'press' },
-    h('span', {}, t(`shortcuts.way.${way}`)), keys(value));
+  const press = (job: Job) => {
+    const now = view.settings[job];
+    if (isOn(now)) return h('div', { class: isTaken(now) ? 'press off' : 'press' }, h('span', {}, t(`shortcuts.way.${now.way}`)), keys(now.keys));
+    return byTaxi(job)
+      ? h('div', { class: 'press' }, h('span', {}, t('shortcuts.clickTaxi')), standing())
+      : h('div', { class: 'press off' }, h('span', {}, t('shortcuts.way.off')));
+  };
   const does = (job: Job) => h('div', { class: 'does' }, icon('to'),
-    h('div', {}, h('h2', {}, t(`shortcuts.${job}.title`)), h('p', {}, t(`shortcuts.${job}.hint`))));
-  const same = isSame(read, write);
+    h('div', {}, h('h2', {}, t(`shortcuts.${job}.title`)), (isOn(view.settings[job]) || byTaxi(job)) && h('p', {}, t(`shortcuts.${job}.hint`))));
+  const same = hasShortcut() && isSame(read, write);
   const open = editing || listening !== null;
   return h('div', { class: works ? 'how' : 'how off' }, h('div', {},
     h('div', { class: 'fork' }, ...(same
-      ? [press(read), h('span', { class: 'split' }, road()), does('read'), does('write')]
-      : [press(read), road(), does('read'), press(write), road(), does('write')])),
+      ? [press('read'), h('span', { class: 'split' }, road()), does('read'), does('write')]
+      : [press('read'), road(), does('read'), press('write'), road(), does('write')])),
     same && h('p', {}, t('shortcuts.same')),
     h('div', { class: 'line apart' },
-      button('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }, 'quiet'),
+      hasShortcut() && button('try', t(trying ? 'sample.close' : 'sample.open'), () => { trying = !trying; said = 'start'; draw(); }, 'quiet'),
       h('button', { id: 'edit', class: 'quiet', disabled: busy !== null, 'aria-expanded': String(open), onclick: () => { stop(false); picks++; editing = !open; draw(); } },
         icon('pen'), t('shortcuts.title')))));
 }
 
-const allWays: Way[] = ['twice', 'hold', 'once'];
+const allWays: Gesture['way'][] = ['twice', 'hold', 'once', 'off'];
 const usual: Gesture = { way: 'twice', keys: 'Ctrl' };
 const isSame = (a: Gesture, b: Gesture) => a.way === b.way && a.keys === b.keys;
+const isTaken = (gesture: Gesture) => isOn(gesture) && view.taken.includes(gesture.keys);
+const hasShortcut = () => isOn(view.settings.read) || isOn(view.settings.write);
+/** Whether a click on the taxi does this job in any of their apps. It only knows Discord's messages. */
+const byTaxi = (job: Job) => view.settings.taxi && view.settings.apps.some((a) => job === 'write' || a.startsWith('discord'));
 const prompt = (way: Way) => t(`shortcuts.press.${way}`);
 
 function shortcut(job: Job) {
-  const { way, keys: value } = view.settings[job];
+  const current = view.settings[job];
+  const { way, keys: value } = current;
   const title = t(`shortcuts.${job}.title`);
   const now = listening?.job === job ? listening : null;
-  const taken = view.taken.includes(value);
-  const change = h('button', { id: `${job}-keys`, class: 'plain change', disabled: busy !== null,
+  const taken = isTaken(current);
+  const hint = isOn(current) ? t(`shortcuts.${job}.hint`) : byTaxi(job) && t('shortcuts.clickTaxi');
+  const change = (now || isOn(current)) && h('button', { id: `${job}-keys`, class: 'plain change', disabled: busy !== null,
     'aria-label': now ? t('shortcuts.cancel') : t('shortcuts.change', { keys: keyNames(value), job: title }), 'aria-describedby': !!now && `${job}-news`,
-    onclick: () => (now ? stop() : listenFor(job, way)) },
+    onclick: () => (!now && isOn(current) ? listenFor(job, current.way) : stop()) },
   ...(now ? [t('shortcuts.cancel')] : [keys(value), icon('pen')]));
   // Read as a sentence: "Double-tap", then "Ctrl"
   return h('div', { class: taken ? 'row shortcut off' : 'row shortcut' },
-    h('div', { class: 'about' }, h('h2', {}, title), h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : t(`shortcuts.${job}.hint`))),
+    h('div', { class: 'about' }, h('h2', {}, title), (now || hint) && h('p', { class: now ? 'asks' : 'soft' }, now ? prompt(now.way) : hint)),
     h('div', { class: 'line' }, h('div', { class: 'services', role: 'radiogroup', 'aria-label': title },
       ...allWays.map((id) => h('label', {},
         h('input', { id: `${job}-${id}`, type: 'radio', name: job, checked: id === (now?.way ?? way), disabled: busy !== null,
@@ -590,10 +613,22 @@ async function setShortcut(job: Job, gesture: Gesture, picked = false) {
   let code = '';
   await saveShortcuts(job, { [job]: gesture }, (failure) => { code = failure.code; });
   if (mine !== picks || choosing) return;
+  if (!isOn(gesture)) return offerTaxi();
   const now = document.activeElement?.id;
   if (now && now !== focused) return; // they went on, so it only says why
   if (refusals.includes(code)) listenFor(job, gesture.way, picked, message);
   else if (code === 'clash') clash(job, gesture);
+}
+
+/** Without a shortcut for a job, only the taxi is left. So if that is off as well, it asks. */
+async function offerTaxi() {
+  const last = saving;
+  if (!(await last) || last !== saving || view.settings.taxi) return;
+  const off = (['read', 'write'] as const).filter((job) => !isOn(view.settings[job]));
+  if (!off.length) return;
+  popUp(t('noTaxi.title'), t(`noTaxi.${off.length > 1 ? 'both' : off[0]}`),
+    (close) => h('button', { id: 'show-taxi', class: 'main', onclick: () => { close(); void save('taxi', { taxi: true }); } }, t('noTaxi.show')),
+    (close) => h('button', { id: 'no-taxi', class: 'plain', onclick: close }, t('noTaxi.leave')));
 }
 
 /** One press can't share its keys, because it would act before the second tap. Offers a way out. */
@@ -601,7 +636,7 @@ function clash(job: Job, wanted: Gesture) {
   const other: Job = job === 'read' ? 'write' : 'read';
   const title = t(`shortcuts.${other}.title`);
   const { way: before } = view.settings[other];
-  if (wanted.way === 'once' && before !== 'once') {
+  if (wanted.way === 'once' && (before === 'twice' || before === 'hold')) {
     message = {
       at: job, bad: true, what: t(`shortcuts.tooSoon.${before}`, { job: title }),
       fix: { text: t('shortcuts.pickOthers'), act: () => listenFor(job, 'once', true) },
@@ -805,8 +840,12 @@ function apps() {
 }
 
 function home() {
-  const { engine, apps: works, everywhere, keepBoth } = view.settings;
+  const { engine, apps: works, keepBoth } = view.settings;
   const problem = view.problem;
+  const keyed = hasShortcut();
+  const everywhere = view.settings.everywhere && keyed; // there is no taxi there
+  const nothing = !keyed && !view.settings.taxi;
+  trying &&= keyed;
   const anywhere = works.length > 0 || everywhere;
   editing ??= view.taken.length > 0;
   const model = modelOf(engine!)?.name;
@@ -818,12 +857,13 @@ function home() {
     h('input', { id: `both-${both}`, type: 'radio', name: 'mode', checked: keepBoth === both, disabled: busy !== null, onchange: () => save('mode', { keepBoth: both }) }), text);
   const status = problem ? t('status.cannot')
     : !anywhere ? t('status.noApps')
-      : view.taken.length ? t('status.badShortcut') : '';
+      : view.taken.length ? t('status.badShortcut')
+        : nothing ? t('status.allOff') : '';
   return [
     header(false, h('img', { src: '/brand/horizontal.svg', alt: 'WordTaxi' }), h('p', { class: 'state' }, icon(status ? 'alert' : 'tick'), status || where)),
     problem && trouble(problem),
     !anywhere && apps(),
-    how(!problem && anywhere),
+    how(!problem && anywhere && !nothing),
     trying && tryIt(),
     (editing || listening) && h('div', { class: 'group' }, shortcut('read'), shortcut('write'), underShortcuts()),
     h('div', { class: 'group' },
@@ -840,7 +880,7 @@ function home() {
         ...news('mode'))),
     anywhere && apps(),
     h('div', { class: 'group' },
-      toggle('taxi', t('settings.showTaxi'), t('settings.taxiHint'), view.settings.taxi, (on) => save('taxi', { taxi: on }), ...news('taxi')),
+      toggle('taxi', t('settings.showTaxi'), t('settings.taxiHint'), view.settings.taxi, (on) => { void save('taxi', { taxi: on }); if (!on) void offerTaxi(); }, ...news('taxi')),
       toggle('startup', t('settings.startWithWindows'), t('settings.startupHint'), view.startup, startWithWindows, ...news('startup'))),
     terms(),
   ];

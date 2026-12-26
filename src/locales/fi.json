@@ -41,6 +41,7 @@
       "hold": "Kumoa pitämällä {keys} pohjassa",
       "once": "Kumoa painamalla {keys}"
     },
+    "undoNow": "Kumoa",
     "aboutScreen": "Tietoa näytöltäsi luetusta tekstistä",
     "screenSelect": "Tämä sovellus ei antanut tekstiä, joten WordTaxi luki sen näytöstäsi otetusta kuvasta. Jokin kirjain voi olla väärin. Jos haluat tarkan tekstin, valitse se ensin ja käännä sitten.",
     "screenAdd": "Tämä sovellus ei antanut tekstiä, joten WordTaxi luki sen näytöstäsi otetusta kuvasta. Jokin kirjain voi olla väärin. Jos haluat tarkan tekstin, lisää tämä sovellus asetusten kohtaan ”{worksIn}”. Sitten voit valita tekstin ensin.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Valmiina kaikissa sovelluksissa",
     "cannot": "Kääntäminen ei onnistu juuri nyt",
     "noApps": "Aloita lisäämällä sovellus alta",
-    "badShortcut": "Yksi pikanäppäin ei toimi"
+    "badShortcut": "Yksi pikanäppäin ei toimi",
+    "allOff": "Pikanäppäimet ja taksi ovat pois päältä"
   },
   "problem": {
     "title": "Ongelma",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Paina kahdesti",
       "hold": "Pidä pohjassa",
-      "once": "Paina kerran"
+      "once": "Paina kerran",
+      "off": "Ei käytössä"
     },
+    "clickTaxi": "Napsauta taksia",
     "press": {
       "twice": "Paina Ctrl tai Shift kahdesti, tai paina muita näppäimiä. Esc peruuttaa.",
       "hold": "Pidä Ctrl tai Shift pohjassa, tai paina muita näppäimiä. Esc peruuttaa.",
@@ -302,6 +306,14 @@
     "same": "Samat molemmille: jos liikutit viimeksi hiirtä, se lukee viestin, ja jos kirjoitit viimeksi, se kääntää tekstisi.",
     "reset": "Palauta oletukset",
     "button": "Painike: {name}."
+  },
+  "noTaxi": {
+    "title": "Näytetäänkö taksi?",
+    "read": "Viestin lukemiseen ei ole nyt pikanäppäintä. Discordissa voit sen sijaan napsauttaa viestin vieressä olevaa taksia.",
+    "write": "Tekstisi kääntämiseen ei ole nyt pikanäppäintä. Voit sen sijaan napsauttaa tekstin vieressä olevaa taksia.",
+    "both": "Molemmat pikanäppäimet ovat pois päältä, joten voit kääntää vain taksilla. Napsauta sitä viestin vieressä Discordissa tai oman tekstisi vieressä.",
+    "show": "Näytä taksi",
+    "leave": "Jätä pois päältä"
   },
   "sample": {
     "open": "Kokeile tässä",

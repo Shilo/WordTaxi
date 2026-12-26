@@ -311,6 +311,20 @@ fn once_set_up_it_shows_the_shortcuts_and_saves_changes() {
         until("the saved shortcut", || {
             (files.settings().unwrap().read.way == Way::Hold).then_some(())
         });
+        // Without a shortcut, only the taxi is left, so it asks before that is gone too.
+        page.select("Off");
+        until("the shortcut to be off", || {
+            (files.settings().unwrap().read.way == Way::Off).then_some(())
+        });
+        let taxi: IUIAutomationTogglePattern = page.usable(
+            "Show a taxi beside what would be translated",
+            UIA_TogglePatternId,
+        );
+        let _ = unsafe { taxi.Toggle() };
+        page.named("Show the taxi?");
+        assert!(!files.settings().unwrap().taxi);
+        page.press("Show the taxi");
+        until("the taxi", || files.settings().unwrap().taxi.then_some(()));
         page.select("Keep it, and add the translation under it");
         until("the saved choice", || {
             files.settings().unwrap().keep_both.then_some(())

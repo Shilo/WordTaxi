@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "メッセージ：",
+    "close": "閉じる",
     "nowIn": "{language}に翻訳しました",
     "undo": "{keys}を2回押して元に戻す",
     "undoOnce": "{keys}を押して元に戻す",

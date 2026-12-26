@@ -41,6 +41,7 @@
       "hold": "Maintenez {keys} pour annuler",
       "once": "Appuyez sur {keys} pour annuler"
     },
+    "undoNow": "Annuler",
     "aboutScreen": "À propos du texte de votre écran",
     "screenSelect": "Cette appli n’a pas donné le texte, alors WordTaxi l’a lu sur une image de votre écran. Une lettre peut être fausse. Pour avoir le texte exact, sélectionnez-le d’abord, puis traduisez.",
     "screenAdd": "Cette appli n’a pas donné le texte, alors WordTaxi l’a lu sur une image de votre écran. Une lettre peut être fausse. Pour avoir le texte exact, ajoutez cette appli à « {worksIn} » dans les paramètres. Vous pourrez alors sélectionner le texte avant de traduire.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Actif dans toutes les applis",
     "cannot": "Traduction impossible pour le moment",
     "noApps": "Ajoutez une appli ci-dessous pour commencer",
-    "badShortcut": "Un raccourci ne fonctionne pas"
+    "badShortcut": "Un raccourci ne fonctionne pas",
+    "allOff": "Les raccourcis et le taxi sont désactivés"
   },
   "problem": {
     "title": "Problème",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Deux fois",
       "hold": "Maintenir",
-      "once": "Une fois"
+      "once": "Une fois",
+      "off": "Aucun"
     },
+    "clickTaxi": "Cliquez sur le taxi",
     "press": {
       "twice": "Appuyez deux fois sur Ctrl ou Maj, ou appuyez sur d’autres touches. Échap annule.",
       "hold": "Maintenez Ctrl ou Maj, ou appuyez sur d’autres touches. Échap annule.",
@@ -302,6 +306,14 @@
     "same": "Les mêmes pour les deux : WordTaxi lit si vous venez de bouger la souris, et traduit si vous venez d’écrire.",
     "reset": "Réinitialiser",
     "button": "Bouton : {name}."
+  },
+  "noTaxi": {
+    "title": "Afficher le taxi ?",
+    "read": "Il n’y a plus de raccourci pour lire un message. Dans Discord, vous pouvez cliquer sur le taxi à côté du message.",
+    "write": "Il n’y a plus de raccourci pour traduire votre texte. Vous pouvez cliquer sur le taxi à côté.",
+    "both": "Les deux raccourcis sont désactivés : seul le taxi permet encore de traduire. Cliquez dessus à côté d’un message dans Discord, ou à côté de votre texte.",
+    "show": "Afficher le taxi",
+    "leave": "Ne pas l’afficher"
   },
   "sample": {
     "open": "Essayer ici",

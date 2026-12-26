@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "Message :",
+    "close": "Fermer",
     "nowIn": "Maintenant en {language}",
     "undo": "Appuyez deux fois sur {keys} pour annuler",
     "undoOnce": "Appuyez sur {keys} pour annuler",

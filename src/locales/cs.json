@@ -41,6 +41,7 @@
       "hold": "Vrátit: podržte {keys}",
       "once": "Vrátit: stiskněte {keys}"
     },
+    "undoNow": "Vrátit",
     "aboutScreen": "O textu z obrazovky",
     "screenSelect": "Tato aplikace text neposkytla, takže byl přečten ze snímku obrazovky. Některé písmeno může být špatně. Pokud chcete přesný text, nejdřív ho vyberte a pak přeložte.",
     "screenAdd": "Tato aplikace text neposkytla, takže byl přečten ze snímku obrazovky. Některé písmeno může být špatně. Pokud chcete přesný text, přidejte tuto aplikaci v nastavení do části „{worksIn}“. Pak můžete text nejdřív vybrat.",
@@ -257,7 +258,8 @@
     "readyEverywhere": "Připraveno pro všechny aplikace",
     "cannot": "Teď nejde překládat",
     "noApps": "Začněte tím, že níže přidáte aplikaci",
-    "badShortcut": "Některá zkratka nefunguje"
+    "badShortcut": "Některá zkratka nefunguje",
+    "allOff": "Zkratky i taxík jsou vypnuté"
   },
   "problem": {
     "title": "Problém",
@@ -281,8 +283,10 @@
     "way": {
       "twice": "Dvojí stisk",
       "hold": "Podržení",
-      "once": "Jeden stisk"
+      "once": "Jeden stisk",
+      "off": "Vypnuto"
     },
+    "clickTaxi": "Klikněte na taxík",
     "press": {
       "twice": "Dvakrát stiskněte Ctrl či Shift, nebo stiskněte jiné klávesy. Esc výběr zruší.",
       "hold": "Podržte Ctrl či Shift, nebo stiskněte jiné klávesy. Esc výběr zruší.",
@@ -304,6 +308,14 @@
     "same": "Obojí má stejné klávesy: po pohybu myší WordTaxi přečte zprávu, po psaní přeloží váš text.",
     "reset": "Obnovit výchozí",
     "button": "Tlačítko: {name}."
+  },
+  "noTaxi": {
+    "title": "Zobrazovat taxík?",
+    "read": "Čtení zpráv teď nemá zkratku. V aplikaci Discord můžete místo toho kliknout na taxík vedle zprávy.",
+    "write": "Překlad vašeho textu teď nemá zkratku. Místo toho můžete kliknout na taxík vedle textu.",
+    "both": "Obě zkratky jsou vypnuté, takže překládat jde jen přes taxík. Klikněte na něj vedle zprávy v aplikaci Discord nebo vedle svého textu.",
+    "show": "Zobrazovat taxík",
+    "leave": "Nechat vypnutý"
   },
   "sample": {
     "open": "Vyzkoušet tady",

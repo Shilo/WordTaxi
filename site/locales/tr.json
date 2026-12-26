@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "Mesaj:",
+    "close": "Kapat",
     "nowIn": "Artık {language}",
     "undo": "Geri almak için iki kez {keys}",
     "undoOnce": "Geri almak için {keys}",

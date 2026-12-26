@@ -41,6 +41,7 @@
       "hold": "Segure {keys} para desfazer",
       "once": "Pressione {keys} para desfazer"
     },
+    "undoNow": "Desfazer",
     "aboutScreen": "Sobre o texto da sua tela",
     "screenSelect": "Este app não compartilhou o texto, então o WordTaxi leu a partir de uma imagem da sua tela. Alguma letra pode estar errada. Para ter o texto exato, selecione-o primeiro e depois traduza.",
     "screenAdd": "Este app não compartilhou o texto, então o WordTaxi leu a partir de uma imagem da sua tela. Alguma letra pode estar errada. Para ter o texto exato, adicione este app a “{worksIn}” nas configurações. Assim você pode selecionar o texto antes de traduzir.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Ativo em todos os apps",
     "cannot": "Não consegue traduzir agora",
     "noApps": "Adicione um app abaixo para começar",
-    "badShortcut": "Um atalho não funciona"
+    "badShortcut": "Um atalho não funciona",
+    "allOff": "Os atalhos e o táxi estão desativados"
   },
   "problem": {
     "title": "Problema",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Duas vezes",
       "hold": "Segurar",
-      "once": "Uma vez"
+      "once": "Uma vez",
+      "off": "Não usar"
     },
+    "clickTaxi": "Clique no táxi",
     "press": {
       "twice": "Pressione Ctrl ou Shift duas vezes, ou pressione outras teclas. Esc cancela.",
       "hold": "Segure Ctrl ou Shift, ou pressione outras teclas. Esc cancela.",
@@ -302,6 +306,14 @@
     "same": "Iguais para os dois: lê se a última coisa que você fez foi mover o mouse, e traduz se foi escrever.",
     "reset": "Redefinir",
     "button": "Botão: {name}."
+  },
+  "noTaxi": {
+    "title": "Mostrar o táxi?",
+    "read": "Agora não há atalho para ler uma mensagem. No Discord, você pode clicar no táxi ao lado da mensagem.",
+    "write": "Agora não há atalho para traduzir o seu texto. Você pode clicar no táxi ao lado dele.",
+    "both": "Os dois atalhos estão desativados, então só dá para traduzir com o táxi. Clique nele ao lado de uma mensagem no Discord ou ao lado do seu texto.",
+    "show": "Mostrar o táxi",
+    "leave": "Deixar desativado"
   },
   "sample": {
     "open": "Testar aqui",

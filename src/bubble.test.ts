@@ -421,6 +421,14 @@ test('a translated draft says how to undo it, and can be closed', () => {
   expect(commands()).toEqual(['bubble_close']);
 });
 
+test('a translated draft has a button to undo it if there is no shortcut', () => {
+  show({ kind: 'written', from: 'English', to: 'Portuguese', original: 'hello', undo: { way: 'off', keys: 'Ctrl' } });
+  const undo = [...box().querySelectorAll('button')].find((b) => b.textContent === 'Undo')!;
+  undo.click();
+  expect(asked.at(-1)![0]).toBe('bubble_undo');
+  expect(box().textContent).not.toContain('Ctrl');
+});
+
 test('every bubble has the settings and close in the same corner', () => {
   const undo = { way: 'twice', keys: 'Ctrl' };
   for (const bubble of [

@@ -41,6 +41,7 @@
       "hold": "Hold {keys} to undo",
       "once": "Press {keys} to undo"
     },
+    "undoNow": "Undo",
     "aboutScreen": "About text from your screen",
     "screenSelect": "This app didn't share the text, so WordTaxi read it from a picture of your screen. A letter may be wrong. For the exact text, select it first, then translate.",
     "screenAdd": "This app didn't share the text, so WordTaxi read it from a picture of your screen. A letter may be wrong. For the exact text, add this app to “{worksIn}” in the settings. Then you can select the text first.",
@@ -124,7 +125,8 @@
     "readyEverywhere": "Ready in every app",
     "cannot": "Can't translate right now",
     "noApps": "Add an app below to start",
-    "badShortcut": "A shortcut doesn't work"
+    "badShortcut": "A shortcut doesn't work",
+    "allOff": "The shortcuts and the taxi are off"
   },
   "problem": {
     "title": "Problem",
@@ -139,7 +141,8 @@
     "title": "Shortcuts",
     "read": { "title": "Read a message", "hint": "Point at it first." },
     "write": { "title": "Translate what you typed", "hint": "Do it again to undo. You press Enter to send." },
-    "way": { "twice": "Double-tap", "hold": "Hold", "once": "Press once" },
+    "way": { "twice": "Double-tap", "hold": "Hold", "once": "Press once", "off": "Off" },
+    "clickTaxi": "Click the taxi",
     "press": {
       "twice": "Double-tap Ctrl or Shift, or press other keys. Esc cancels.",
       "hold": "Hold Ctrl or Shift, or press other keys. Esc cancels.",
@@ -161,6 +164,14 @@
     "same": "Same for both: it reads if you last moved the mouse, and translates if you last typed.",
     "reset": "Reset",
     "button": "Button: {name}."
+  },
+  "noTaxi": {
+    "title": "Show the taxi?",
+    "read": "Reading a message has no shortcut now. In Discord, you can click the taxi beside the message instead.",
+    "write": "Translating your text has no shortcut now. You can click the taxi beside it instead.",
+    "both": "Both shortcuts are off, so the taxi is the only way to translate. You click it beside a message in Discord, or beside your text.",
+    "show": "Show the taxi",
+    "leave": "Leave it off"
   },
   "sample": {
     "open": "Try it here",

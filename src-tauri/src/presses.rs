@@ -49,6 +49,8 @@ pub enum Way {
     Twice,
     Hold,
     Once,
+    /// The job has no shortcut. The keys stay, for when the user wants them back.
+    Off,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,8 +84,11 @@ impl Default for Gesture {
 }
 
 impl Gesture {
-    /// The error is a code that the settings window explains.
-    pub fn trigger(&self) -> std::result::Result<Trigger, &'static str> {
+    /// None if it is off. The error is a code that the settings window explains.
+    pub fn trigger(&self) -> std::result::Result<Option<Trigger>, &'static str> {
+        if self.way == Way::Off {
+            return Ok(None);
+        }
         let keys = match self.keys.as_str() {
             // One press of it is a part of every other shortcut.
             "Ctrl" | "Shift" if self.way == Way::Once => return Err("onlyalone"),
@@ -91,10 +96,10 @@ impl Gesture {
             "Shift" => Keys::Alone(VK_SHIFT),
             text => Keys::Together(Shortcut::parse(text)?),
         };
-        Ok(Trigger {
+        Ok(Some(Trigger {
             way: self.way,
             keys,
-        })
+        }))
     }
 }
 
@@ -184,8 +189,8 @@ pub fn edits(key: VIRTUAL_KEY) -> bool {
 
 /// Goes by the time at which Windows got each key, so it doesn't matter if this thread is late.
 pub struct Presses {
-    read: Trigger,
-    write: Trigger,
+    read: Option<Trigger>,
+    write: Option<Trigger>,
     /// The longest time from one tap to the next.
     gap: u32,
     /// The keys that are down, and since when.
@@ -201,7 +206,12 @@ pub struct Presses {
 
 impl Presses {
     /// `held` are the keys that are already down.
-    pub fn new(read: Trigger, write: Trigger, held: Vec<VIRTUAL_KEY>, now: u32) -> Self {
+    pub fn new(
+        read: Option<Trigger>,
+        write: Option<Trigger>,
+        held: Vec<VIRTUAL_KEY>,
+        now: u32,
+    ) -> Self {
         Self {
             read,
             write,
@@ -216,7 +226,7 @@ impl Presses {
     }
 
     fn asked(&self, keys: Keys, way: Way) -> Option<Asked> {
-        let now = Trigger { way, keys };
+        let now = Some(Trigger { way, keys });
         let asked = Asked {
             read: self.read == now,
             write: self.write == now,
@@ -287,7 +297,8 @@ impl Presses {
 
     /// Whether this is Ctrl or Shift, and one of the shortcuts is that key alone.
     pub fn is_mine(&self, key: VIRTUAL_KEY) -> bool {
-        [self.read.keys, self.write.keys].contains(&Keys::Alone(key))
+        let mut all = [self.read, self.write].into_iter().flatten();
+        all.any(|t| t.keys == Keys::Alone(key))
     }
 
     /// Whether this key changes the text in a text box, with the keys that are held now.
@@ -330,6 +341,7 @@ impl Presses {
         };
         [self.read, self.write]
             .into_iter()
+            .flatten()
             .filter_map(other)
             .collect()
     }
@@ -345,7 +357,7 @@ impl Presses {
         if self.is_old(time) {
             return None;
         }
-        let keys = if reads { self.read } else { self.write }.keys;
+        let keys = if reads { self.read } else { self.write }?.keys;
         let once = self.asked(keys, Way::Once);
         if once.is_some() {
             return once;
@@ -619,7 +631,7 @@ mod tests {
     }
 
     fn presses(read: (Way, Keys), write: (Way, Keys)) -> Presses {
-        let [read, write] = [read, write].map(|(way, keys)| Trigger { way, keys });
+        let [read, write] = [read, write].map(|(way, keys)| Some(Trigger { way, keys }));
         Presses {
             gap: 500,
             ..Presses::new(read, write, Vec::new(), 0)
@@ -852,6 +864,24 @@ mod tests {
     }
 
     #[test]
+    fn a_job_without_a_shortcut_is_never_asked_for() {
+        let mut p = twice_ctrl();
+        p.read = None;
+        p.tap(VK_CONTROL, 1000, 80);
+        assert_eq!(p.tap(VK_CONTROL, 1200, 80), WRITE);
+        p.write = None;
+        p.tap(VK_CONTROL, 2000, 80);
+        assert_eq!(p.tap(VK_CONTROL, 2200, 80), None);
+        p.key(VK_CONTROL, true, 3000);
+        assert_eq!(p.look(3600, |_| true), None);
+        assert!(!p.is_mine(VK_CONTROL) && p.others().is_empty());
+        assert_eq!(
+            (p.shortcut(true, 4000), p.shortcut(false, 4000)),
+            (None, None)
+        );
+    }
+
+    #[test]
     fn another_key_ends_a_hold() {
         let mut p = presses((Way::Hold, CTRL), (Way::Hold, CTRL));
         p.key(VK_CONTROL, true, 1000);
@@ -866,7 +896,7 @@ mod tests {
         let (_, keys_r) = together("Alt+R");
         let (e_reads, r_writes) = (true, false);
         let mut p = presses((Way::Once, keys_e), (Way::Twice, keys_r));
-        assert!(!p.read.is_watched() && !p.write.is_watched());
+        assert!(!p.read.unwrap().is_watched() && !p.write.unwrap().is_watched());
         assert_eq!(p.shortcut(e_reads, 1000), READ);
         assert_eq!(p.shortcut(e_reads, 1100), READ, "each press counts");
         assert_eq!(p.shortcut(r_writes, 2000), None);
@@ -897,7 +927,7 @@ mod tests {
         let (e, keys) = together("Ctrl+E");
         let key = VIRTUAL_KEY(e.key as u16);
         let mut p = presses((Way::Hold, CTRL), (Way::Twice, keys));
-        assert!(p.read.is_watched());
+        assert!(p.read.unwrap().is_watched());
         p.key(VK_CONTROL, true, 1000);
         p.key(key, true, 1100);
         assert_eq!(p.shortcut(false, 1100), None);
@@ -1015,10 +1045,11 @@ mod tests {
         assert_eq!(Gesture::default().trigger().unwrap(), twice_ctrl().read);
         assert_eq!(trigger(Way::Once, "Ctrl"), Err("onlyalone"));
         assert_eq!(trigger(Way::Twice, "Ctrl+C"), Err("editing"));
+        assert_eq!(trigger(Way::Off, "Ctrl"), Ok(None));
         let [once, twice, hold] =
-            [Way::Once, Way::Twice, Way::Hold].map(|w| trigger(w, "F8").unwrap());
+            [Way::Once, Way::Twice, Way::Hold].map(|w| trigger(w, "F8").unwrap().unwrap());
         assert!(once.clashes(twice) && hold.clashes(once));
         assert!(!twice.clashes(hold) && !once.clashes(once));
-        assert!(!once.clashes(trigger(Way::Hold, "F9").unwrap()));
+        assert!(!once.clashes(trigger(Way::Hold, "F9").unwrap().unwrap()));
     }
 }

@@ -41,6 +41,7 @@
       "hold": "Tahan {keys} untuk buat asal",
       "once": "Tekan {keys} untuk buat asal"
     },
+    "undoNow": "Buat asal",
     "aboutScreen": "Tentang teks daripada skrin anda",
     "screenSelect": "Aplikasi ini tidak berkongsi teksnya, jadi WordTaxi membacanya daripada gambar skrin anda. Mungkin ada huruf yang salah. Untuk teks yang tepat, pilih teks itu dahulu, kemudian terjemah.",
     "screenAdd": "Aplikasi ini tidak berkongsi teksnya, jadi WordTaxi membacanya daripada gambar skrin anda. Mungkin ada huruf yang salah. Untuk teks yang tepat, tambahkan aplikasi ini pada “{worksIn}” dalam tetapan. Selepas itu, anda boleh memilih teks itu dahulu.",
@@ -254,7 +255,8 @@
     "readyEverywhere": "Sedia dalam semua aplikasi",
     "cannot": "Tidak dapat menterjemah sekarang",
     "noApps": "Tambah aplikasi di bawah untuk bermula",
-    "badShortcut": "Ada pintasan yang tidak berfungsi"
+    "badShortcut": "Ada pintasan yang tidak berfungsi",
+    "allOff": "Pintasan dan teksi dimatikan"
   },
   "problem": {
     "title": "Masalah",
@@ -278,8 +280,10 @@
     "way": {
       "twice": "Tekan 2 kali",
       "hold": "Tahan",
-      "once": "Tekan sekali"
+      "once": "Tekan sekali",
+      "off": "Mati"
     },
+    "clickTaxi": "Klik teksi",
     "press": {
       "twice": "Tekan Ctrl atau Shift dua kali, atau tekan kekunci lain. Esc untuk batal.",
       "hold": "Tahan Ctrl atau Shift, atau tekan kekunci lain. Esc untuk batal.",
@@ -301,6 +305,14 @@
     "same": "Sama untuk kedua-duanya: membaca jika anda baru menggerakkan tetikus, dan menterjemah jika anda baru menaip.",
     "reset": "Set semula",
     "button": "Butang: {name}."
+  },
+  "noTaxi": {
+    "title": "Tunjukkan teksi?",
+    "read": "Kini tiada pintasan untuk membaca mesej. Dalam Discord, anda boleh klik teksi di sebelah mesej.",
+    "write": "Kini tiada pintasan untuk menterjemah teks anda. Anda boleh klik teksi di sebelahnya.",
+    "both": "Kedua-dua pintasan dimatikan, jadi anda hanya boleh menterjemah dengan teksi. Klik teksi di sebelah mesej dalam Discord, atau di sebelah teks anda.",
+    "show": "Tunjukkan teksi",
+    "leave": "Biarkan mati"
   },
   "sample": {
     "open": "Cuba di sini",

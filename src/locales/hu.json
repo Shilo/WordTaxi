@@ -41,6 +41,7 @@
       "hold": "Visszavonás: {keys} nyomva tartva",
       "once": "Visszavonás: {keys}"
     },
+    "undoNow": "Visszavonás",
     "aboutScreen": "A képernyődről olvasott szövegről",
     "screenSelect": "Ez az alkalmazás nem adta át a szöveget, ezért a WordTaxi a képernyőd képéről olvasta le. Lehet benne hibás betű. Ha a pontos szöveg kell, előbb jelöld ki, aztán fordítsd le.",
     "screenAdd": "Ez az alkalmazás nem adta át a szöveget, ezért a WordTaxi a képernyőd képéről olvasta le. Lehet benne hibás betű. Ha a pontos szöveg kell, add hozzá ezt az alkalmazást az „{worksIn}” részhez a beállításokban. Utána előbb ki tudod jelölni a szöveget.",
@@ -255,7 +256,8 @@
     "readyEverywhere": "Minden alkalmazásban készen áll",
     "cannot": "Most nem tud fordítani",
     "noApps": "Kezdésként adj hozzá lent egy alkalmazást",
-    "badShortcut": "Az egyik gyorsbillentyű nem működik"
+    "badShortcut": "Az egyik gyorsbillentyű nem működik",
+    "allOff": "A gyorsbillentyűk és a taxi ki vannak kapcsolva"
   },
   "problem": {
     "title": "Probléma",
@@ -279,8 +281,10 @@
     "way": {
       "twice": "Két lenyomás",
       "hold": "Nyomva tartás",
-      "once": "Egy lenyomás"
+      "once": "Egy lenyomás",
+      "off": "Kikapcsolva"
     },
+    "clickTaxi": "Kattints a taxira",
     "press": {
       "twice": "Nyomd meg kétszer a Ctrl vagy a Shift billentyűt, vagy nyomj meg más billentyűket. Esc: mégse.",
       "hold": "Tartsd nyomva a Ctrl vagy a Shift billentyűt, vagy nyomj meg más billentyűket. Esc: mégse.",
@@ -302,6 +306,14 @@
     "same": "Mindkettőhöz ugyanaz: ha utoljára az egeret mozgattad, elolvassa az üzenetet, ha utoljára írtál, lefordítja a szövegedet.",
     "reset": "Visszaállítás",
     "button": "Gomb: {name}."
+  },
+  "noTaxi": {
+    "title": "Megjelenjen a taxi?",
+    "read": "Az üzenetek elolvasásához most nincs gyorsbillentyű. A Discordban helyette az üzenet melletti taxira kattinthatsz.",
+    "write": "A szöveged lefordításához most nincs gyorsbillentyű. Helyette a mellette lévő taxira kattinthatsz.",
+    "both": "Mindkét gyorsbillentyű ki van kapcsolva, így csak a taxival fordíthatsz. Kattints rá egy üzenet mellett a Discordban vagy a saját szöveged mellett.",
+    "show": "Taxi megjelenítése",
+    "leave": "Maradjon kikapcsolva"
   },
   "sample": {
     "open": "Próbáld ki itt",

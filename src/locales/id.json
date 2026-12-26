@@ -41,6 +41,7 @@
       "hold": "Tahan {keys} untuk mengurungkan",
       "once": "Tekan {keys} untuk mengurungkan"
     },
+    "undoNow": "Urungkan",
     "aboutScreen": "Tentang teks dari layarmu",
     "screenSelect": "Aplikasi ini tidak membagikan teksnya, jadi WordTaxi membacanya dari gambar layarmu. Mungkin ada huruf yang salah. Agar teksnya persis, pilih teksnya dulu, lalu terjemahkan.",
     "screenAdd": "Aplikasi ini tidak membagikan teksnya, jadi WordTaxi membacanya dari gambar layarmu. Mungkin ada huruf yang salah. Agar teksnya persis, tambahkan aplikasi ini ke “{worksIn}” di pengaturan. Setelah itu, kamu bisa memilih teksnya dulu.",
@@ -254,7 +255,8 @@
     "readyEverywhere": "Siap di semua aplikasi",
     "cannot": "Sedang tidak bisa menerjemahkan",
     "noApps": "Tambahkan aplikasi di bawah untuk mulai",
-    "badShortcut": "Ada pintasan yang tidak berfungsi"
+    "badShortcut": "Ada pintasan yang tidak berfungsi",
+    "allOff": "Pintasan dan taksi nonaktif"
   },
   "problem": {
     "title": "Masalah",
@@ -278,8 +280,10 @@
     "way": {
       "twice": "Tekan 2 kali",
       "hold": "Tahan",
-      "once": "Tekan sekali"
+      "once": "Tekan sekali",
+      "off": "Nonaktif"
     },
+    "clickTaxi": "Klik taksinya",
     "press": {
       "twice": "Tekan Ctrl atau Shift dua kali, atau tekan tombol lain. Esc untuk batal.",
       "hold": "Tahan Ctrl atau Shift, atau tekan tombol lain. Esc untuk batal.",
@@ -301,6 +305,14 @@
     "same": "Sama untuk keduanya: membaca jika kamu baru menggerakkan mouse, dan menerjemahkan jika kamu baru mengetik.",
     "reset": "Atur ulang",
     "button": "Tombol: {name}."
+  },
+  "noTaxi": {
+    "title": "Tampilkan taksi?",
+    "read": "Sekarang tidak ada pintasan untuk membaca pesan. Di Discord, kamu bisa mengeklik taksi di samping pesan.",
+    "write": "Sekarang tidak ada pintasan untuk menerjemahkan teksmu. Kamu bisa mengeklik taksi di sampingnya.",
+    "both": "Kedua pintasan nonaktif, jadi kamu hanya bisa menerjemahkan lewat taksi. Klik taksi di samping pesan di Discord, atau di samping teksmu.",
+    "show": "Tampilkan taksi",
+    "leave": "Biarkan nonaktif"
   },
   "sample": {
     "open": "Coba di sini",

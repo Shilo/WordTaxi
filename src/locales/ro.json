@@ -41,6 +41,7 @@
       "hold": "Ține apăsat {keys} pentru a anula",
       "once": "Apasă {keys} pentru a anula"
     },
+    "undoNow": "Anulează",
     "aboutScreen": "Despre textul de pe ecran",
     "screenSelect": "Această aplicație nu a oferit textul, așa că WordTaxi l-a citit dintr-o imagine a ecranului tău. O literă poate fi greșită. Pentru textul exact, selectează-l mai întâi, apoi tradu.",
     "screenAdd": "Această aplicație nu a oferit textul, așa că WordTaxi l-a citit dintr-o imagine a ecranului tău. O literă poate fi greșită. Pentru textul exact, adaugă această aplicație la „{worksIn}” în setări. Apoi vei putea selecta textul înainte să traduci.",
@@ -256,7 +257,8 @@
     "readyEverywhere": "Activ în toate aplicațiile",
     "cannot": "Nu poate traduce acum",
     "noApps": "Adaugă mai jos o aplicație ca să începi",
-    "badShortcut": "O comandă rapidă nu funcționează"
+    "badShortcut": "O comandă rapidă nu funcționează",
+    "allOff": "Comenzile rapide și taxiul sunt dezactivate"
   },
   "problem": {
     "title": "Problemă",
@@ -280,8 +282,10 @@
     "way": {
       "twice": "De două ori",
       "hold": "Ține apăsat",
-      "once": "O dată"
+      "once": "O dată",
+      "off": "Dezactivat"
     },
+    "clickTaxi": "Dă clic pe taxi",
     "press": {
       "twice": "Apasă de două ori Ctrl sau Shift ori apasă alte taste. Esc anulează.",
       "hold": "Ține apăsat Ctrl sau Shift ori apasă alte taste. Esc anulează.",
@@ -303,6 +307,14 @@
     "same": "Aceleași pentru ambele: citește dacă ultimul lucru pe care l-ai făcut a fost să miști mouse-ul și traduce dacă a fost să scrii.",
     "reset": "Resetează",
     "button": "Buton: {name}."
+  },
+  "noTaxi": {
+    "title": "Arăți taxiul?",
+    "read": "Citirea unui mesaj nu mai are o comandă rapidă. În Discord poți da clic, în schimb, pe taxiul de lângă mesaj.",
+    "write": "Traducerea textului tău nu mai are o comandă rapidă. Poți da clic, în schimb, pe taxiul de lângă el.",
+    "both": "Ambele comenzi rapide sunt dezactivate, așa că poți traduce numai cu taxiul. Dă clic pe el lângă un mesaj în Discord sau lângă textul tău.",
+    "show": "Arată taxiul",
+    "leave": "Lasă-l dezactivat"
   },
   "sample": {
     "open": "Încearcă aici",

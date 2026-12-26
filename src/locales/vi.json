@@ -41,6 +41,7 @@
       "hold": "Giữ {keys} để hoàn tác",
       "once": "Nhấn {keys} để hoàn tác"
     },
+    "undoNow": "Hoàn tác",
     "aboutScreen": "Về nội dung đọc từ màn hình",
     "screenSelect": "Ứng dụng này không chia sẻ nội dung, nên WordTaxi đã đọc từ ảnh chụp màn hình. Có thể có chữ bị sai. Để có nội dung chính xác, hãy chọn nội dung đó trước rồi dịch.",
     "screenAdd": "Ứng dụng này không chia sẻ nội dung, nên WordTaxi đã đọc từ ảnh chụp màn hình. Có thể có chữ bị sai. Để có nội dung chính xác, hãy thêm ứng dụng này vào “{worksIn}” trong phần cài đặt. Sau đó bạn có thể chọn nội dung trước khi dịch.",
@@ -254,7 +255,8 @@
     "readyEverywhere": "Sẵn sàng trong mọi ứng dụng",
     "cannot": "Hiện không dịch được",
     "noApps": "Thêm ứng dụng bên dưới để bắt đầu",
-    "badShortcut": "Có phím tắt không hoạt động"
+    "badShortcut": "Có phím tắt không hoạt động",
+    "allOff": "Phím tắt và taxi đang tắt"
   },
   "problem": {
     "title": "Sự cố",
@@ -278,8 +280,10 @@
     "way": {
       "twice": "Nhấn đúp",
       "hold": "Giữ",
-      "once": "Nhấn 1 lần"
+      "once": "Nhấn 1 lần",
+      "off": "Tắt"
     },
+    "clickTaxi": "Nhấp vào taxi",
     "press": {
       "twice": "Nhấn đúp Ctrl hoặc Shift, hoặc nhấn phím khác. Esc để hủy.",
       "hold": "Giữ Ctrl hoặc Shift, hoặc nhấn phím khác. Esc để hủy.",
@@ -301,6 +305,14 @@
     "same": "Dùng chung cho cả hai: đọc nếu bạn vừa di chuột, dịch nếu bạn vừa gõ.",
     "reset": "Đặt lại",
     "button": "Nút: {name}."
+  },
+  "noTaxi": {
+    "title": "Hiện taxi?",
+    "read": "Giờ không còn phím tắt để đọc tin nhắn. Trong Discord, bạn có thể nhấp vào taxi bên cạnh tin nhắn.",
+    "write": "Giờ không còn phím tắt để dịch nội dung bạn gõ. Bạn có thể nhấp vào taxi bên cạnh nội dung đó.",
+    "both": "Cả hai phím tắt đều tắt, nên bạn chỉ có thể dịch bằng taxi. Nhấp vào taxi bên cạnh tin nhắn trong Discord hoặc bên cạnh nội dung bạn gõ.",
+    "show": "Hiện taxi",
+    "leave": "Để tắt"
   },
   "sample": {
     "open": "Thử tại đây",

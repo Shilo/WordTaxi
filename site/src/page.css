@@ -1,4 +1,4 @@
-@import './base.css';
+@import '../../src/base.css';
 @import './poster.css';
 @import './exchange.css';
 @import './chooser.css';
@@ -17,12 +17,16 @@
 
 :root {
   --speech: Fredoka, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
-  --edge-of-page: clamp(16px, 2vw, 40px);
-  --names: clamp(8rem, 10.5vw, 13rem);
+  --edge-of-page: max(clamp(16px, 3.9vw, 56px), 50vw - 900px);
+  --head: 68px;
   --bar: 0px;
+  --key: 8.6rem;
+  /* The lower edge of what to press. Dark ink would be lost at night. */
+  --lip: light-dark(var(--on-taxi), #a87c00);
+  --drive: .75s cubic-bezier(.6, 0, .15, 1);
   font: 17px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 90px;
+  scroll-padding-top: var(--head);
 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
@@ -44,67 +48,61 @@ a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em 
 a:hover { text-decoration-thickness: 2px }
 kbd { font-size: .86em; line-height: 1.45; vertical-align: .06em }
 
-/* Top. It stays, because the button to press next is in it as soon as the first one is out of sight. */
-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--edge-of-page); background: var(--page) }
-.logo { display: grid; align-items: center; flex: none; min-height: 44px; border-radius: 8px }
-.logo img { display: block; width: clamp(138px, 13vw, 184px); height: auto }
-.logo .by-night { display: none }
-:root[data-theme=dark] .logo .by-day { display: none }
-:root[data-theme=dark] .logo .by-night { display: block }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme=light]) .logo .by-day { display: none }
-  :root:not([data-theme=light]) .logo .by-night { display: block }
-}
-.choices { display: flex; min-width: 0; align-items: center; gap: 8px }
+/* The app's blue header. It stays, because the button to press next is in it as soon as the first one is out of sight. */
+header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; min-height: var(--head); padding: 8px var(--edge-of-page); background: var(--band); color: var(--on-band) }
+header :focus-visible { outline-color: var(--on-band) }
+.logo { display: grid; align-items: center; flex: none; min-height: 44px; margin-inline-end: auto; border-radius: 8px }
+.logo img { display: block; width: 184px; height: auto }
+.choices { display: flex; min-width: 0; align-items: center; gap: 4px }
 .your-language, .theme, .github {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); font-size: 16px;
+  border: 1px solid transparent; border-radius: 8px; background: none; font-size: 16px;
 }
-.your-language .label { color: var(--soft) }
+.your-language .label { color: var(--soft-on-band) }
 .your-language { min-width: 0 }
 .your-language .icon { flex: none }
 .your-language .now { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
 .theme, .github { flex: none; width: 44px; padding: 0 }
 :is(.theme, .github) .icon { width: 20px; height: 20px }
 .icon-github { fill: currentColor; stroke: none }
-.your-language:hover, .theme:hover, .github:hover, .your-language[aria-expanded=true] { background: var(--hover) }
+.your-language:hover, .theme:hover, .github:hover, .your-language[aria-expanded=true] { border-color: var(--soft-on-band); background: #ffffff1f }
 
 /* The list of languages, as in the app's bubble */
 .languages {
   position: fixed; z-index: 20;
   display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
   width: min(380px, calc(100vw - 16px)); padding: 6px; overflow: auto; overscroll-behavior: contain;
-  border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); color: var(--ink);
-  box-shadow: 0 6px 24px light-dark(#0004, #000a);
+  border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: var(--ink);
+  box-shadow: 0 3px 9px light-dark(#0d162638, #0009);
 }
 .languages button {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  min-height: 44px; padding: 4px 12px; border: 0; border-radius: 9px; background: none; font-size: 16px; text-align: start;
+  min-height: 44px; padding: 4px 12px; border: 0; border-radius: 6px; background: none; font-size: 16px; text-align: start;
 }
 .languages button:first-child { grid-column: 1 / -1 }
 .languages button:hover { background: var(--hover) }
 .languages button:focus-visible { outline-offset: -2px }
-.languages [aria-checked=true] { font-weight: 600 }
+.languages [aria-checked=true], .languages [aria-checked=true]:hover { background: var(--chosen); color: var(--on-chosen); font-weight: 600 }
+.languages [aria-checked=true]:focus-visible { outline-color: var(--on-chosen); outline-offset: -4px }
 .languages .icon { flex: none }
 .languages p { grid-column: 1 / -1; padding: 6px 12px; color: var(--bad); font-size: 16px }
 .languages p:empty { display: none }
 
-/* Start */
-.start { padding: clamp(4px, 1.4vh, 20px) var(--edge-of-page) clamp(18px, 3vh, 34px) calc(var(--edge-of-page) + var(--names)) }
-h1 { font: 600 clamp(2.15rem, 4.3vw, 4.8rem)/1.03 var(--speech); letter-spacing: -.012em; text-wrap: balance }
-:is(h1, .meaning, .draft):is(:lang(ja), :lang(ko), :lang(zh)) { letter-spacing: 0; line-height: 1.2 }
-.pitch { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; margin-top: clamp(10px, 1.6vh, 18px) }
-.pitch p { max-width: 36em; font-size: 1.12rem; line-height: 1.42 }
+/* What it is, on your side of the first border */
+h1 { font: 600 clamp(2.1rem, min(5.7cqw, 8.6vh), 5.6rem)/1.02 var(--speech); letter-spacing: -.016em; text-wrap: balance }
+:is(h1, .meaning, .words):is(:lang(ja), :lang(ko), :lang(zh)) { letter-spacing: 0; line-height: 1.2 }
+.pitch p { max-width: 32em; margin-top: clamp(10px, 2.2vh, 20px); font-size: 1.06rem; line-height: 1.45 }
 .pitch .what { font-weight: 600 }
-.go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px }
-.why { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 16px }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: clamp(14px, 3.2vh, 28px) }
+.go .why { flex: 0 1 14em }
+.why { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); font-size: 16px; line-height: 1.35 }
 
 /* The one button to press next */
 .get {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 54px; padding: 8px 22px 9px;
-  border: 2px solid var(--on-taxi); border-bottom-width: 5px; border-radius: 13px;
+  min-height: 56px; padding: 8px 22px 9px;
+  border: 2px solid light-dark(var(--on-taxi), var(--taxi)); border-bottom: 5px solid var(--lip); border-radius: 11px;
   background: var(--taxi); color: var(--on-taxi); font: 600 1.15rem/1.15 var(--speech); text-decoration: none; text-align: center;
 }
 @media (hover: hover) { .get:hover { background: var(--taxi-hover) } }
@@ -112,50 +110,58 @@ h1 { font: 600 clamp(2.15rem, 4.3vw, 4.8rem)/1.03 var(--speech); letter-spacing:
 .get .icon { flex: none; stroke-width: 2 }
 .by-hand { overflow-wrap: anywhere; user-select: all }
 
-header .get { min-height: 44px; margin-inline: auto 4px; padding: 4px 16px 6px; border-bottom-width: 4px; border-radius: 11px; font-size: 1rem }
+header .get { min-height: 44px; margin-inline-end: 8px; padding: 4px 16px 6px; border-color: var(--taxi); border-bottom: 4px solid #a87c00; border-radius: 9px; font-size: 1rem }
 body.has-button header .get { visibility: hidden }
 
 /* What index.html has for a visit without the script */
 .without-script { display: grid; justify-items: start; gap: 18px; max-width: 44em; padding: 32px var(--edge-of-page); visibility: hidden; animation: appear 1ms 3s forwards }
+.without-script h1 { font-size: 3rem }
 @keyframes appear { to { visibility: visible } }
 
-/* The key stands at the bottom left, where it is on a keyboard, under the names. */
-.bar { position: fixed; z-index: 9; inset: auto auto 22px var(--edge-of-page) }
+/* The key stands in the corner, near your replies, and never on top of them. */
+.bar { position: fixed; z-index: 9; inset: auto var(--edge-of-page) 26px auto }
 .bar .get { display: none }
 
 /* End */
-footer { padding: 40px var(--edge-of-page) 64px calc(var(--edge-of-page) + var(--names)); font-size: 16px }
+footer { padding: 32px var(--edge-of-page) 56px; font-size: 16px }
 footer nav { display: flex; flex-wrap: wrap; gap: 0 28px }
 footer nav a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px }
-footer p { margin-top: 10px; color: var(--soft); max-width: 44em }
+footer p { margin-top: 6px; color: var(--soft); max-width: 44em }
 
 /* From here on, one column with the bar at the bottom. The scenes use the same width, see poster.css and exchange.css. */
 @media (max-width: 1000px) {
-  :root { --bar: calc(74px + env(safe-area-inset-bottom)); font-size: 16px }
-  header { position: static; padding-block: 8px }
+  :root { --head: 60px; --bar: calc(74px + env(safe-area-inset-bottom)); font-size: 16px; scroll-padding-top: 0px }
+  header { position: static }
   header .get { display: none }
-  .start { padding-inline: var(--edge-of-page); padding-bottom: 12px }
-  p.why { min-height: 0 }
-  .your-language { gap: 6px; padding: 0 10px }
+  .logo img { width: 150px }
+  h1 { font-size: clamp(2.1rem, 9.4cqw, 3.6rem) }
+  .your-language { gap: 6px; padding: 0 8px }
   .your-language .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-  .pitch { margin-top: 8px; gap: 4px 20px }
-  .pitch p { font-size: 1.05rem }
+  .pitch p { margin-top: 10px; font-size: 1.03rem }
   /* It is in the bar all the time */
-  .go .get { display: none }
-  .why { font-size: 15px }
+  .go { margin-top: 4px }
+  :is(.go, .last) .get { display: none }
+  .go .why { flex: none; font-size: 15px }
   .bar { inset: auto 0 0; display: flex; align-items: stretch; gap: 10px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line) }
   .bar .ctrl-key { block-size: auto; min-block-size: 3.3rem }
   .bar .get { display: inline-flex; flex: 1; max-width: 26rem; margin-inline-start: auto; min-height: 56px; padding-inline: 12px; font-size: 1.05rem }
   .languages { width: min(400px, calc(100vw - 16px)) }
-  footer { padding: 28px var(--edge-of-page) 32px }
+  footer { padding-block: 20px 32px }
 }
 /* Phones: room for the name of the language beside the two square buttons */
 @media (max-width: 440px) {
-  header, .choices { gap: 6px }
-  .logo img { width: 126px }
+  header { gap: 6px }
+  .choices { gap: 0 }
+  .logo img { width: 130px }
   .your-language .icon-down { display: none }
 }
 /* Small phones: the globe alone. Screen readers still get the name. */
 @media (max-width: 379px) {
   .your-language .now { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
+}
+
+/* Windows replaces the colors, but not those of the logo. Its white letters need their blue. */
+@media (forced-colors: active) {
+  header { border-bottom: 1px solid }
+  .logo { forced-color-adjust: none; padding-inline: 8px; background: var(--band) }
 }

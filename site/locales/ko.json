@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "메시지:",
+    "close": "닫기",
     "nowIn": "{language} 번역 완료",
     "undo": "{keys} 두 번 눌러 되돌리기",
     "undoOnce": "{keys} 눌러 되돌리기",

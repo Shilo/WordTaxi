@@ -12,7 +12,7 @@ use crate::{
     message::{self, LONGEST},
     page::Page,
     place::{self, Size, Step, inside},
-    presses::{self, Asked, Gesture, Input, Keys, Presses, Watcher},
+    presses::{self, Asked, Gesture, Input, Keys, Presses, Trigger, Watcher},
     screen,
     store::{Settings, chat_key},
     taxi::{self, Next, Rest, Taxi},
@@ -65,6 +65,8 @@ pub enum Event {
     Pick(String),
     PickTo(String),
     Copy(Part),
+    /// The user wants their own text back, and has no shortcut for that.
+    Undo,
     /// The user wants a reply to the message in the bubble.
     Reply,
     Close,
@@ -178,7 +180,7 @@ enum Bubble {
         from: String,
         to: String,
         original: Marked,
-        /// What to do to undo it.
+        /// What to do to undo it. If that is off, the bubble has a button.
         undo: Gesture,
     },
     /// The translation (or the user's own text) with a Copy button, when typing it wasn't safe.
@@ -951,6 +953,15 @@ impl Worker {
             Event::Pick(language) => self.pick(&language),
             Event::PickTo(language) => self.pick_to(&language),
             Event::Copy(part) => self.copy(part),
+            Event::Undo => {
+                if let Some(Shown::Written(write)) = &self.shown {
+                    let draft = write.draft.clone();
+                    if draft.is_hidden() {
+                        self.show_working(Doing::Undo);
+                    }
+                    self.do_later(What::Undo(draft));
+                }
+            }
             Event::Reply => self.reply(),
             Event::Close => {
                 self.waiting = None;
@@ -1022,7 +1033,9 @@ impl Worker {
         let exe = exe_of(process);
         let settings = self.app.settings();
         let listed = settings.covers(&exe);
-        let other = settings.everywhere && !exe.is_empty() && !is_full_screen(window);
+        // The taxi never shows there, so without a shortcut there is nothing to do.
+        let everywhere = settings.everywhere && settings.has_shortcut();
+        let other = everywhere && !exe.is_empty() && !is_full_screen(window);
         if process == std::process::id() || !listed && !other {
             self.release();
             self.front = None;
@@ -1090,15 +1103,16 @@ impl Worker {
         let mut held = held();
         for (id, trigger) in [(READ, read), (WRITE, write)] {
             // The settings window tells the user when another program already has one of them.
-            if let Keys::Together(s) = trigger.keys
+            if let Some(Trigger { keys, .. }) = trigger
+                && let Keys::Together(s) = keys
                 && !held.contains(&s)
                 && unsafe { RegisterHotKey(None, id, s.modifiers, s.key) }.is_ok()
             {
                 held.push(s);
             }
         }
-        self.watcher
-            .keyboard(read.is_watched() || write.is_watched());
+        let mut all = [read, write].into_iter().flatten();
+        self.watcher.keyboard(all.any(Trigger::is_watched));
         self.presses = Some(Presses::new(read, write, keys::holding(), now()));
     }
 
@@ -1979,7 +1993,9 @@ impl Worker {
         self.checked = Instant::now();
         self.watcher.renew();
         self.draw_again();
-        if self.is_listed() && since_input() < AWAY {
+        let settings = self.app.settings();
+        let can_ask = settings.taxi || settings.has_shortcut();
+        if self.is_listed() && can_ask && since_input() < AWAY {
             self.page.fetch();
         } else if self.shown.is_none() && self.waiting.is_none() && self.later.is_none() {
             self.page.rest();

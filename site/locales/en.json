@@ -103,6 +103,7 @@
   "app": {
     "key": "Ctrl",
     "message": "Message:",
+    "close": "Close",
     "nowIn": "Now in {language}",
     "undo": "Double-tap {keys} to undo",
     "undoOnce": "Press {keys} to undo",

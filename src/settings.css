@@ -49,6 +49,7 @@ h2, h3 { font-size: 14px; line-height: 20px; font-weight: 600 }
 .fork { --reach: 24px; display: grid; grid-template-columns: fit-content(50%) calc(28px + var(--reach)) minmax(0, 1fr); row-gap: 12px }
 .press { display: grid; justify-items: center; align-content: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 600; text-align: center }
 .press kbd { min-width: 56px; padding: 5px 14px; border-bottom-width: 3px; border-radius: 7px; font-size: 18px; line-height: 26px }
+.press img { width: 40px; height: 40px }
 .press .keys { flex-wrap: wrap; justify-content: center }
 .press .keys:has(kbd + kbd) kbd { min-width: 32px; padding-inline: 9px; font-size: 15px }
 .press .keys:has(kbd ~ kbd ~ kbd) kbd { padding-inline: 7px }
@@ -231,5 +232,9 @@ dialog .line { margin-top: 16px }
   .fork { --reach: 14px }
   .choice .head { flex-wrap: wrap }
   .services span { padding-inline: 8px; overflow-wrap: anywhere; hyphens: auto }
+  /* Four of them don't fit in one line in most languages. */
+  .shortcut .services { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr }
+  .shortcut .services label:nth-child(3) { border-inline-start: 0 }
+  .shortcut .services label:nth-child(n + 3) { border-top: 1px solid var(--edge) }
   .row > .about + select { grid-column: 1 / -1; max-width: none }
 }
